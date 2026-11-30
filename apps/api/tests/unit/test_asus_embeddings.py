@@ -247,6 +247,18 @@ async def test_async_global_embedding_order_starts_voyage_then_asus(monkeypatch:
     assert [client.config.embedding_batch_size for client in chain._clients] == [1000, 1000, 1000, 32, 32, 32, 96]
 
 
+@pytest.mark.asyncio
+async def test_default_embedding_routes_exclude_asus(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ASUS_EMBEDDINGS_ENABLED", raising=False)
+    settings = Settings(_env_file=None, VOYAGE_API_KEY="voyage-test", COHERE_API_KEY="cohere-test")
+    monkeypatch.setattr(llm_client, "get_settings", lambda: settings)
+
+    assert not settings.ASUS_EMBEDDINGS_ENABLED
+    expected = ["voyage-4-lite", "voyage-4", "voyage-4-large", "cohere"]
+    assert ResilientEmbeddingsClient.from_settings().provider_names == expected
+    assert (await ResilientEmbeddingsClient.from_settings_async()).provider_names == expected
+
+
 def test_asus_embedding_factory_is_distinct_from_chat_qwen(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         llm_client,

@@ -100,6 +100,15 @@ def test_source_text_release_uses_additive_0195_schema():
                                   previous_release_sha=OLD_SHA, previous_image=OLD_IMAGE)
     assert manifest.correction_revisions == ("0194", "0195")
     assert release_plane.services_for_product_version("0.11.162") == release_plane.SERVICES
+
+
+def test_embedding_resilience_release_keeps_0195_without_migration():
+    manifest = versioned_manifest("0.11.163", release_sha=NEW_SHA, image=NEW_IMAGE,
+                                  previous_release_sha=OLD_SHA, previous_image=OLD_IMAGE)
+    assert manifest.correction_revisions == ("0195", "0195")
+    assert manifest.migration.mode == "no-migration"
+
+
 @pytest.mark.parametrize('flags', [True, False])
 def test_version71_epoch_is_exact_even_with_features_disabled(flags):
     data = epoch_manifest('0.11.71', migration=True, flags=flags)

@@ -183,10 +183,10 @@ class Settings(BaseSettings):
     DEEPSEEK_BASE_URL: str = "https://api.deepseek.com/v1"
     DEEPSEEK_MODEL: str = DEFAULT_DEEPSEEK_MODEL
 
-    # Dedicated Qwen embedding replicas through the private KZ WireGuard hub.
+    # Opt-in Qwen embedding replicas through the private KZ WireGuard hub.
     # Keep them separate from chat Qwen settings. VM126 reaches only the private
     # hub listeners; the ASUS model endpoints are not published through DNS.
-    ASUS_EMBEDDINGS_ENABLED: bool = True
+    ASUS_EMBEDDINGS_ENABLED: bool = False
     ASUS_EMBEDDINGS_GX10_12_URL: str = "http://10.77.77.1:18003/v1"
     ASUS_EMBEDDINGS_GX10_12_MODEL: str = "Qwen/Qwen3-Embedding-8B"
     # Compatibility name retained for the established gx10-2 route.
