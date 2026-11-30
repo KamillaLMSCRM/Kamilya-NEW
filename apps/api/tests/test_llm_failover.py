@@ -454,7 +454,7 @@ async def test_async_settings_chain_omits_disabled_fallback(monkeypatch):
     assert chain.provider_names == ["deepseek", "glm53-flash-asus"]
 
 
-def test_embeddings_settings_chain_prefers_voyage_v4_family_then_resilient_qwen(monkeypatch):
+def test_embeddings_settings_chain_prefers_voyage_v4_family(monkeypatch):
     voyage = [
         LLMProviderConfig(
             name=model,
@@ -476,12 +476,9 @@ def test_embeddings_settings_chain_prefers_voyage_v4_family_then_resilient_qwen(
         "voyage-4-lite",
         "voyage-4",
         "voyage-4-large",
-        "asus-qwen-embedding-gx10-12",
-        "asus-qwen-embedding-gx10-2",
-        "asus-qwen-embedding-gx10-4",
     ]
-    assert [client.max_retries for client in chain._clients] == [2, 2, 2, 2, 2, 2]
-    assert [client.config.embedding_batch_size for client in chain._clients] == [1000, 1000, 1000, 16, 16, 16]
+    assert [client.max_retries for client in chain._clients] == [2, 2, 2]
+    assert [client.config.embedding_batch_size for client in chain._clients] == [1000, 1000, 1000]
     assert len({client.config.embedding_space_provider for client in chain._clients[:3]}) == 1
     assert len({client.config.embedding_space_model for client in chain._clients[:3]}) == 1
     assert len({client.config.embedding_revision for client in chain._clients[:3]}) == 1
@@ -502,9 +499,6 @@ async def test_async_embeddings_chain_prefers_db_voyage_key(monkeypatch):
         "voyage-4-lite",
         "voyage-4",
         "voyage-4-large",
-        "asus-qwen-embedding-gx10-12",
-        "asus-qwen-embedding-gx10-2",
-        "asus-qwen-embedding-gx10-4",
     ]
 
 
@@ -523,9 +517,6 @@ def test_embeddings_settings_chain_includes_only_configured_managed_providers(mo
         "voyage-4-lite",
         "voyage-4",
         "voyage-4-large",
-        "asus-qwen-embedding-gx10-12",
-        "asus-qwen-embedding-gx10-2",
-        "asus-qwen-embedding-gx10-4",
         "cohere",
     ]
 
@@ -542,12 +533,7 @@ async def test_async_embeddings_chain_uses_db_cohere_key(monkeypatch):
 
     chain = await ResilientEmbeddingsClient.from_settings_async()
 
-    assert chain.provider_names == [
-        "asus-qwen-embedding-gx10-12",
-        "asus-qwen-embedding-gx10-2",
-        "asus-qwen-embedding-gx10-4",
-        "cohere",
-    ]
+    assert chain.provider_names == ["cohere"]
 
 
 @pytest.mark.asyncio
@@ -903,15 +889,14 @@ def test_create_llm_returns_resilient_client_with_defaults():
     assert client.provider_names == ["custom:qwen38-flash-next", "glm53-flash-asus"]
 
 
-def test_create_embeddings_returns_resilient_client_with_defaults():
+def test_create_embeddings_requires_a_provider_when_no_keys_are_configured(monkeypatch):
     from app.modules.ai.llm_client import create_embeddings
 
-    client = create_embeddings()
-    assert client.provider_names == [
-        "asus-qwen-embedding-gx10-12",
-        "asus-qwen-embedding-gx10-2",
-        "asus-qwen-embedding-gx10-4",
-    ]
+    monkeypatch.setattr(llm_client, "get_settings", lambda: Settings(
+        _env_file=None, ASUS_EMBEDDINGS_ENABLED=False, VOYAGE_API_KEY="", COHERE_API_KEY="",
+    ))
+    with pytest.raises(ValueError, match="requires at least one provider"):
+        create_embeddings()
 
 
 def test_create_llm_with_explicit_args_uses_single_provider():

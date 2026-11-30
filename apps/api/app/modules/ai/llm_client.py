@@ -2022,7 +2022,7 @@ def create_embeddings(
 ) -> ResilientEmbeddingsClient:
     """Factory for the embeddings client.
 
-    Production: returns ResilientEmbeddingsClient (Voyage → Qwen).
+    Returns a ResilientEmbeddingsClient with the configured providers.
     Legacy args (base_url/api_key/model) are honored for tests.
     """
     if base_url is not None:
