@@ -3651,6 +3651,15 @@ silently create an unusable root-owned source. The host directory must exist as
 and both compose files pass `docker compose config --no-interpolate --quiet`;
 production runtime and cross-container readback remain pending release approval.
 
+**RECURRENCE 2026-11-30, isolated DEV on VM126:** the manually recreated
+read-only DEV document worker had no writable `/app/summaries` bind. A new
+Russian fixture reached embedding but ended in `reindex_failed` with
+`EROFS` while writing its summary. Restoring the writable DEV bind for
+UID/GID `10001:10001` let reindexing of the same document finish. Before
+accepting a recreated DEV worker, verify the bind as the application user
+and run an actual document upload through `index_status=ready` with
+`chunks_indexed == chunks_total`.
+
 ## ACCESS-001 - Verified domain was mistaken for DNS-management authority
 
 - Date: 2026-08-17.
