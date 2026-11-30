@@ -97,6 +97,19 @@ _CARD_REPAIR = (
     "support a defensible revision, report UNRESOLVED."
 )
 
+_CARD_PREMISES = (
+    " Independently verify the premises of each visible scenario before judging the key. For each "
+    "claimed actor and action, trace who decides, who performs, who records and who receives according "
+    "to the approved source; a correct requested action does not excuse an incorrect actor or action "
+    "stated elsewhere in the same stem. Check the initial state and event as well as the requested step. "
+    "If the state is necessary to distinguish entering, remaining in or leaving a process, the stem "
+    "must establish it. Never borrow that premise from the explanation, key or another card. Compare "
+    "whole choices by meaning, including percentages with different decimal notation or trailing zeros. "
+    "Preserve source precision wherever the task requires copying the source display and state that "
+    "requirement visibly. Use meaningfully different distractors. A defective premise or equivalent "
+    "choice is an assessment finding, even when the intended key is supported in isolation."
+)
+
 
 async def run_simple_course_editor_v12(
     packet: Any,
@@ -213,9 +226,9 @@ async def run_simple_course_editor_v12(
         for attempt in range(lookup_rounds + 1):
             projected, fingerprint = source.project(messages, group, requested)
             if bank_review:
-                projected[0]["content"] += _ALIGNMENT
+                projected[0]["content"] += _ALIGNMENT + _CARD_PREMISES
             if card_repair:
-                projected[0]["content"] += _CARD_REPAIR
+                projected[0]["content"] += _CARD_REPAIR + _CARD_PREMISES
             if ":author-unit:v9:" in group:
                 projected[0]["content"] += (
                     " Every question must assess a useful skill or decision explicitly "

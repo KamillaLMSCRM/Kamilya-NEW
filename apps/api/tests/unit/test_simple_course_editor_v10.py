@@ -114,6 +114,35 @@ def finding(qid, problem="First problem"):
 
 
 @pytest.mark.asyncio
+async def test_operational_review_repairs_equivalent_percentage_choices_even_if_model_missed_them(base_case):
+    corpus, packet, base = base_case
+    question = base.course["lessons"][0]["questions"][0]
+    question["prompt"] = "Which values belong in the Units and Threshold columns?"
+    question["choices"] = ["120 units and 12.50%", "120 units and 12.5%", "12.50 units and 120%"]
+    question["correct_index"] = 0
+    base.review["editor_delta_receipts"]["body"]["joint_delta_receipt"]["result_fingerprint"] = _digest(base.course)
+    replay, calls = stage_for(packet, base)
+
+    async def stage(name, group, messages, fmt, validator):
+        if name == "review":
+            return await replay(name, group, messages, fmt, validator)
+        payload = json.loads(messages[1]["content"])
+        assert len(payload["flagged_cards"]) == 1
+        assert payload["flagged_cards"][0]["question"]["id"] == question["id"]
+        value = await replay(name, group, messages, fmt, validator)
+        value["question_edits"][0]["choices"][1] = "120 units and 10.25%"
+        validator(value)
+        return value
+
+    result = await complete_card_review_v10(packet, corpus, {}, base, stage, operational_review=True)
+    assert [name for name, _ in calls] == ["review", "repair"]
+    expected = copy.deepcopy(base.course)
+    expected["lessons"][0]["questions"][0]["prompt"] = "Corrected card prompt"
+    expected["lessons"][0]["questions"][0]["choices"][1] = "120 units and 10.25%"
+    assert result.course == expected
+
+
+@pytest.mark.asyncio
 async def test_clean_bank_keeps_course_and_skips_correction(base_case):
     corpus, packet, base = base_case
     source_question = {"question": "Existing source hold", "source_refs": [packet.blocks[0].block_id]}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import re
 from dataclasses import replace
 from typing import Any, cast
 
@@ -17,6 +18,7 @@ from app.modules.ai.v3.simple_postedit_cards import apply_postedit_cards, prepar
 
 POST_KEY = 'postedit_card_review'
 POST_POLICY = 'simple-postedit-card-review-v1'
+_PERCENTAGE = re.compile(r'(?<![\w.,+\-−])(?P<sign>[+\-−]?)(?P<whole>[0-9]+)(?:[.,](?P<fraction>[0-9]+))?\s*%')
 
 
 def _cards(course: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -26,6 +28,32 @@ def _cards(course: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def _question_findings(review: dict[str, Any]) -> list[dict[str, Any]]:
     return [f for f in review['findings'] if f['domain'] == 'assessment' and f['severity'] == 'material'
             and f['target']['kind'] == 'question']
+
+
+def _equivalent_percentage_choices(choices: list[str]) -> bool:
+    def normalized_percentage(match: re.Match[str]) -> str:
+        whole = match['whole'].lstrip('0') or '0'
+        fraction = (match['fraction'] or '').rstrip('0')
+        sign = '-' if match['sign'] in ('-', '−') and (whole != '0' or fraction) else ''
+        return sign + whole + ('.' + fraction if fraction else '') + '%'
+
+    signatures = {_PERCENTAGE.sub(normalized_percentage, choice.strip().casefold()) for choice in choices}
+    return len(signatures) < len(choices)
+
+
+def _record_equivalent_percentage_findings(review: dict[str, Any], course: dict[str, Any]) -> None:
+    flagged = {row['target']['id'] for row in _question_findings(review)}
+    for question_id, question in _cards(course).items():
+        if question_id in flagged or not _equivalent_percentage_choices(question['choices']):
+            continue
+        review['findings'].append({
+            'domain': 'assessment', 'severity': 'material', 'target': {'kind': 'question', 'id': question_id},
+            'problem': 'Two choices differ only in the representation of the same percentage.',
+            'basis': 'A percentage keeps the same numeric value when its trailing fractional zeros are removed.',
+            'correction': 'Use meaningfully distinct choices. Preserve the exact source display in the key and '
+                          'make any requirement to copy it explicit in the prompt.',
+            'source_refs': copy.deepcopy(question['source_refs']),
+        })
 
 
 def _application_findings(review: dict[str, Any], operational: bool) -> list[dict[str, Any]]:
@@ -90,6 +118,8 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
             raise
         # An unsupported finding cannot suppress independent valid question findings.
         scope_status = 'partial'
+    if operational_review:
+        _record_equivalent_percentage_findings(canonical_review, before)
     application_review = copy.deepcopy(canonical_review)
     application_review['findings'] = _application_findings(canonical_review, operational_review)
     # A question reviewer has no authority to replace unchanged lesson references.
@@ -122,11 +152,15 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
         source_observations = copy.deepcopy(proposal['source_questions'])
         try:
             envelope, repair_receipt = apply_postedit_cards(proposal, packet, before, repair_context)
+            if operational_review and any(_equivalent_percentage_choices(q['choices'])
+                    for q in _cards(envelope['course']).values() if q['id'] in allowed):
+                raise ValueError('simple_v10_equivalent_percentage_choices')
             final = envelope['course']
             status = 'applied'
         except ValueError as exc:
             # Keep the completed course and proposal evidence; never apply out-of-scope edits.
             status = 'unapplied'
+            repair_receipt = None
             application_error = str(exc) if str(exc).startswith('simple_') else 'simple_v10_repair_unapplied'
     review = _revalidated_parent(base, final, packet)
     old_cards = _cards(before)

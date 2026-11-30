@@ -22,6 +22,42 @@ async def accept_visual_proposal(messages):
     return {"images": [hint["proposed_reading"] for hint in hints]}
 
 
+@pytest.mark.asyncio
+async def test_administrative_only_classification_is_reconsidered_from_retained_warehouse_blocks():
+    import json
+
+    prose = "Контрольные значения склада\nПроверка: нельзя менять числа и заполнять пустую ячейку."
+    table = "| Код | Количество | Порог |\n|---|---:|---:|\n| A-017 | 1 200 | −0,8% |\n| C-104 | 0 | |"
+    blocks = tuple(NativeBlock("block-" + digest(text)[:24], "page_text", text, (), 1, {})
+                   for text in (prose, table))
+    native = NativeSource(blocks, (), None, ())
+    no_visual = AsyncMock(side_effect=AssertionError("No pixels should be read"))
+    saved = {}
+    inputs = []
+
+    async def complete(messages):
+        request = json.loads(messages[1]["content"])
+        inputs.append(request)
+        assert [row["text"] for row in request["blocks"]] == [prose, table]
+        return {"parts": [{
+            "title": "Контрольные значения склада", "role": "learning" if len(inputs) > 1 else "administrative",
+            "reason": "Проверка исходных значений" if len(inputs) > 1 else "Складские количества и пороги",
+            "first_block": blocks[0].block_id, "last_block": blocks[-1].block_id,
+        }]}
+
+    async def checkpoint(key, value):
+        saved[key] = value
+
+    args = dict(original_sha256="a" * 64, complete=complete, visual_complete=no_visual,
+                checkpoint=checkpoint, persist_asset=no_visual, retained=saved, vision_batch_size=1, preview_chars=600)
+    prepared = await prepare_native_source(native, **args)
+    assert len(inputs) == 2
+    assert prepared.parts[0].role == "learning"
+    assert prepared.selected([prepared.parts[0].id])[0] == prose + "\n\n" + table
+    assert await prepare_native_source(native, **args) == prepared
+    assert len(inputs) == 2
+
+
 def native_image(index=0, kind="image", text=""):
     data = f"validated-image-{index}".encode()
     sha = sha256(data).hexdigest()

@@ -100,8 +100,57 @@ administrative. Classify substantive duties, procedures, worked examples and the
 Reference-only appendices are supporting. Keep images with the procedure they explain; do not make each
 paragraph or screenshot a separate part. Do not discard substantive content just because it is on the same
 page as an administrative form. Use generic document semantics, not a document-name-specific template.
+Read the prose and the associated table or image together. A rule to check, compare, enter or preserve
+information at work is substantive learning, even when a short caption or note states it and the
+rest of the part is a table. Keep the evidence needed to carry out that rule with it. A populated
+lookup table alone may be supporting. Approval, signatures and administrative recording alone do
+not make a work rule. Explain the reason using the actual source text.
 Captions, summaries and shortened previews are navigation clues only; the complete blocks remain unchanged.
 """
+
+_PARTS_REVIEW_TASK = _PARTS_TASK + """
+The proposed partition would exclude the entire source. Independently test that decision using the
+literal blocks. For each proposed part check whether a worker is told how to act, decide, verify or
+record a result, including a brief rule alongside a table. A printed rule or an actual worked example
+can be learning. A reference needed for work can be supporting. Keep genuinely administrative
+material administrative. Preserve each exact first_block and last_block and return revised roles
+and source-based reasons in the same JSON schema. The previous classification is not authority.
+"""
+
+
+def _part_previews(blocks: list[SourceBlock], preview_chars: int) -> list[dict[str, Any]]:
+    return [{"id": block.id, "kind": block.kind, "page": block.page, "assets": block.asset_ids,
+             "text": block.text[:preview_chars]} for block in blocks]
+
+
+async def _review_excluded_parts(
+    package: PreparedSource, *, complete: Complete, checkpoint: Checkpoint,
+    retained: Mapping[str, dict[str, Any]], manifest_key: str, preview_chars: int,
+) -> PreparedSource:
+    review_key = POLICY + ":exclusion-review-v1:" + package.sha256
+    if review_key in retained:
+        reply = PartitionReply.model_validate(retained[review_key])
+    else:
+        reply = PartitionReply.model_validate(await complete([
+            {"role": "system", "content": _PARTS_REVIEW_TASK},
+            {"role": "user", "content": json.dumps({
+                "blocks": _part_previews(package.blocks, preview_chars),
+                "proposed_parts": [part.model_dump(exclude={"id"}) for part in package.parts],
+            }, ensure_ascii=False)},
+        ]))
+    ranges = [(part.first_block, part.last_block) for part in reply.parts]
+    if ranges != [(part.first_block, part.last_block) for part in package.parts]:
+        raise ValueError("source_preparation_review_partition_changed")
+    revised = PreparedSource.model_validate({
+        **package.model_dump(),
+        "parts": [{**proposed.model_dump(), "id": original.id}
+                  for original, proposed in zip(package.parts, reply.parts, strict=True)],
+    })
+    if review_key not in retained:
+        await checkpoint(review_key, reply.model_dump())
+    await checkpoint(manifest_key, {"manifest": revised.model_dump(), "visual_review_policy": _VISUAL_REVIEW_POLICY,
+                                    "exclusion_reviewed": True})
+    return revised
 
 
 async def _read_images(
@@ -343,9 +392,13 @@ async def prepare_native_source(
     """Model proposals cannot change source IDs, select bytes, or grant asset access."""
     manifest_key = f"{POLICY}:manifest:{original_sha256}"
     if manifest_key in retained and retained[manifest_key].get("visual_review_policy") == _VISUAL_REVIEW_POLICY:
-        package = PreparedSource.model_validate(retained[manifest_key]["manifest"])
+        receipt = retained[manifest_key]
+        package = PreparedSource.model_validate(receipt["manifest"])
         if package.original_blob_sha256 != original_sha256:
             raise ValueError("source_preparation_checkpoint_changed")
+        if not receipt.get("exclusion_reviewed") and all(part.role == "administrative" for part in package.parts):
+            return await _review_excluded_parts(package, complete=complete, checkpoint=checkpoint, retained=retained,
+                                                manifest_key=manifest_key, preview_chars=preview_chars)
         return package
     authored = await _read_images(native, original_sha256=original_sha256, visual_complete=visual_complete,
         checkpoint=checkpoint, retained=retained, vision_batch_size=vision_batch_size)
@@ -412,15 +465,17 @@ async def prepare_native_source(
     if proposal_key in retained:
         partition = PartitionReply.model_validate(retained[proposal_key])
     else:
-        previews = [{"id": b.id, "kind": b.kind, "page": b.page, "assets": b.asset_ids,
-                     "text": b.text[:preview_chars]} for b in blocks]
         partition = PartitionReply.model_validate(await complete([
             {"role": "system", "content": _PARTS_TASK},
-            {"role": "user", "content": json.dumps({"blocks": previews}, ensure_ascii=False)}]))
+            {"role": "user", "content": json.dumps({"blocks": _part_previews(blocks, preview_chars)},
+                                                  ensure_ascii=False)}]))
     parts = [SourcePart(**p.model_dump(), id="part-" + digest(original_sha256 + p.first_block + p.last_block)[:24])
              for p in partition.parts]
     package = PreparedSource(original_blob_sha256=original_sha256, blocks=blocks, assets=assets,
                              parts=parts, warnings=list(native.warnings))
     await checkpoint(proposal_key, partition.model_dump())
     await checkpoint(manifest_key, {"manifest": package.model_dump(), "visual_review_policy": _VISUAL_REVIEW_POLICY})
+    if all(part.role == "administrative" for part in package.parts):
+        return await _review_excluded_parts(package, complete=complete, checkpoint=checkpoint, retained=retained,
+                                            manifest_key=manifest_key, preview_chars=preview_chars)
     return package
