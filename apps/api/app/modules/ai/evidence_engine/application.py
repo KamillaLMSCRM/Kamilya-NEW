@@ -2395,7 +2395,7 @@ async def generate_evidence_course(
     *,
     intent: CourseIntent,
     generation_client: GenerationClient,
-    embedding_client: EmbeddingClient,
+    embedding_client: EmbeddingClient | None,
     max_lessons: int | None = None,
     progress_callback: ProgressCallback | None = None,
     cancellation_callback: CancellationCallback | None = None,
@@ -2538,6 +2538,8 @@ async def generate_evidence_course(
 
     try:
         await _checkpoint(cancellation_callback)
+        if embedding_client is None:
+            raise AllProvidersFailedError("no_embedding_providers_available")
         document_batch = await embedding_client.embed_documents_with_provenance(
             [fact.value for fact in facts],
             on_progress=document_progress,

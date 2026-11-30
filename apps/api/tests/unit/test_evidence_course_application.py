@@ -1620,15 +1620,18 @@ async def test_application_seam_ignores_provider_selected_answer_key() -> None:
 
 
 @pytest.mark.asyncio
-async def test_embedding_chain_failure_is_degraded_but_generation_continues() -> None:
+@pytest.mark.parametrize("embedding_available", [True, False])
+async def test_embedding_chain_failure_is_degraded_but_generation_continues(embedding_available: bool) -> None:
     generated = await generate_evidence_course(
         _spreadsheet_corpus(),
         intent=CourseIntent(),
         generation_client=_GenerationClient(),
-        embedding_client=_EmbeddingClient(fail=True),
+        embedding_client=_EmbeddingClient(fail=True) if embedding_available else None,
     )
 
     assert generated.result.embedding_degraded is True
+    assert generated.result.retrieval == ()
+    assert generated.result.realized_course.lessons
 
 
 @pytest.mark.asyncio

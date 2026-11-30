@@ -453,9 +453,11 @@ async def _run_evidence_v2_generation(
                 temperature=policy.number("generation.temperature"),
             )
 
-    embedding_client = await ResilientEmbeddingsClient.from_settings_async(
-        tenant_id=tenant_id
-    )
+    embedding_client: ResilientEmbeddingsClient | None
+    try:
+        embedding_client = await ResilientEmbeddingsClient.from_settings_async(tenant_id=tenant_id)
+    except AllProvidersFailedError:
+        embedding_client = None
     realization_started = time.monotonic()
     assessment_started: float | None = None
 

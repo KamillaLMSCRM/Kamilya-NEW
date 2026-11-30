@@ -42,7 +42,8 @@ async def test_course_generation_rejects_retired_engine_before_source_or_provide
 
 
 @pytest.mark.asyncio
-async def test_evidence_v2_job_uses_single_generation_and_save(monkeypatch):
+@pytest.mark.parametrize("embedding_available", [True, False])
+async def test_evidence_v2_job_uses_single_generation_and_save(monkeypatch, embedding_available):
     from app.modules.ai.assessment_schema import CourseAssessment, LessonAssessment
     from app.modules.ai.direct_source import DirectSourceCorpus
     from app.modules.ai.evidence_engine.application import GenerationArtifacts
@@ -91,7 +92,11 @@ async def test_evidence_v2_job_uses_single_generation_and_save(monkeypatch):
         "from_settings_async",
         generation_factory,
     )
-    monkeypatch.setattr(pipeline.ResilientEmbeddingsClient, "from_settings_async", AsyncMock(return_value=object()))
+    embedding = object() if embedding_available else None
+    embedding_factory = AsyncMock(return_value=embedding)
+    if not embedding_available:
+        embedding_factory.side_effect = pipeline.AllProvidersFailedError("no_embedding_providers_available")
+    monkeypatch.setattr(pipeline.ResilientEmbeddingsClient, "from_settings_async", embedding_factory)
     monkeypatch.setattr(pipeline, "_save_generation_to_db", save)
 
     state = await pipeline.run_generation_pipeline(
@@ -114,6 +119,8 @@ async def test_evidence_v2_job_uses_single_generation_and_save(monkeypatch):
     assert state.source_analysis["evidence_v2"] == artifacts.diagnostics
     generate.assert_awaited_once()
     assert generate.await_args.kwargs["max_lessons"] == 2
+    assert generate.await_args.kwargs["embedding_client"] is embedding
+    embedding_factory.assert_awaited_once_with(tenant_id=tenant_id)
     generation_factory.assert_awaited_once_with(tenant_id=tenant_id, temperature=0.2)
     save.assert_awaited_once_with(state, tenant_id, user_id)
 
