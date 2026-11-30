@@ -94,7 +94,11 @@ _CARD_REPAIR = (
     "shortcut. Verify one defensible key and explain which visible condition makes it correct. Compare "
     "your revised decision with the provided bank and your other pending revisions. Preserve a good "
     "counterpart when replacing a duplicate and leave independent cards alone. When the source cannot "
-    "support a defensible revision, report UNRESOLVED."
+    "support a defensible revision, report UNRESOLVED. Preserve the source order of the actions. "
+    "When correcting the actor of a decision, introduce the event that triggers the procedure rather "
+    "than assuming that the decision has already been made. A person who submits evidence for a "
+    "decision does so at the source-defined step. Establish a completed step only when the question "
+    "tests what to do in the resulting state."
 )
 
 _CARD_PREMISES = (
