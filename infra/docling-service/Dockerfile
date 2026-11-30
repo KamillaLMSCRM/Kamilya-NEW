@@ -38,7 +38,7 @@ RUN python -m pip install --upgrade pip \
         torchvision==0.22.1+cpu \
     && python -m pip install -r requirements.txt
 
-COPY main.py ./
+COPY main.py scanned_tables.py ./
 
 RUN groupadd --system --gid 10001 docling \
     && useradd --system --uid 10001 --gid docling --home-dir /nonexistent --shell /usr/sbin/nologin docling \

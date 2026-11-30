@@ -360,9 +360,13 @@ def _independent_page_percentage_ocr(
         _close_resource(pdf)
 
 
-def _crosscheck_docling_percentages(path: str, document: object) -> None:
+def _crosscheck_docling_percentages(
+    path: str, document: object, confirmed_cells: set[int] | None = None,
+) -> None:
     slots_by_page: dict[int | None, list[object]] = {}
     for item, page_no in _percentage_text_slots(document):
+        if confirmed_cells and id(item) in confirmed_cells:
+            continue
         slots_by_page.setdefault(page_no, []).append(item)
     budget = {"pixels": 0.0, "deadline": time.monotonic() + PERCENTAGE_CROSSCHECK_TOTAL_TIMEOUT_SECONDS}
     for index, (page_no, items) in enumerate(slots_by_page.items()):
@@ -386,7 +390,13 @@ def _docling_convert(path: str) -> tuple[str, int, int]:
     result = get_converter().convert(path)
     document = getattr(result, "document", None)
     if document is not None and _SCANNED_PDF_PERCENTAGE_CROSSCHECK.get():
-        _crosscheck_docling_percentages(path, document)
+        confirmed_cells = None
+        tables = getattr(document, "tables", None)
+        if tables and Path(path).is_file():
+            from scanned_tables import recover_ruled_tables
+
+            confirmed_cells = recover_ruled_tables(path, tables, OCR_LANGUAGES)
+        _crosscheck_docling_percentages(path, document, confirmed_cells)
     markdown = document.export_to_markdown() if document is not None else str(result)
     # Docling's Markdown serializer escapes brackets/underscores in text items.
     # Keep the machine-readable uncertainty token stable across that boundary.

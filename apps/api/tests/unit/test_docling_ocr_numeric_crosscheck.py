@@ -152,6 +152,33 @@ def test_docling_convert_masks_percentage_when_independent_ocr_cannot_run(
     assert markdown == "Ставка [UNREADABLE_PERCENTAGE_VALUE] годовых."
 
 
+def test_recovered_table_percentage_keeps_its_own_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = _load_service(monkeypatch)
+    pdf = tmp_path / "scan.pdf"
+    pdf.touch()
+    verified = _Cell("Порог -0,8%", 1)
+    unverified = _Cell("Порог 12,5%", 1)
+    document = _Document([_Item("В примечании: 7%", 1)], [_Table(verified), _Table(unverified)])
+    _install_converter(service, document, monkeypatch)
+    recovery = ModuleType("scanned_tables")
+
+    def recover(path, tables, languages):
+        assert (path, tables, languages) == (str(pdf), document.tables, service.OCR_LANGUAGES)
+        return {id(verified)}
+
+    recovery.recover_ruled_tables = recover
+    monkeypatch.setitem(sys.modules, "scanned_tables", recovery)
+    monkeypatch.setattr(service, "_independent_page_percentage_ocr", lambda *_: ("", ""))
+
+    with _scanned_crosscheck(service):
+        markdown, _, _ = service._docling_convert(str(pdf))
+
+    assert "Порог -0,8%" in markdown
+    assert markdown.count(service.UNREADABLE_PERCENTAGE_VALUE) == 2
+
+
 @pytest.mark.parametrize("path", ["synthetic.docx", "synthetic.pdf"])
 def test_docling_convert_does_not_crosscheck_outside_scanned_pdf_context(
     monkeypatch: pytest.MonkeyPatch, path: str
