@@ -234,6 +234,7 @@ class LLMProviderConfig:
     embedding_revision: str | None = None
     embedding_space_provider: str | None = None
     embedding_space_model: str | None = None
+    embedding_native_dimensions: int | None = None
     embedding_query_prefix: str | None = None
     embedding_l2_normalize: bool = False
     # Capability set only by the global managed DeepSeek builders. It gates all
@@ -577,6 +578,27 @@ def _cohere_embed_provider() -> LLMProviderConfig | None:
         timeout=30.0,
         endpoint="/embed",
         embedding_batch_size=96,
+    )
+
+
+def _bge_embedding_provider() -> LLMProviderConfig | None:
+    base_url = getattr(get_settings(), "BGE_EMBEDDINGS_BASE_URL", "").strip()
+    if not base_url:
+        return None
+    return LLMProviderConfig(
+        name="local-bge-m3",
+        base_url=_openai_base_url(base_url),
+        api_key="",
+        model="bge-m3",
+        timeout=25.0,
+        connect_timeout=1.0,
+        max_retries=0,
+        trust_env=False,
+        embedding_max_input_bytes=4096,
+        embedding_batch_size=8,
+        embedding_native_dimensions=1024,
+        embedding_revision="xenova-4de13258:sentence-transformers-int8:1024",
+        embedding_l2_normalize=True,
     )
 
 
@@ -1548,6 +1570,9 @@ class EmbeddingsClient(_BaseProviderClient):
         native_dimensions = len(embeddings[0])
         if native_dimensions <= 0:
             raise ProviderFailedError(self.config.name, ValueError("invalid_embedding_dimensions"))
+        expected_native_dimensions = self.config.embedding_native_dimensions
+        if expected_native_dimensions is not None and native_dimensions != expected_native_dimensions:
+            raise ProviderFailedError(self.config.name, ValueError("unexpected_provider_embedding_dimensions"))
 
         for embedding in embeddings[1:]:
             if len(embedding) != native_dimensions:
@@ -1739,15 +1764,7 @@ class EmbeddingsClient(_BaseProviderClient):
 
 
 class ResilientEmbeddingsClient:
-    """Embeddings client with automatic failover across providers.
-
-    Chain:
-      1. Voyage V4 compatible family (only if configured)
-      2. ASUS Qwen gx10-12 (private replica)
-      3. ASUS Qwen gx10-2 (private replica)
-      4. ASUS Qwen gx10-4 (private replica, unnamespaced API model ID)
-      5. Cohere (only if configured)
-    """
+    """Fail over from Voyage and Cohere to a configured private BGE-M3 service."""
 
     def __init__(
         self,
@@ -1777,6 +1794,9 @@ class ResilientEmbeddingsClient:
         cohere = _cohere_embed_provider()
         if cohere is not None:
             providers.append(cohere)
+        bge = _bge_embedding_provider()
+        if bge is not None:
+            providers.append(bge)
         return cls(providers, max_retries_per_provider=max_retries_per_provider)
 
     @classmethod
@@ -1799,6 +1819,9 @@ class ResilientEmbeddingsClient:
         s = get_settings()
         if uses_production_smoke_route(s, tenant_id):
             private_providers = _asus_qwen_embed_providers()
+            bge = _bge_embedding_provider()
+            if bge is not None:
+                private_providers.append(bge)
             if not private_providers:
                 raise AllProvidersFailedError("production_smoke_private_embeddings_unavailable")
             return cls(private_providers, max_retries_per_provider=max_retries_per_provider)
@@ -1840,6 +1863,9 @@ class ResilientEmbeddingsClient:
             else:
                 cfg = replace(cfg, api_key=cohere_key)
             providers.append(cfg)
+        bge = _bge_embedding_provider()
+        if bge is not None:
+            providers.append(bge)
         if not providers:
             raise AllProvidersFailedError("no_embedding_providers_available")
         return cls(providers, max_retries_per_provider=max_retries_per_provider)

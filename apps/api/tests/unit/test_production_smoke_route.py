@@ -76,4 +76,8 @@ async def test_synthetic_upload_uses_only_the_private_embedding_pool(smoke_setti
     smoke_settings.ASUS_EMBEDDINGS_ENABLED = False
     with pytest.raises(llm_client.AllProvidersFailedError, match="production_smoke_private_embeddings_unavailable"):
         await llm_client.ResilientEmbeddingsClient.from_settings_async(tenant_id=PRODUCTION_SMOKE_TENANT)
+
+    smoke_settings.BGE_EMBEDDINGS_BASE_URL = "http://bge-embeddings:8000/v1"
+    client = await llm_client.ResilientEmbeddingsClient.from_settings_async(tenant_id=PRODUCTION_SMOKE_TENANT)
+    assert client.provider_names == ["local-bge-m3"]
     llm_client._resolve_db_key.assert_not_awaited()

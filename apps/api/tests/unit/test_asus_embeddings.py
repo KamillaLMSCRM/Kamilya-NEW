@@ -259,6 +259,61 @@ async def test_default_embedding_routes_exclude_asus(monkeypatch: pytest.MonkeyP
     assert (await ResilientEmbeddingsClient.from_settings_async()).provider_names == expected
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("working", ["voyage-4-lite", "cohere", "local-bge-m3", None])
+async def test_bge_is_used_only_after_both_managed_providers_fail(monkeypatch, working):
+    settings = Settings(
+        _env_file=None,
+        ASUS_EMBEDDINGS_ENABLED=False,
+        VOYAGE_API_KEY="example-voyage",
+        COHERE_API_KEY="example-cohere",
+        BGE_EMBEDDINGS_BASE_URL="http://bge-embeddings:8000/v1",
+    )
+    monkeypatch.setattr(llm_client, "get_settings", lambda: settings)
+    candidates = ["voyage-4-lite", "voyage-4", "voyage-4-large", "cohere", "local-bge-m3"]
+    invoked = []
+
+    async def request(client, payload):
+        invoked.append(client.name)
+        if client.name != working:
+            raise ProviderFailedError(client.name, RuntimeError("synthetic offline"))
+        vector = [1.0] * 1024
+        if client.name == "cohere":
+            return {"embeddings": {"float": [vector]}}
+        if client.name == "local-bge-m3":
+            assert payload == {"model": "bge-m3", "input": ["Что проверить?"]}
+            assert not client.config.trust_env
+            assert client.max_retries == 0
+        return {"data": [{"index": 0, "embedding": vector}]}
+
+    monkeypatch.setattr(EmbeddingsClient, "_request", request)
+    chain = await ResilientEmbeddingsClient.from_settings_async()
+    assert chain.provider_names == candidates
+    if working is None:
+        with pytest.raises(llm_client.AllProvidersFailedError):
+            await chain.embed_query_with_provenance("Что проверить?")
+        assert invoked == candidates
+        return
+
+    result = await chain.embed_query_with_provenance("Что проверить?")
+    assert invoked == candidates[:candidates.index(working) + 1]
+    assert (result.native_dimensions, result.storage_dimensions) == (1024, 4096)
+    if working == "local-bge-m3":
+        assert result.provider == "local-bge-m3"
+        assert result.model == "bge-m3"
+        assert result.vectors[0][-1] == 0
+
+
+def test_bge_rejects_a_mismatched_embedding_shape(monkeypatch):
+    monkeypatch.setattr(llm_client, "get_settings", lambda: Settings(
+        _env_file=None, BGE_EMBEDDINGS_BASE_URL="http://bge-embeddings:8000/v1"
+    ))
+    config = llm_client._bge_embedding_provider()
+    assert config is not None
+    with pytest.raises(ProviderFailedError, match="unexpected_provider_embedding_dimensions"):
+        EmbeddingsClient(config)._build_batch_result([[1.0] * 384])
+
+
 def test_asus_embedding_factory_is_distinct_from_chat_qwen(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         llm_client,

@@ -212,6 +212,7 @@ class Settings(BaseSettings):
     COHERE_API_KEY: str = ""
     COHERE_BASE_URL: str = "https://api.cohere.com/v2"
     COHERE_EMBED_MODEL: str = "embed-v4.0"
+    BGE_EMBEDDINGS_BASE_URL: str = ""
 
     # Telegram Bot
     TELEGRAM_BOT_TOKEN: str = ""
