@@ -1064,7 +1064,7 @@
 
 # Error and Recurrence Prevention Log
 
-Current as of: 2026-11-26.
+Current as of: 2026-11-30.
 ## UX-DESIGN-001 - Workflow acceptance was mistaken for delivery of the requested production design
 
 - Date:2026-11-02; local visual follow-up, no deployment.
@@ -11751,3 +11751,12 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: the editor chooses one next action from the current source, assessment, and language checks. The generation page loads handoff documents directly and places the recovered selection first.
 - Verification: the 1882 frontend tests and 70 targeted API tests pass, including tests for required translations before approval and selected documents independent of catalogue availability.
 - Prevention: exercise a bilingual generated draft through the actual approval checks, and delay catalogue loading in the handoff regression to prove that it does not delay the selected source.
+
+## AI-ADMISSION-004 - Background vector retries occupied course admission slots
+
+- Date: 2026-11-30.
+- Symptom: an ordinary DEV methodologist could approve an already searchable document, but course submission returned HTTP 429 while four index jobs were waiting for semantic providers.
+- Cause: course admission counted pending and running document reindex jobs even after their source-text checkpoint had been committed.
+- Fix: exclude only a document reindex with a durable source revision checkpoint from course admission and the course queue estimate. Other pending and running operations retain the existing limit.
+- Verification: the previous candidate rejected the two approved source courses before dispatch. The updated DEV API accepted the inventory course while two independent control jobs were both running in the embedding phase. The resulting draft was read back from the same tenant.
+- Prevention: verify admission with at least two persisted text checkpoints still waiting for vectors, and preserve the test for genuine foreground capacity limits.

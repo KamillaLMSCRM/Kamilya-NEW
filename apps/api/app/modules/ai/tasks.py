@@ -355,6 +355,7 @@ try:
                     document_id=UUID(document_id),
                     tenant_id=UUID(tenant_id),
                     revision=revision,
+                    retry_unavailable=self.request.retries < 2,
                 )
             )
         except DocumentIndexingTerminalError:

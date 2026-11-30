@@ -8,6 +8,8 @@ import json
 import logging
 import os
 import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -829,6 +831,14 @@ class DocumentChunker:
         return chunks
 
 
+def document_chunk_id(tenant_id: str, metadata: dict, content: str, suffix: str = "") -> str:
+    identity = (
+        f"{tenant_id}|{metadata['doc_id']}|{metadata['source_revision']}|"
+        f"{metadata['chunk_index']}|{content}{suffix}"
+    )
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+
 class VectorStore:
     """Supabase pgvector-backed vector store."""
 
@@ -935,10 +945,8 @@ class VectorStore:
                 chunk_text = chunk["text"]
                 chunk_index = meta["chunk_index"]
                 source_revision = meta["source_revision"]
-                chunk_identity = f"{tenant_id}|{last_doc_id}|{source_revision}|{chunk_index}|{chunk_text}"
-                if index_revision_id is not None:
-                    chunk_identity += f"|{index_revision_id}|{reindex_run_id}"
-                chunk_id = hashlib.sha256(chunk_identity.encode("utf-8")).hexdigest()
+                suffix = f"|{index_revision_id}|{reindex_run_id}" if index_revision_id is not None else ""
+                chunk_id = document_chunk_id(tenant_id, meta, chunk_text, suffix)
                 provenance = serialize_embedding_provenance(
                     VerifiedEmbeddingProvenance(
                         space=embedding_batch.space,
@@ -1243,13 +1251,16 @@ class VectorStore:
             FROM document_embeddings
             CROSS JOIN query
             WHERE tenant_id = CAST(:tenant_id AS uuid)
-              AND embedding_provenance_state = 'verified'
-              AND {self._active_index_visibility_clause()}
+              AND (
+                  embedding_provenance_state = 'source_text'
+                  OR (embedding_provenance_state = 'verified' AND {self._active_index_visibility_clause()})
+              )
               AND embedding_source_revision = 'document:' || (
                   SELECT active_document.content_sha256
                   FROM documents AS active_document
                   WHERE active_document.id::text = document_embeddings.doc_id
                     AND active_document.tenant_id = document_embeddings.tenant_id
+                    AND active_document.lifecycle_status = 'active'
               )
               AND doc_id IN ({placeholders})
               AND embedding_fts @@ query.value
@@ -1396,8 +1407,18 @@ class VectorStore:
                    embedding_content_sha256, embedding_source_revision,
                    embedding_indexed_at, chunk_index
             FROM document_embeddings
-            WHERE embedding_provenance_state = 'verified'
-              AND {self._active_index_visibility_clause()}
+            WHERE tenant_id = CAST(:tenant_id AS uuid)
+              AND (
+                  embedding_provenance_state = 'source_text'
+                  OR (embedding_provenance_state = 'verified' AND {self._active_index_visibility_clause()})
+              )
+              AND EXISTS (
+                  SELECT 1 FROM documents AS d
+                  WHERE d.id::text = document_embeddings.doc_id
+                    AND d.tenant_id = document_embeddings.tenant_id
+                    AND d.lifecycle_status = 'active'
+                    AND 'document:' || d.content_sha256 = :source_revision
+              )
               AND doc_id = :doc_id
               AND embedding_source_revision = :source_revision
               AND chunk_index BETWEEN :lower_index AND :upper_index
@@ -1407,6 +1428,7 @@ class VectorStore:
         params = {
             "doc_id": doc_id,
             "source_revision": source_revision,
+            "tenant_id": tenant_id,
             "lower_index": max(0, chunk_index - radius),
             "upper_index": chunk_index + radius,
         }
@@ -1561,6 +1583,13 @@ class EmbeddingsProvider:
             raise
 
 
+@dataclass(frozen=True)
+class PreparedDocument:
+    chunks: list[dict[str, Any]]
+    conversion: dict[str, Any]
+    summary: dict[str, Any]
+
+
 class DocumentIngestion:
     """Full ingestion pipeline: parse → chunk → embed → store → summarize."""
 
@@ -1589,56 +1618,76 @@ class DocumentIngestion:
         *,
         source_revision: str | None = None,
         on_embedding_progress: EmbeddingProgressCallback | None = None,
+        on_source_prepared: Callable[[PreparedDocument], Awaitable[None]] | None = None,
+        store_vectors: Callable[[list[dict[str, Any]], EmbeddingBatchResult], Awaitable[int]] | None = None,
+        prepared_source: PreparedDocument | None = None,
+        source_filename: str | None = None,
     ) -> dict:
-        """Ingest a single file through the full pipeline."""
+        """Convert and embed, or continue embedding an existing text checkpoint."""
         if not tenant_id:
             raise ValueError("tenant_id_required")
-        filename = os.path.basename(file_path)
+        filename = source_filename or os.path.basename(file_path)
         if not doc_id:
             doc_id = hashlib.md5(filename.encode()).hexdigest()[:12]
 
         print(f"[INGEST] start doc_id={doc_id}", flush=True)
 
-        # Step 1: Convert to markdown
-        converted = await self.converter.convert(file_path)
-        markdown = converted["markdown"]
-        conversion_metadata = dict(converted.get("metadata") or {})
-        print(
-            f"[INGEST] converted {len(markdown)} chars "
-            f"engine={conversion_metadata.get('engine', 'unknown')} "
-            f"fallback={conversion_metadata.get('fallback_used', False)}",
-            flush=True,
-        )
-
-        # Step 2: Chunk
-        chunks = self.chunker.chunk_markdown(markdown, doc_id, filename)
-        if source_revision is None:
-            source_revision = f"document:{hashlib.sha256(markdown.encode('utf-8')).hexdigest()}"
-        else:
-            prefix, separator, digest = source_revision.partition(":")
-            if (
-                prefix != "document"
-                or separator != ":"
-                or len(digest) != 64
-                or any(character not in "0123456789abcdef" for character in digest)
-            ):
-                raise ValueError("invalid_document_source_revision")
-        for chunk_index, chunk in enumerate(chunks):
-            metadata = chunk.setdefault("metadata", {})
-            metadata["source_revision"] = source_revision
-            metadata["chunk_index"] = chunk_index
-        print(f"[INGEST] chunked {len(chunks)} chunks", flush=True)
-
-        if not chunks:
-            conversion_engine = str(conversion_metadata.get("engine") or "")
-            if Path(file_path).suffix.lower() == ".pdf" and conversion_engine == "pypdf":
-                raise DocumentOCRRequiredError(
-                    "This scanned PDF has no text layer and requires OCR. "
-                    "The OCR service is currently unavailable; retry after it is restored."
-                )
-            raise DocumentNoContentError(
-                "Document conversion produced no indexable text. " "Upload a document containing readable text."
+        markdown = ""
+        if prepared_source is None:
+            # Step 1: Convert to markdown
+            converted = await self.converter.convert(file_path)
+            markdown = converted["markdown"]
+            conversion_metadata = dict(converted.get("metadata") or {})
+            print(
+                f"[INGEST] converted {len(markdown)} chars "
+                f"engine={conversion_metadata.get('engine', 'unknown')} "
+                f"fallback={conversion_metadata.get('fallback_used', False)}",
+                flush=True,
             )
+
+            # Step 2: Chunk
+            chunks = self.chunker.chunk_markdown(markdown, doc_id, filename)
+            if source_revision is None:
+                source_revision = f"document:{hashlib.sha256(markdown.encode('utf-8')).hexdigest()}"
+            else:
+                prefix, separator, digest = source_revision.partition(":")
+                if (
+                    prefix != "document"
+                    or separator != ":"
+                    or len(digest) != 64
+                    or any(character not in "0123456789abcdef" for character in digest)
+                ):
+                    raise ValueError("invalid_document_source_revision")
+            for chunk_index, chunk in enumerate(chunks):
+                metadata = chunk.setdefault("metadata", {})
+                metadata["source_revision"] = source_revision
+                metadata["chunk_index"] = chunk_index
+            print(f"[INGEST] chunked {len(chunks)} chunks", flush=True)
+
+            if not chunks:
+                conversion_engine = str(conversion_metadata.get("engine") or "")
+                if Path(file_path).suffix.lower() == ".pdf" and conversion_engine == "pypdf":
+                    raise DocumentOCRRequiredError(
+                        "This scanned PDF has no text layer and requires OCR. "
+                        "The OCR service is currently unavailable; retry after it is restored."
+                    )
+                raise DocumentNoContentError(
+                    "Document conversion produced no indexable text. " "Upload a document containing readable text."
+                )
+
+            if on_source_prepared is not None:
+                summary = await self.summarizer.summarize(markdown, doc_id, filename)
+                prepared_source = PreparedDocument(chunks, conversion_metadata, summary)
+                await on_source_prepared(prepared_source)
+        else:
+            chunks = prepared_source.chunks
+            conversion_metadata = prepared_source.conversion
+            if not chunks or any(
+                chunk["metadata"]["doc_id"] != doc_id
+                or chunk["metadata"]["source_revision"] != source_revision
+                for chunk in chunks
+            ):
+                raise ValueError("prepared_document_scope_mismatch")
 
         # Step 3: Embed (Voyage V4 → Qwen replicas → Cohere). A readable original is the
         # source of truth for course generation, so total provider exhaustion
@@ -1691,11 +1740,10 @@ class DocumentIngestion:
 
         # Step 4: Store in pgvector
         try:
-            dropped = await self.store.add_chunks(
-                chunks,
-                embedding_batch,
-                tenant_id=tenant_id,
-            )
+            if store_vectors is None:
+                dropped = await self.store.add_chunks(chunks, embedding_batch, tenant_id=tenant_id)
+            else:
+                dropped = await store_vectors(chunks, embedding_batch)
             print(
                 f"[INGEST] stored (dropped={dropped})",
                 flush=True,
@@ -1715,7 +1763,11 @@ class DocumentIngestion:
             raise
 
         # Step 5: Generate summary
-        summary = await self.summarizer.summarize(markdown, doc_id, filename)
+        summary = (
+            prepared_source.summary
+            if prepared_source is not None
+            else await self.summarizer.summarize(markdown, doc_id, filename)
+        )
         os.makedirs(self.summaries_dir, exist_ok=True)
         summary_path = os.path.join(self.summaries_dir, f"{doc_id}.json")
         with open(summary_path, "w", encoding="utf-8") as f:
@@ -1729,6 +1781,7 @@ class DocumentIngestion:
             "summary": summary,
             "embeddings_written": embeddings_written,
             "conversion": conversion_metadata,
+            "source_ready": True,
         }
 
     async def ingest_files(

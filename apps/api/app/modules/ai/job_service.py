@@ -13,6 +13,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, false, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.ai_job import AIJob
 from app.models.tenants import Tenant
@@ -121,12 +122,20 @@ async def _lock_tenant_row(db: AsyncSession, tenant_id) -> None:
     )
 
 
+def _foreground_job() -> ColumnElement[bool]:
+    return or_(
+        AIJob.params["action"].as_string().is_distinct_from("document_reindex"),
+        AIJob.result["source_checkpoint"]["source_revision"].as_string().is_(None),
+    )
+
+
 async def count_active_ai_jobs(db: AsyncSession, tenant_id) -> int:
-    """Count only pending/running jobs for one tenant."""
+    """Count the tenant's active jobs that still compete for generation admission."""
     result = await db.execute(
         select(func.count(AIJob.id)).where(
             AIJob.tenant_id == tenant_id,
             AIJob.status.in_(ACTIVE_AI_JOB_STATUSES),
+            _foreground_job(),
         )
     )
     return int(result.scalar_one() or 0)
@@ -276,6 +285,7 @@ async def build_ai_job_queue_metadata(
             select(func.count(AIJob.id)).where(
                 AIJob.tenant_id == job.tenant_id,
                 AIJob.status.in_(ACTIVE_AI_JOB_STATUSES),
+                _foreground_job(),
                 or_(before_current, same_timestamp_before),
             )
         )

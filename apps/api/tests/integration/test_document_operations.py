@@ -17,6 +17,7 @@ async def test_document_reindex_worker_completes_and_is_idempotent(
     make_document,
     set_current_tenant,
 ):
+    from app.core import db as core_db
     from app.models.ai_job import AIJob
     from app.models.document import Document
     from app.modules.ai import ingestion
@@ -32,9 +33,12 @@ async def test_document_reindex_worker_completes_and_is_idempotent(
     source_blob = b"approved source text"
     source_sha256 = hashlib.sha256(source_blob).hexdigest()
     observed_source_revisions: list[str] = []
+    source_reads = 0
 
     class StorageStub:
         def get_bytes(self, key):
+            nonlocal source_reads
+            source_reads += 1
             return source_blob
 
     class IngestionStub:
@@ -46,13 +50,30 @@ async def test_document_reindex_worker_completes_and_is_idempotent(
             *,
             source_revision,
             on_embedding_progress,
+            on_source_prepared,
+            prepared_source,
+            **_source_checkpoint_options,
         ):
             observed_source_revisions.append(source_revision)
+            if prepared_source is None:
+                chunks = [
+                    {
+                        "text": f"Порог −0,8% §{index + 1}",
+                        "metadata": {
+                            "doc_id": doc_id, "source_revision": source_revision, "chunk_index": index,
+                        },
+                    }
+                    for index in range(3)
+                ]
+                await on_source_prepared(ingestion.PreparedDocument(chunks, {"engine": "test"}, {}))
+                return {"chunks": 3, "embeddings_written": 0, "embedding_unavailable": True}
+            assert len(prepared_source.chunks) == 3
             await on_embedding_progress(0, 3, "synthetic-provider", 2)
             await on_embedding_progress(3, 3, "synthetic-provider", 2)
             return {"chunks": 3, "embeddings_written": 3}
 
     monkeypatch.setattr(operations, "async_session_factory", lambda: SessionContext())
+    monkeypatch.setattr(core_db, "async_session_factory", lambda: SessionContext())
     monkeypatch.setattr(operations, "get_storage", lambda: StorageStub())
     monkeypatch.setattr(ingestion, "DocumentIngestion", IngestionStub)
 
@@ -85,6 +106,17 @@ async def test_document_reindex_worker_completes_and_is_idempotent(
     db_session.add(job)
     await db_session.flush()
 
+    with pytest.raises(operations.DocumentEmbeddingDeferredError):
+        await operations.run_document_reindex(job.id, document.id, tenant.id, 2, retry_unavailable=True)
+    chunks = await ingestion.VectorStore().search_full_text(
+        query_text="Порог", doc_ids=[str(document.id)], tenant_id=str(tenant.id),
+    )
+    assert len(chunks) == 3
+    assert all("−0,8%" in text and not meta["embedding_provider"] for text, meta in chunks)
+    assert not await ingestion.VectorStore().search_full_text(
+        query_text="Порог", doc_ids=[str(document.id)], tenant_id=str(uuid4()),
+    )
+
     first = await operations.run_document_reindex(
         job.id,
         document.id,
@@ -111,7 +143,8 @@ async def test_document_reindex_worker_completes_and_is_idempotent(
     assert stored_job.status == "completed"
     assert stored_job.params["progress_detail"]["provider"] == "synthetic-provider"
     assert stored_job.params["progress_detail"]["attempt"] == 2
-    assert observed_source_revisions == [f"document:{source_sha256}"]
+    assert source_reads == 1
+    assert observed_source_revisions == [f"document:{source_sha256}"] * 2
 
 
 async def test_document_reindex_marks_missing_source_as_terminal_recovery(
@@ -221,6 +254,7 @@ async def test_document_reindex_preserves_ocr_required_error_code(
             *,
             source_revision,
             on_embedding_progress,
+            **_source_checkpoint_options,
         ):
             _ = on_embedding_progress
             raise ingestion.DocumentOCRRequiredError(

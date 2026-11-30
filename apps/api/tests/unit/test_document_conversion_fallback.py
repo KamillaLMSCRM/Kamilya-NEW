@@ -257,3 +257,32 @@ async def test_unexpected_embedding_failure_remains_terminal(tmp_path) -> None:
             doc_id="catalog-document",
             tenant_id="00000000-0000-0000-0000-000000000001",
         )
+
+@pytest.mark.asyncio
+async def test_text_checkpoint_precedes_unavailable_embeddings(tmp_path) -> None:
+    source = tmp_path / "reference.txt"
+    source.write_text("See section 2.\n\n## Section 2\nThreshold: -0.8%\n", encoding="utf-8")
+    tenant = "00000000-0000-0000-0000-000000000001"
+    revision = f"document:{hashlib.sha256(source.read_bytes()).hexdigest()}"
+    checkpoints = []
+
+    async def save_source(prepared):
+        checkpoints.extend(
+            (chunk["text"], chunk["metadata"]["source_revision"]) for chunk in prepared.chunks
+        )
+
+    class EmbeddingOutage:
+        async def embed_documents_with_provenance(self, texts):
+            assert checkpoints and checkpoints[0][1] == revision
+            assert "-0.8%" in " ".join(texts)
+            raise AllProvidersFailedError("synthetic embedding outage")
+
+    ingestion = DocumentIngestion(summaries_dir=str(tmp_path / "summaries"))
+    ingestion.embeddings = EmbeddingOutage()
+    result = await ingestion.ingest_file(
+        str(source), doc_id="source", tenant_id=tenant, source_revision=revision,
+        on_source_prepared=save_source,
+    )
+    assert result["source_ready"] is True
+    assert result["embedding_unavailable"] is True
+    assert result["chunks"] == len(checkpoints)

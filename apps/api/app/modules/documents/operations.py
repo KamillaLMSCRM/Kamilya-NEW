@@ -10,10 +10,11 @@ import tempfile
 import time
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
 from sqlalchemy import select, text, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import async_session_factory
 from app.core.storage import get_storage
@@ -21,11 +22,23 @@ from app.models.ai_job import AIJob
 from app.models.document import Document
 from app.modules.ai.ingestion import DocumentIndexingTerminalError
 
+if TYPE_CHECKING:
+    from app.modules.ai.ingestion import PreparedDocument
+    from app.modules.ai.llm_client import EmbeddingBatchResult
+
 logger = logging.getLogger(__name__)
 
 
 class DocumentSourceMissingError(RuntimeError):
     """The persisted source blob no longer exists."""
+
+
+class DocumentEmbeddingDeferredError(RuntimeError):
+    """Keep the saved text and retry only the semantic index."""
+
+
+class DocumentReindexStoppedError(RuntimeError):
+    """The running delivery no longer owns the document index."""
 
 
 async def _set_tenant(session, tenant_id: UUID) -> None:
@@ -123,11 +136,16 @@ async def _mark_reindex_failed(
         if document and document.index_revision == revision:
             document.embedding_status = "failed"
             document.embedding_error = message[:1000]
-            document.index_status = "failed"
+            payload = cast(dict[str, Any] | None, job.result) if job else None
+            checkpoint = (payload or {}).get("source_checkpoint")
+            document.index_status = "partial" if checkpoint else "failed"
             document.index_error_code = error_code
-            document.index_message = message[:1000]
-            document.index_chunks_total = None
-            document.index_chunks_indexed = None
+            document.index_message = (
+                "Source text is ready; semantic indexing failed" if checkpoint else message[:1000]
+            )
+            if checkpoint is None:
+                document.index_chunks_total = None
+                document.index_chunks_indexed = None
         if job and job.status not in {"completed", "cancelled"}:
             job.status = "failed"
             job.stage = "failed"
@@ -138,13 +156,114 @@ async def _mark_reindex_failed(
         await session.commit()
 
 
+async def _read_prepared_document(session: AsyncSession, document: Document, job: AIJob) -> PreparedDocument | None:
+    from app.modules.ai.ingestion import PreparedDocument, document_chunk_id
+
+    checkpoint = (cast(dict[str, Any] | None, job.result) or {}).get("source_checkpoint")
+    if checkpoint is None:
+        return None
+    tenant_id, document_id = str(document.tenant_id), str(document.id)
+    if checkpoint["source_revision"] != f"document:{document.content_sha256}":
+        raise ValueError("document_checkpoint_source_changed")
+    rows = (
+        await session.execute(
+            text("""
+                SELECT id, text, doc_name, headings, chunk_index
+                FROM document_embeddings
+                WHERE tenant_id = :tenant_id AND doc_id = :doc_id
+                  AND embedding_source_revision = :source_revision
+                  AND embedding_provenance_state IN ('source_text', 'verified')
+                  AND embedding_index_revision_id IS NULL
+                ORDER BY chunk_index
+            """),
+            {"tenant_id": tenant_id, "doc_id": document_id, "source_revision": checkpoint["source_revision"]},
+        )
+    ).all()
+    if len(rows) != checkpoint["chunks"]:
+        raise ValueError("document_checkpoint_chunk_count_changed")
+    chunks = []
+    for index, row in enumerate(rows):
+        metadata = {
+            "doc_id": document_id, "doc_name": row.doc_name, "headings": row.headings,
+            "source_revision": checkpoint["source_revision"], "chunk_index": index,
+        }
+        if row.chunk_index != index or row.id != document_chunk_id(tenant_id, metadata, row.text):
+            raise ValueError("document_checkpoint_chunk_changed")
+        chunks.append({"text": row.text, "metadata": metadata})
+    return PreparedDocument(chunks, checkpoint["conversion"], checkpoint["summary"])
+
+
+async def _write_prepared_document(
+    session: AsyncSession, document: Document, job: AIJob, source: PreparedDocument,
+) -> None:
+    from app.modules.ai.ingestion import document_chunk_id
+
+    tenant_id, document_id = str(document.tenant_id), str(document.id)
+    source_revision = f"document:{document.content_sha256}"
+    if not source.chunks:
+        raise ValueError("empty_document_checkpoint")
+    rows = []
+    for index, chunk in enumerate(source.chunks):
+        content = chunk["text"]
+        metadata = chunk["metadata"]
+        if (metadata["doc_id"], metadata["source_revision"], metadata["chunk_index"]) != (
+            document_id, source_revision, index
+        ):
+            raise ValueError("document_checkpoint_scope_mismatch")
+        rows.append({
+            "id": document_chunk_id(tenant_id, metadata, content),
+            "tenant_id": tenant_id, "doc_id": document_id,
+            "text": content, "headings": metadata.get("headings", ""),
+            "doc_name": metadata.get("doc_name", ""),
+            "source_revision": source_revision, "chunk_index": index,
+            "content_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+        })
+
+    await session.execute(
+        text("""
+            DELETE FROM document_embeddings
+            WHERE tenant_id = :tenant_id AND doc_id = :doc_id
+              AND embedding_index_revision_id IS NULL
+        """),
+        {"tenant_id": tenant_id, "doc_id": document_id},
+    )
+    statement = text("""
+        INSERT INTO document_embeddings (
+            id, tenant_id, doc_id, text, headings, doc_name, chunk_index,
+            embedding_provenance_state, embedding_source_revision, embedding_content_sha256
+        ) VALUES (
+            :id, :tenant_id, :doc_id, :text, :headings, :doc_name, :chunk_index,
+            'source_text', :source_revision, :content_sha256
+        )
+    """)
+    for start in range(0, len(rows), 100):
+        await session.execute(statement, rows[start:start + 100])
+    stored_job = cast(Any, job)
+    stored_doc = cast(Any, document)
+    stored_job.result = {"source_checkpoint": {
+        "chunks": len(rows), "source_revision": source_revision,
+        "conversion": source.conversion, "summary": source.summary,
+    }}
+    stored_job.stage = "embedding"
+    stored_job.progress = 30
+    stored_job.message = "Source text ready; semantic index is being built"
+    stored_job.updated_at = datetime.now(UTC)
+    stored_doc.index_status = "partial"
+    stored_doc.index_error_code = "semantic_index_pending"
+    stored_doc.index_message = stored_job.message
+    stored_doc.index_chunks_total = len(rows)
+    stored_doc.index_chunks_indexed = 0
+
+
 async def run_document_reindex(
     job_id: str,
     document_id: UUID,
     tenant_id: UUID,
     revision: int,
+    *,
+    retry_unavailable: bool = False,
 ) -> dict:
-    """Rebuild one document's embeddings and summary, safely retryable."""
+    """Persist the source first and build the semantic index in the worker."""
 
     temp_path: str | None = None
     try:
@@ -165,6 +284,13 @@ async def run_document_reindex(
             )
             if not job:
                 raise RuntimeError("Document reindex job not found")
+            params = cast(dict[str, Any] | None, job.params) or {}
+            if (
+                params.get("action") != "document_reindex"
+                or params.get("document_id") != str(document_id)
+                or params.get("revision") != revision
+            ):
+                raise DocumentReindexStoppedError("document_index_job_scope_mismatch")
             if job.status == "cancelled":
                 return {"job_id": job_id, "status": "cancelled"}
             if job.status == "completed":
@@ -193,74 +319,81 @@ async def run_document_reindex(
                 await session.commit()
                 return job.result
 
+            prepared = await _read_prepared_document(session, document, job)
             now = datetime.now(UTC)
-            document.index_status = "processing"
             document.embedding_status = "pending"
-            document.index_error_code = None
-            document.index_message = None
+            if prepared is None:
+                document.index_status = "processing"
+                document.index_error_code = None
+                document.index_message = None
+                job.stage = "download"
+                job.progress = 10
+                job.message = "Reading source file"
             job.status = "running"
-            job.stage = "download"
-            job.progress = 10
-            job.message = "Reading source file"
             job.started_at = job.started_at or now
             job.updated_at = now
-            storage_key = document.s3_key
-            filename = document.filename
+            storage_key = cast(str, document.s3_key)
+            filename = cast(str, document.filename)
+            source_revision = f"document:{document.content_sha256}"
             await session.commit()
 
-        blob = get_storage().get_bytes(storage_key)
-        if blob is None:
-            raise DocumentSourceMissingError(
-                "Source file is unavailable. Upload a new version."
-            )
-
-        suffix = Path(filename or "").suffix
-        with tempfile.NamedTemporaryFile(
-            prefix=f"kamilya-reindex-{document_id}-",
-            suffix=suffix,
-            delete=False,
-        ) as temp_file:
-            temp_file.write(blob)
-            temp_path = temp_file.name
-
-        async with async_session_factory() as session:
-            await _set_tenant(session, tenant_id)
-            document = await session.scalar(
-                select(Document)
-                .where(
-                    Document.id == document_id,
-                    Document.tenant_id == tenant_id,
+        if prepared is None:
+            blob = get_storage().get_bytes(storage_key)
+            if blob is None:
+                raise DocumentSourceMissingError(
+                    "Source file is unavailable. Upload a new version."
                 )
-                .with_for_update()
-            )
-            job = await session.scalar(
-                select(AIJob)
-                .where(AIJob.id == job_id, AIJob.tenant_id == tenant_id)
-                .with_for_update()
-            )
-            if job and job.status == "cancelled":
-                await session.rollback()
-                return {"job_id": job_id, "status": "cancelled"}
-            if not document or document.index_revision != revision:
-                raise RuntimeError("Document reindex revision changed")
-            await session.execute(
-                text(
-                    "DELETE FROM document_embeddings "
-                    "WHERE tenant_id = :tenant_id AND doc_id = :document_id"
-                ),
-                {
-                    "tenant_id": str(tenant_id),
-                    "document_id": str(document_id),
-                },
-            )
-            if job:
-                job.stage = "index"
-                job.progress = 30
-                job.message = "Rebuilding document index"
-                job.updated_at = datetime.now(UTC)
-            await session.commit()
+
+            suffix = Path(filename or "").suffix
+            with tempfile.NamedTemporaryFile(
+                prefix=f"kamilya-reindex-{document_id}-",
+                suffix=suffix,
+                delete=False,
+            ) as temp_file:
+                temp_file.write(blob)
+                temp_path = temp_file.name
 
         from app.modules.ai.ingestion import DocumentIngestion
+
+        ingestion = DocumentIngestion()
+
+        async def lock_running_revision(session: AsyncSession) -> tuple[Document, AIJob]:
+            await _set_tenant(session, tenant_id)
+            job = await session.scalar(
+                select(AIJob).where(AIJob.id == job_id, AIJob.tenant_id == tenant_id).with_for_update()
+            )
+            if job is None or job.status != "running":
+                raise DocumentReindexStoppedError("document_index_job_not_running")
+            document = await session.scalar(
+                select(Document)
+                .where(Document.id == document_id, Document.tenant_id == tenant_id)
+                .with_for_update()
+            )
+            if (
+                document is None or document.lifecycle_status != "active"
+                or document.index_revision != revision
+                or f"document:{document.content_sha256}" != source_revision
+            ):
+                raise DocumentReindexStoppedError("document_index_revision_superseded")
+            return document, job
+
+        async def publish_source(source: PreparedDocument) -> None:
+            async with async_session_factory() as session:
+                document, job = await lock_running_revision(session)
+                if (cast(dict[str, Any] | None, job.result) or {}).get("source_checkpoint") is not None:
+                    raise DocumentReindexStoppedError("document_source_already_prepared")
+                await _write_prepared_document(session, document, job, source)
+                await session.commit()
+                logger.info(
+                    "document.source_text.prepared document_id=%s revision=%s job_id=%s chunks=%s",
+                    document_id, revision, job_id, len(source.chunks),
+                )
+
+        async def publish_vectors(chunks: list[dict[str, Any]], batch: EmbeddingBatchResult) -> int:
+            async with async_session_factory() as session:
+                # Hold the revision lock until the vector store's commit and exact-ID readback.
+                await lock_running_revision(session)
+                return await ingestion.store.add_chunks(chunks, batch, tenant_id=str(tenant_id))
 
         attempt_started_at = time.monotonic()
 
@@ -315,47 +448,38 @@ async def run_document_reindex(
                     )
                     await progress_session.commit()
 
-        result = await DocumentIngestion().ingest_file(
-            temp_path,
+        result = await ingestion.ingest_file(
+            temp_path or filename,
             doc_id=str(document_id),
             tenant_id=str(tenant_id),
-            source_revision=f"document:{document.content_sha256}",
+            source_revision=source_revision,
             on_embedding_progress=report_embedding_progress,
+            on_source_prepared=publish_source,
+            store_vectors=publish_vectors,
+            prepared_source=prepared,
+            source_filename=filename,
         )
 
         async with async_session_factory() as session:
-            await _set_tenant(session, tenant_id)
-            document = await session.scalar(
-                select(Document)
-                .where(
-                    Document.id == document_id,
-                    Document.tenant_id == tenant_id,
-                )
-                .with_for_update()
-            )
-            job = await session.scalar(
-                select(AIJob)
-                .where(AIJob.id == job_id, AIJob.tenant_id == tenant_id)
-                .with_for_update()
-            )
-            if not document or document.index_revision != revision:
-                raise RuntimeError("Document reindex revision changed before completion")
-            if not job:
-                raise RuntimeError("Document reindex job not found before completion")
-            if job.status == "cancelled":
-                await session.rollback()
-                return {"job_id": job_id, "status": "cancelled"}
+            document, job = await lock_running_revision(session)
+            if retry_unavailable and result.get("embedding_unavailable") is True:
+                retry_message = "Source text ready; semantic indexing will retry"
+                cast(Any, job).message = retry_message
+                cast(Any, document).index_message = retry_message
+                await session.commit()
+                raise DocumentEmbeddingDeferredError("embedding_providers_unavailable")
             apply_ingestion_result(document, result)
             now = datetime.now(UTC)
-            job.status = "completed"
-            job.stage = "completed"
-            job.progress = 100
-            job.message = (
+            completed_job = cast(Any, job)
+            completed_job.status = "completed"
+            completed_job.stage = "completed"
+            completed_job.progress = 100
+            completed_job.message = (
                 "Document source ready without semantic index"
                 if result.get("embedding_unavailable") is True
                 else "Document index rebuilt"
             )
-            job.result = {
+            completion = {
                 "document_id": str(document_id),
                 "revision": revision,
                 "chunks": document.index_chunks_total,
@@ -365,10 +489,15 @@ async def run_document_reindex(
                 "source_ready": result.get("source_ready") is True,
                 "embedding_unavailable": result.get("embedding_unavailable") is True,
             }
-            job.updated_at = now
-            job.completed_at = now
+            completed_job.result = completion
+            completed_job.updated_at = now
+            completed_job.completed_at = now
             await session.commit()
-            return job.result
+            return completion
+    except DocumentReindexStoppedError as exc:
+        return {"job_id": job_id, "status": str(exc)}
+    except DocumentEmbeddingDeferredError:
+        raise
     except DocumentSourceMissingError as exc:
         logger.warning(
             "Document source is missing document_id=%s revision=%s job_id=%s",

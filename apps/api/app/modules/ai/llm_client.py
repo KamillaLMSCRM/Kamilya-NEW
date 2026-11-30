@@ -1840,6 +1840,8 @@ class ResilientEmbeddingsClient:
             else:
                 cfg = replace(cfg, api_key=cohere_key)
             providers.append(cfg)
+        if not providers:
+            raise AllProvidersFailedError("no_embedding_providers_available")
         return cls(providers, max_retries_per_provider=max_retries_per_provider)
 
     @property

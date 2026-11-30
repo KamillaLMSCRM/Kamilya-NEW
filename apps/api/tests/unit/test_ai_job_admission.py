@@ -96,6 +96,8 @@ async def test_active_count_is_tenant_scoped_and_excludes_terminal_statuses():
     assert "ai_jobs.status IN" in statement
     assert "pending" in statement
     assert "running" in statement
+    assert "IS DISTINCT FROM 'document_reindex'" in statement
+    assert "source_checkpoint" in statement and "source_revision" in statement
     for terminal in ("completed", "failed", "cancelled"):
         assert terminal not in statement
 

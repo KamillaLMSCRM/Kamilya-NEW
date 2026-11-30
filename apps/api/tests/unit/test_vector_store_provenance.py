@@ -413,11 +413,13 @@ async def test_context_window_is_tenant_document_revision_and_radius_scoped(monk
 
     sql, params = next((sql, params) for sql, params in session.calls if "SELECT id, text" in sql)
     assert "embedding_provenance_state = 'verified'" in sql
+    assert "embedding_provenance_state = 'source_text'" in sql
     assert "embedding_source_revision = :source_revision" in sql
     assert "chunk_index BETWEEN :lower_index AND :upper_index" in sql
     assert params == {
         "doc_id": "doc-1",
         "source_revision": "document:" + "d" * 64,
+        "tenant_id": "tenant-1",
         "lower_index": 3,
         "upper_index": 5,
     }
