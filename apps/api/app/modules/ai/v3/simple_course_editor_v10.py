@@ -88,7 +88,7 @@ def _revalidated_parent(base: SimpleCourseResult, final: dict[str, Any], packet:
 
 async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: SimpleCourseResult,
                                    stage: Any, *, additional_stage_callback: Any = None,
-                                   operational_review: bool = False) -> SimpleCourseResult:
+                                   operational_review: bool = False, audit_card_premises: bool = False) -> SimpleCourseResult:
     before = validate_practical_course(base.course, packet)
     view = PracticalModelView(packet)
     context: Any
@@ -106,8 +106,8 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
         compile_editorial_review(canonical, packet, before)
         return cast(dict[str, Any], canonical)
 
-    wire = await stage('review', 'practical:simple:review-bank:v10:' + packet.fingerprint + ':unit=' + before_fp,
-                       messages, fmt, review_valid)
+    bank_group = 'practical:simple:review-bank:v10:' + packet.fingerprint + ':unit=' + before_fp
+    wire = await stage('review', bank_group, messages, fmt, review_valid)
     canonical_review = review_valid(wire)
     scope_status = 'valid'
     try:
@@ -118,6 +118,26 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
             raise
         # An unsupported finding cannot suppress independent valid question findings.
         scope_status = 'partial'
+    premise_review = None
+    if operational_review and audit_card_premises:
+        from app.modules.ai.v3.simple_operational_review import card_premise_review_request
+
+        if additional_stage_callback:
+            await additional_stage_callback()
+        premise_messages = card_premise_review_request(
+            messages, {row['lesson_id']: view.encode(row['source_refs']) for row in base.lesson_sources},
+        )
+
+        def premise_valid(value: Any) -> dict[str, Any]:
+            checked = review_valid(value)
+            if checked['source_notes'] or _question_findings(checked) != checked['findings']:
+                raise ValueError('simple_v12_card_premise_scope_invalid')
+            return checked
+
+        # The V12 literal projection binds each distinct prompt and its input to its own journal key.
+        premise_wire = await stage('review', bank_group, premise_messages, fmt, premise_valid)
+        premise_review = premise_valid(premise_wire)
+        canonical_review['findings'].extend(premise_review['findings'])
     if operational_review:
         _record_equivalent_percentage_findings(canonical_review, before)
     application_review = copy.deepcopy(canonical_review)
@@ -180,6 +200,8 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
     if operational_review:
         review[POST_KEY].update({'editorial_mode': 'operational-v1',
             'before_lesson_bodies': {lesson['id']: lesson['content'] for lesson in before['lessons'] if lesson['id'] in bodies}})
+    if premise_review is not None:
+        review[POST_KEY]['card_premise_review'] = premise_review
     review['method'] = 'unit-body-joint-editor-independent-visible-cards-v10'
     # Upstream source holds survive. A card corrector cannot create a new source-human gate.
     result = replace(base, course=final, changes=_changes(base.draft, final), review=review)
@@ -309,6 +331,7 @@ async def run_simple_course_editor_v10(packet: Any, corpus: Any, intent: Any, st
                                        retain_unit_title_context: bool = False,
                                        repair_plan_accounting: bool = False,
                                        operational_review: bool = False,
+                                       audit_card_premises: bool = False,
                                        after_body_callback: Any = None) -> SimpleCourseResult:
     inner_count = 0
     extra_count = 0
@@ -333,4 +356,4 @@ async def run_simple_course_editor_v10(packet: Any, corpus: Any, intent: Any, st
         base = await after_body_callback(base, extra)
 
     return await complete_card_review_v10(packet, corpus, intent, base, stage, additional_stage_callback=extra,
-                                          operational_review=operational_review)
+                                          operational_review=operational_review, audit_card_premises=audit_card_premises)

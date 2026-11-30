@@ -204,13 +204,16 @@ async def run_simple_course_editor_v12(
         complete_editor = ':editor-joint:v9:' in group
         bank_review = ':review-bank:v10:' in group
         card_repair = ':repair-cards:v10:' in group
+        premise_review = False
         if bank_review:
             payload = json.loads(messages[1]['content'])
-            bank = [
-                {key: row[key] for key in ('id', 'lesson_id', 'lesson_title', 'prompt', 'choices')}
-                for row in payload['assessment_cards']
-            ]
-            teaching = payload['lesson_bodies']
+            premise_review = payload.get('assessment_scope') == 'card-premises'
+            if not premise_review:
+                bank = [
+                    {key: row[key] for key in ('id', 'lesson_id', 'lesson_title', 'prompt', 'choices')}
+                    for row in payload['assessment_cards']
+                ]
+                teaching = payload['lesson_bodies']
         if card_repair:
             messages = copy.deepcopy(messages)
             payload = json.loads(messages[1]['content'])
@@ -225,7 +228,7 @@ async def run_simple_course_editor_v12(
         requested: tuple[str, ...] = ()
         for attempt in range(lookup_rounds + 1):
             projected, fingerprint = source.project(messages, group, requested)
-            if bank_review:
+            if bank_review and not premise_review:
                 projected[0]["content"] += _ALIGNMENT + _CARD_PREMISES
             if card_repair:
                 projected[0]["content"] += _CARD_REPAIR + _CARD_PREMISES
@@ -308,7 +311,8 @@ async def run_simple_course_editor_v12(
             await planned_callback(base_total + additional)
 
     result = await run_simple_course_editor_v11(
-        packet, corpus, intent, access_stage, reference_decisions=reference_decisions, planned_callback=planned
+        packet, corpus, intent, access_stage, reference_decisions=reference_decisions, planned_callback=planned,
+        audit_card_premises=True,
     )
     result = await reconcile_branch_outputs(
         packet, result, list(corrected_clauses.values()), call_stage, count_consistency_stage,

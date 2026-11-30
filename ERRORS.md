@@ -11760,3 +11760,21 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: exclude only a document reindex with a durable source revision checkpoint from course admission and the course queue estimate. Other pending and running operations retain the existing limit.
 - Verification: the previous candidate rejected the two approved source courses before dispatch. The updated DEV API accepted the inventory course while two independent control jobs were both running in the embedding phase. The resulting draft was read back from the same tenant.
 - Prevention: verify admission with at least two persisted text checkpoints still waiting for vectors, and preserve the test for genuine foreground capacity limits.
+
+## AI-QUALITY-054 - Correct answer keys hid invalid quiz premises and equivalent choices
+
+- Date: 2026-11-30.
+- Symptom: the released-shape draft offered equivalent percentage formats as different answers and used inconsistent roles or initial state in two procedural cards.
+- Cause: the final editor accepted a key explained by the source without auditing all premises stated or implied in the question. Its numeric comparison also treated trailing fractional zeros as a difference in value.
+- Fix: the active V12 review and scoped correction independently compare the visible situation against source roles and conditions. The operational review treats equal whole choices with equivalent percentages as a material finding and validates the targeted replacement.
+- Verification: local regression routes the retained ambiguous percentage card to scoped correction even with a saved model review that missed the ambiguity. DEV replay reused both existing courses and their approved source pins.
+- Prevention: exercise the final editor against saved visible cards and review receipts, including a correct key attached to a wrong actor or to an unstated initial state.
+
+## AI-SOURCE-004 - Administrative classification excluded a work rule beside a reference table
+
+- Date: 2026-11-30.
+- Symptom: a readable warehouse scan containing an explicit verification rule produced source_preparation_no_learning_content.
+- Cause: the partition treated the table as administrative and discarded its accompanying work rule. The only proposal became authoritative even when it excluded the entire source.
+- Fix: if all parts have the administrative role, run one source-bound recheck using retained blocks and the existing partition. Any revised classification keeps exact source blocks, ranges and asset custody.
+- Verification: replay of the original warehouse classification and a fresh Luna 6 review both retained the same two extracted blocks and classified them as learning. No repeat OCR or manual selection was involved in the replay.
+- Prevention: keep the excluded work-rule fixture alongside genuine administrative and mixed-source cases. A second checkpoint prevents repeating the recheck after a completed response.

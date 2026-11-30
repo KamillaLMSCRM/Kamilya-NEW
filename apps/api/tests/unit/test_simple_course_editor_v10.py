@@ -143,6 +143,38 @@ async def test_operational_review_repairs_equivalent_percentage_choices_even_if_
 
 
 @pytest.mark.asyncio
+async def test_operational_stem_review_can_repair_a_premise_without_exposing_answers_or_lesson_bodies(base_case):
+    corpus, packet, base = base_case
+    question = base.course["lessons"][0]["questions"][0]
+    normal, _ = stage_for(packet, base)
+    premise, _ = stage_for(packet, base, findings=[finding(question["id"], "Incorrect scenario actor")])
+    seen = []
+
+    async def stage(name, group, messages, fmt, validator):
+        payload = json.loads(messages[1]["content"])
+        if payload.get("assessment_scope") == "card-premises":
+            assert "lesson_bodies" not in payload
+            assert {key for card in payload["assessment_cards"] for key in card}.isdisjoint(
+                {"correct_index", "explanation"},
+            )
+            assert payload["assessment_cards"][0]["prompt"] == question["prompt"]
+            seen.append("premises")
+            return await premise(name, group, messages, fmt, validator)
+        seen.append(name)
+        return await normal(name, group, messages, fmt, validator)
+
+    result = await complete_card_review_v10(
+        packet, corpus, {}, base, stage, operational_review=True, audit_card_premises=True,
+    )
+    assert seen == ["review", "premises", "repair"]
+    actual = result.course["lessons"][0]
+    expected = base.course["lessons"][0]
+    assert actual["content"] == expected["content"]
+    assert actual["questions"][1:] == expected["questions"][1:]
+    assert actual["questions"][0]["prompt"] == "Corrected card prompt"
+
+
+@pytest.mark.asyncio
 async def test_clean_bank_keeps_course_and_skips_correction(base_case):
     corpus, packet, base = base_case
     source_question = {"question": "Existing source hold", "source_refs": [packet.blocks[0].block_id]}
