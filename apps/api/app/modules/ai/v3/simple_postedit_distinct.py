@@ -4,7 +4,6 @@ from __future__ import annotations
 import copy
 import json
 import re
-from collections import Counter
 from collections.abc import Awaitable, Callable
 from itertools import count
 from typing import Any, cast
@@ -16,6 +15,7 @@ _NUMBERS = re.compile(r"[+−-]?\d+(?:[.,]\d+)?")
 _TEACHING_REF = re.compile(r"(?<![\w-])TEACH-[0-9]+(?![\w-])")
 _TEACHING_SEGMENT = re.compile(r"(?<=[.!?])\s+|\n+")
 _LABEL_SUFFIX = re.compile(r"(?<=[^\W\d_])[-‑–]\d+(?!\w|[.,]\d)")
+_CLOCK_TIME = re.compile(r"(?<!\d)(?:[01]?\d|2[0-3]):[0-5]\d(?!\d)")
 
 
 def _terms(value: str) -> set[str]:
@@ -40,29 +40,40 @@ def _matches_decision(left: dict[str, Any], right: dict[str, Any]) -> bool:
         # Form identifiers are labels. Real amounts, times and limits still distinguish cases.
         first, second = _LABEL_SUFFIX.sub("", first), _LABEL_SUFFIX.sub("", second)
     numbers = _numbers(first)
-    if numbers != _numbers(second) or _numbers(_answer(left)) != _numbers(_answer(right)):
-        return False
+    answers = _answer(left), _answer(right)
+    reasons = left.get("explanation") or "", right.get("explanation") or ""
     stems = _terms(first), _terms(second)
-    keys = _terms(_answer(left)), _terms(_answer(right))
+    keys = _terms(answers[0]), _terms(answers[1])
     common_stem = len(stems[0] & stems[1])
     common_key = len(keys[0] & keys[1])
+    explanations = _terms(reasons[0]), _terms(reasons[1])
+    common_explanation = len(explanations[0] & explanations[1])
+    same_reason = (
+        common_key >= 3 and common_key >= 0.50 * min(map(len, keys))
+        and common_explanation >= 7
+        and common_explanation >= 0.80 * min(map(len, explanations))
+        and common_explanation >= 0.50 * len(explanations[0] | explanations[1])
+    )
+    if numbers != _numbers(second) or _numbers(answers[0]) != _numbers(answers[1]):
+        # A supplied time of day can illustrate a rule without changing the tested decision.
+        if not (
+            same_reason and not any(_CLOCK_TIME.search(reason) for reason in reasons)
+            and _numbers(_CLOCK_TIME.sub("", first)) == _numbers(_CLOCK_TIME.sub("", second))
+            and _numbers(_CLOCK_TIME.sub("", answers[0])) == _numbers(_CLOCK_TIME.sub("", answers[1]))
+        ):
+            return False
     if not same_source:
-        explanations = _terms(left.get("explanation") or ""), _terms(right.get("explanation") or "")
-        common_explanation = len(explanations[0] & explanations[1])
         same_key = (
             common_key >= 4 and common_key >= 0.90 * min(map(len, keys))
             and common_key >= 0.65 * len(keys[0] | keys[1])
-        )
-        same_reason = (
-            common_key >= 3 and common_key >= 0.50 * min(map(len, keys))
-            and common_explanation >= 7
-            and common_explanation >= 0.65 * len(explanations[0] | explanations[1])
         )
         return (
             common_stem >= 4
             and common_stem >= 0.40 * min(map(len, stems))
             and (same_key or same_reason)
         )
+    if same_reason and common_stem >= 4 and common_stem >= 0.40 * min(map(len, stems)):
+        return True
     same_numbered_case = bool(numbers) and keys[0] == keys[1] and common_stem >= 0.30 * len(stems[0] | stems[1])
     return (
         common_stem >= 4
@@ -83,19 +94,23 @@ def _lesson_teaching(course: dict[str, Any], lesson_ids: set[str]) -> dict[str, 
         ]
         for lesson in course["lessons"]
     }
-    common = Counter(
-        signature for entries in segments.values()
-        for signature in {frozenset(_terms(_LABEL_SUFFIX.sub("", entry))) for entry in entries}
-        if len(signature) >= 4
-    )
+    signatures = {lesson_id: [_terms(_LABEL_SUFFIX.sub("", entry)) for entry in entries]
+                  for lesson_id, entries in segments.items()}
     numbers = count(1)
     teaching = {}
     for lesson_id, entries in segments.items():
         if lesson_id not in lesson_ids:
             continue
+        other_segments = [signature for other_id, sections in signatures.items() if other_id != lesson_id
+                          for signature in sections if len(signature) >= 4]
         specific = [
-            entry for entry in entries
-            if common[frozenset(_terms(_LABEL_SUFFIX.sub("", entry)))] <= 1
+            entry for entry, terms in zip(entries, signatures[lesson_id], strict=True)
+            if not any(
+                (common := len(terms & other)) >= 4
+                and common >= 0.85 * min(len(terms), len(other))
+                and common >= 0.60 * len(terms | other)
+                for other in other_segments
+            )
         ]
         teaching[lesson_id] = [
             {"id": f"TEACH-{next(numbers)}", "text": entry} for entry in (specific or entries)
