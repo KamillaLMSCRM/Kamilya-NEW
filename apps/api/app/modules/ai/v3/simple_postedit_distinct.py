@@ -123,10 +123,13 @@ async def refine_repeat_edits(
                 if segment.strip()
             ]
     payload = json.loads(messages[1]["content"])
-    payload["flagged_cards"] = [row for row in payload["flagged_cards"] if row["question"]["id"] in targets]
+    payload["flagged_cards"] = [
+        {**row, "question": encode(candidate_bank[row["question"]["id"]])}
+        for row in payload["flagged_cards"] if row["question"]["id"] in targets
+    ]
     payload.pop("editorial_review")
     payload["material_findings"] = [
-        {"id": row["id"], "question_id": question_by_finding[row["id"]]}
+        {"id": row["id"], "question_id": question_by_finding[row["id"]], "problem": row["finding"]["problem"]}
         for row in findings if row["id"] in target_finding_ids
     ]
     relevant_refs = {
@@ -145,6 +148,7 @@ async def refine_repeat_edits(
     request = [
         {"role": "system", "content": messages[0]["content"] + (
             "\nThis is the single follow-up for repeat substitutions in duplicate_pairs. "
+            "The supplied flagged_cards are the rejected replacements. Each duplicates its listed counterpart. "
             "Only the listed keys (question IDs) may receive question_edits. The counterpart IDs are reserved. "
             "Use each target's own teaching, given with the request, to test a DIFFERENT action or decision "
             "than its counterparts and the reserved_decisions. Select one item from own_lesson_teaching "
@@ -154,7 +158,8 @@ async def refine_repeat_edits(
             "Use an exact approved source quote in source_quote. The source quote and the teaching ID "
             "may come from differently worded passages. Two replacement cards in the same lesson "
             "must use different teaching IDs and check different decisions. "
-            "If no distinct, taught decision is available, omit that edit and leave the finding unresolved. "
+            "For each target either return a distinct replacement with CORRECTED or explicitly return UNRESOLVED. "
+            "The card already failed the duplicate check: do not report ALREADY_SATISFIED or NOT_MATERIAL. "
             "Never edit lesson text or a counterpart. Return the original lesson_sources exactly."
         )},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False, sort_keys=True)},

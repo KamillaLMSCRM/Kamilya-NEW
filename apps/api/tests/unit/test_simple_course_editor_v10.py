@@ -405,6 +405,7 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
         else:
             visible.append(payload)
             assert payload["duplicate_pairs"] == {target["id"]: [reserved["id"]]}
+            assert payload["flagged_cards"][0]["question"]["prompt"] == reserved["prompt"]
             assert {row["question"]["id"] for row in payload["proposed_bank_comparison"]} == {
                 target["id"], reserved["id"],
             }
