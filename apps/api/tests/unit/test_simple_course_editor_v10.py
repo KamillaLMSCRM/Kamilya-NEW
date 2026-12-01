@@ -421,7 +421,7 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
                 card["id"] = reserved["id"]
             value["finding_dispositions"][0]["reason"] = (
                 "[TEACH-9] Outside wording the learner never saw." if followup == "foreign_teaching"
-                else "[TEACH-1] Use the section-specific record."
+                else "TEACH-1 supports the section-specific record."
             )
         value["finding_dispositions"][0]["final_quote"] = card["prompt"]
         validator(value)
@@ -465,6 +465,7 @@ def test_repeat_projection_catches_same_check_across_disjoint_source_refs(base_c
     first, second, third = base.course["lessons"][0]["questions"]
     first["prompt"] = "Перед завершением этапа допуска какая проверка записи в ОП-1 предусмотрена?"
     first["choices"][first["correct_index"]] = "Проверить читаемость, наличие времени и соответствие записи наблюдению."
+    first["explanation"] = "Запись проверяют на читаемость, наличие времени и соответствие наблюдению."
     first["source_refs"] = ["source-1"]
     proposal = {
         **first, "id": second["id"], "source_refs": ["source-5"],
@@ -473,6 +474,12 @@ def test_repeat_projection_catches_same_check_across_disjoint_source_refs(base_c
         "correct_index": 0,
     }
     assert repeat_conflicts(base.course, [proposal]) == {second["id"]: [first["id"]]}
+    paraphrase = {
+        **proposal, "prompt": "Перед завершением этапа допуска оператор проверяет запись в ОП-5. Каким требованиям она должна соответствовать?",
+        "choices": ["Быть читаемой, содержать время и соответствовать наблюдению.", "Передать форму", "Уведомить смену"],
+        "explanation": "Перед завершением этапа проверяют читаемость записи, наличие времени и её соответствие наблюдению.",
+    }
+    assert repeat_conflicts(base.course, [paraphrase]) == {second["id"]: [first["id"]]}
     assert repeat_conflicts(base.course, [{
         **proposal, "prompt": "Перед завершением этапа пуска под нагрузкой через 20 секунд что проверить в записи ОП-5?",
     }]) == {}

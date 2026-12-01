@@ -13,9 +13,9 @@ from app.modules.ai.v3.practical_contract import _digest
 
 _WORDS = re.compile(r"[^\W_]+")
 _NUMBERS = re.compile(r"[+−-]?\d+(?:[.,]\d+)?")
-_TEACHING_REF = re.compile(r"\[(TEACH-[0-9]+)\]")
+_TEACHING_REF = re.compile(r"(?<![\w-])TEACH-[0-9]+(?![\w-])")
 _TEACHING_SEGMENT = re.compile(r"(?<=[.!?])\s+|\n+")
-_LABEL_SUFFIX = re.compile(r"(?<=[^\W\d_])[-‑–]\d+(?![\w.,])")
+_LABEL_SUFFIX = re.compile(r"(?<=[^\W\d_])[-‑–]\d+(?!\w|[.,]\d)")
 
 
 def _terms(value: str) -> set[str]:
@@ -47,12 +47,21 @@ def _matches_decision(left: dict[str, Any], right: dict[str, Any]) -> bool:
     common_stem = len(stems[0] & stems[1])
     common_key = len(keys[0] & keys[1])
     if not same_source:
+        explanations = _terms(left.get("explanation") or ""), _terms(right.get("explanation") or "")
+        common_explanation = len(explanations[0] & explanations[1])
+        same_key = (
+            common_key >= 4 and common_key >= 0.90 * min(map(len, keys))
+            and common_key >= 0.65 * len(keys[0] | keys[1])
+        )
+        same_reason = (
+            common_key >= 3 and common_key >= 0.50 * min(map(len, keys))
+            and common_explanation >= 7
+            and common_explanation >= 0.65 * len(explanations[0] | explanations[1])
+        )
         return (
             common_stem >= 4
             and common_stem >= 0.40 * min(map(len, stems))
-            and common_key >= 4
-            and common_key >= 0.90 * min(map(len, keys))
-            and common_key >= 0.65 * len(keys[0] | keys[1])
+            and (same_key or same_reason)
         )
     same_numbered_case = bool(numbers) and keys[0] == keys[1] and common_stem >= 0.30 * len(stems[0] | stems[1])
     return (
@@ -185,8 +194,13 @@ async def refine_repeat_edits(
             "than its counterparts, the reserved_decisions, AND the other replacements, including across lessons. "
             "Changing the form number, procedure name or participant does not create a different decision "
             "when the learner must apply the same rule. Avoid generic record checks, routine form fields and "
-            "cross-references that could be asked about every procedure. Prefer a concrete trigger, "
-            "exception, allowable action or consequence specific to the target lesson. "
+            "cross-references that could be asked about every procedure. For every target, first compare "
+            "its teaching items to the decisions already tested in that lesson. Start with an untested "
+            "trigger, exception, permission, prohibition or consequence. If the procedure is already covered, "
+            "test a different decision within it using a practical case. A question about what to do after "
+            "equipment stops can coexist with a question about who can authorize a restart; a rewording of "
+            "either answer cannot. For two targets in the same lesson, consider different stages or "
+            "conditions. Do not reject an item just because another card mentions the same procedure. "
             "Select one item from own_lesson_teaching "
             "under the target's lesson ID that explicitly prepares the learner to solve the new card. "
             "Put every decisive condition in the stem and use a single defensible key. In each corrected "
@@ -194,7 +208,8 @@ async def refine_repeat_edits(
             "Use an exact approved source quote in source_quote. The source quote and the teaching ID "
             "may come from differently worded passages. Two replacement cards in the same lesson "
             "must use different teaching IDs and check different decisions. "
-            "For each target either return a distinct replacement with CORRECTED or explicitly return UNRESOLVED. "
+            "For each target either return a distinct replacement with CORRECTED or explicitly return UNRESOLVED "
+            "only if neither an untested rule nor a different practical decision is supported by its lesson. "
             "The card already failed the duplicate check: do not report ALREADY_SATISFIED or NOT_MATERIAL. "
             "Never edit lesson text or a counterpart. Return the original lesson_sources exactly."
         )},
