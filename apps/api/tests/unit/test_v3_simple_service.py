@@ -2,15 +2,17 @@ import copy
 import hashlib
 import json
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
 from app.modules.ai.assessment_schema import mcq_options_for_persistence
 from app.modules.ai.evidence_engine.models import CourseIntent
 from app.modules.ai.source_fidelity import ConversionFidelity
+from app.modules.ai.v3 import simple_course_service
 from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError
 from app.modules.ai.v3.practical_contract import PracticalSourceBlock, build_practical_source_packet
-from app.modules.ai.v3.revision_policy import POLICY, SIMPLE_COURSE_REVIEW_POLICY
+from app.modules.ai.v3.revision_policy import POLICY, SIMPLE_COURSE_REVIEW_POLICY, SIMPLE_COURSE_REVIEW_V12_POLICY
 from app.modules.ai.v3.service import generate_v3_course_from_corpus
 from app.modules.ai.v3.simple_course_editor import SimpleCourseResult, _review_format
 from app.modules.ai.v3.simple_course_service import _question_quote, simple_course_artifacts, simple_stage_allowed
@@ -86,6 +88,63 @@ def test_sparse_question_references_do_not_invent_one_continuous_quote():
     first, last = block(0, 15), block(32, len(text))
     assert _question_quote([first, last], corpus) == ''
     assert _question_quote([first], corpus) == text[:15]
+
+
+@pytest.mark.asyncio
+async def test_materialization_uses_verified_document_digest_for_each_lesson(monkeypatch):
+    from app.modules.ai.v3.simple_course_editor_v10 import complete_card_review_v10
+    from tests.unit.test_simple_course_editor_v10 import stage_for
+
+    corpus = corpus_fixture()
+    doc = corpus.documents[0]
+    source = "# Проверка\nОператор проверяет давление.\n\n# Доклад\nНачальник принимает журнал."
+    working, spans = render_text(source, [])
+    source_bytes = working.encode("utf-8")
+    digest = hashlib.sha256(source_bytes).hexdigest()
+    approved = ApprovedEditorialDocument(doc.doc_id, doc.source_revision, "digest-fixture", source,
+                                         working, digest, tuple(spans), {})
+    doc = replace(doc, source_text=working, editorial_document=approved)
+    corpus = replace(corpus, documents=(doc,), total_chars=len(working))
+    packet = build_practical_source_packet(corpus)
+    first, last = packet.blocks[0], packet.blocks[-1]
+    assert first.block_id != last.block_id
+    raw = course(ref=first.block_id)
+    second = course(ref=last.block_id)["lessons"][0]
+    second.update(id="second", title="Second lesson")
+    second["questions"][0]["id"] = "second-question"
+    raw["lessons"].append(second)
+    base = SimpleCourseResult(copy.deepcopy(raw), raw, {}, [], [], {
+        "proposals": [], "editor_delta_receipts": {"body": {"application_status": "unapplied"}},
+    }, [
+        {"lesson_id": "lesson", "source_refs": [first.block_id]},
+        {"lesson_id": "second", "source_refs": [last.block_id]},
+    ])
+    stage, _ = stage_for(packet, base)
+    result = await complete_card_review_v10(packet, corpus, {}, base, stage)
+    hashed_bytes = []
+
+    def tracked_sha256(value):
+        hashed_bytes.append(value)
+        return hashlib.sha256(value)
+
+    monkeypatch.setattr(simple_course_service, "hashlib", SimpleNamespace(sha256=tracked_sha256))
+    artifacts = simple_course_artifacts(result, corpus, packet, "d" * 64,
+                                        review_policy=SIMPLE_COURSE_REVIEW_V12_POLICY)
+    assert hashed_bytes == [first.text.encode("utf-8"), last.text.encode("utf-8")]
+    for lesson, block in zip(artifacts.content.modules[0].lessons, (first, last), strict=True):
+        assert lesson.source_references == [{
+            "kind": "working_text_span_v1",
+            "doc_id": doc.doc_id,
+            "source_revision": doc.source_revision,
+            "source_text_sha256": digest,
+            "start": block.start,
+            "end": block.end,
+            "span_sha256": hashlib.sha256(block.text.encode("utf-8")).hexdigest(),
+        }]
+    stale_corpus = replace(corpus, documents=(replace(doc, source_text=working + " changed"),))
+    with pytest.raises(ValueError, match="simple_source_custody_invalid"):
+        simple_course_artifacts(result, stale_corpus, packet, "d" * 64,
+                                review_policy=SIMPLE_COURSE_REVIEW_V12_POLICY)
 
 
 def test_unverified_reviewer_question_reaches_draft_without_becoming_source_ambiguity():

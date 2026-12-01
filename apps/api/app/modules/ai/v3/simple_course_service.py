@@ -233,7 +233,11 @@ def simple_stage_allowed(stage: Any, group: Any, fmt: Any, *, policy: Any, valid
     return match[1] == 'author' or fmt['json_schema']['schema']['properties']['source_fingerprint']['enum'] == [match[3]]
 
 
-def _pinned_spans(blocks: list[PracticalSourceBlock], corpus: DirectSourceCorpus) -> list[dict[str, Any]]:
+def _pinned_spans(
+    blocks: list[PracticalSourceBlock],
+    corpus: DirectSourceCorpus,
+    verified_source_hashes: dict[str, str],
+) -> list[dict[str, Any]]:
     """Persistence spans have no borrowed limit from a separate correction-tool prompt."""
     docs = {doc.doc_id: doc for doc in corpus.documents}
     merged: list[tuple[str, int, int]] = []
@@ -249,7 +253,7 @@ def _pinned_spans(blocks: list[PracticalSourceBlock], corpus: DirectSourceCorpus
             merged.append((b.doc_id, b.start, b.end))
     return [{'kind': 'working_text_span_v1', 'doc_id': doc_id,
         'source_revision': docs[doc_id].source_revision,
-        'source_text_sha256': hashlib.sha256((docs[doc_id].source_text or '').encode('utf-8')).hexdigest(),
+        'source_text_sha256': verified_source_hashes[doc_id],
         'start': start, 'end': end,
         'span_sha256': hashlib.sha256((docs[doc_id].source_text or '')[start:end].encode('utf-8')).hexdigest()}
         for doc_id, start, end in merged]
@@ -293,6 +297,7 @@ def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorp
         raise ValueError('simple_materialization_policy_invalid')
 
     _source_context(packet, corpus, {})
+    verified_source_hashes = {doc_id: digest for doc_id, _, digest in packet.source_documents}
     if 'source_evidence_repair' in result.review:
         from app.modules.ai.v3.simple_finding_evidence import validate_evidence
         if review_policy not in {SIMPLE_COURSE_REVIEW_V11_POLICY, SIMPLE_COURSE_REVIEW_V12_POLICY}:
@@ -323,7 +328,7 @@ def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorp
         or doc.review_only_source_unresolved or doc.review_only_source_context for doc in corpus.documents))
     structures, contents, assessments = [], [], []
     for lesson in result.course['lessons']:
-        references = _pinned_spans([by_id[ref] for ref in mapping[lesson['id']]], corpus)
+        references = _pinned_spans([by_id[ref] for ref in mapping[lesson['id']]], corpus, verified_source_hashes)
         structures.append(StructureLesson(title=lesson['title'],
             objectives=[LearningObjective(text=lesson['title'])],
             source_doc_ids=list(dict.fromkeys(ref['doc_id'] for ref in references))))
