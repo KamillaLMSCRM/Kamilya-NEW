@@ -421,7 +421,7 @@ def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorp
         for i, row in enumerate(result.review['proposals'])]
     observations.extend(model_observations)
     observations.extend(post_observations)
-    diagnostics = {'generation_engine': 'v3_cogen', 'v3_review_policy': review_policy,
+    diagnostics: dict[str, Any] = {'generation_engine': 'v3_cogen', 'v3_review_policy': review_policy,
         'document_sha256': source_sha256, 'source_packet_fingerprint': packet.fingerprint,
         'lessons_count': len(contents), 'assessments_count': len(assessments),
         'quality_verdict': 'needs_review', 'automated_review_passed': False,
