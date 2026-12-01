@@ -102,7 +102,7 @@ def test_source_text_release_uses_additive_0195_schema():
     assert release_plane.services_for_product_version("0.11.162") == release_plane.SERVICES
 
 
-@pytest.mark.parametrize("version", ["0.11.163", "0.11.164"])
+@pytest.mark.parametrize("version", ["0.11.163", "0.11.164", "0.11.165"])
 def test_embedding_resilience_release_keeps_0195_without_migration(version):
     manifest = versioned_manifest(version, release_sha=NEW_SHA, image=NEW_IMAGE,
                                   previous_release_sha=OLD_SHA, previous_image=OLD_IMAGE)
