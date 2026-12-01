@@ -1,3 +1,8 @@
+## Production backend 0.11.170 · 2026-12-01
+
+- Public API and five workers run `59d98bd9270780612d713cf5f599ccf834093f06`. CT125 remains at `0195`. The compatible 0.11.169 is available for rollback. Backup restore and watchdog checks passed. [Protected deployment](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46648979840)
+- DEV rollback resumed the same Luna 6 job using the two retained checkpoints, then generated one lesson with four distinct questions. The first retained production plan also compacted correctly. The fresh production control produced two redundant lessons when the two units had different supporting slices. Content acceptance remains open. [Engine change history](testing/GENERATION_ENGINE_CHANGE_HISTORY.md)
+
 ## Production backend 0.11.168 · 2026-12-01
 
 - The public API and all five workers run `a502cd6fc7521922899e4969cf13240c46dc5ced` in slot blue, image `sha256:e2ec6b878e0319673b1a77b11b6ec90198a28be899b0c89a8d571c3bbf62f4f2`. CT125 stays on `0195`. The encrypted backup passed an isolated restore and the previous green release `810695692b48b3244a900056938cab9c813b7cdf` remains available for rollback. The release watchdog passed. [Protected deployment](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46637094386) · [Controller upgrade](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46636796011) · [CI](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46635014483)
