@@ -38,7 +38,6 @@ from app.modules.ai.generation_engine import (
 )
 from app.modules.ai.llm_client import (
     AllProvidersFailedError,
-    ResilientEmbeddingsClient,
     ResilientLLMClient,
 )
 from app.modules.ai.v3.cooperative_budget import PreclaimYieldError
@@ -453,15 +452,9 @@ async def _run_evidence_v2_generation(
                 temperature=policy.number("generation.temperature"),
             )
 
-    embedding_client: ResilientEmbeddingsClient | None
-    try:
-        embedding_client = await ResilientEmbeddingsClient.from_settings_async(tenant_id=tenant_id)
-    except AllProvidersFailedError:
-        embedding_client = None
     realization_started = time.monotonic()
     assessment_started: float | None = None
 
-    embedding_started = time.monotonic()
     from app.modules.ai.worker_lesson_cycle import create_dev_lesson_assessor
 
     settings = get_settings()
@@ -475,20 +468,12 @@ async def _run_evidence_v2_generation(
         stage: str,
         current: int,
         total: int,
-        provider: str | None,
-        attempt: int | None,
+        _provider: str | None,
+        _attempt: int | None,
     ) -> None:
         nonlocal assessment_started
         if stage == "evidence_plan":
             progress, message, detail = 15, "Построен доказательный план курса", None
-        elif stage == "embeddings":
-            progress = 15 + math.floor(10 * current / max(1, total))
-            message = f"Семантический анализ: {current} из {total}"
-            detail = _timed_progress_detail(current, total, embedding_started)
-            if provider:
-                detail["provider"] = provider
-            if attempt is not None:
-                detail["attempt"] = attempt
         elif stage == "realization":
             progress = 25 + math.floor(65 * current / max(1, total))
             message = f"Создание уроков: {current} из {total}"
@@ -527,7 +512,8 @@ async def _run_evidence_v2_generation(
             emphasis=tuple(value.strip() for value in (goals or []) if value.strip()),
         ),
         generation_client=generation_client,
-        embedding_client=embedding_client,
+        embedding_client=None,
+        measure_retrieval=False,
         max_lessons=max_total_lessons,
         lesson_assessor=lesson_assessor,
         progress_callback=report_progress,

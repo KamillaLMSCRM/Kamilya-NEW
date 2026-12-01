@@ -6,6 +6,7 @@ import pytest
 
 from app.modules.ai import pipeline
 from app.modules.ai.architect_schema import CourseStructure, Lesson, Module
+from app.modules.ai.llm_client import ResilientEmbeddingsClient
 from app.modules.ai.writer_schema import CourseContent, LessonContent, ModuleContent
 
 
@@ -42,8 +43,7 @@ async def test_course_generation_rejects_retired_engine_before_source_or_provide
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("embedding_available", [True, False])
-async def test_evidence_v2_job_uses_single_generation_and_save(monkeypatch, embedding_available):
+async def test_evidence_v2_job_uses_single_generation_and_save_without_embedding_probe(monkeypatch):
     from app.modules.ai.assessment_schema import CourseAssessment, LessonAssessment
     from app.modules.ai.direct_source import DirectSourceCorpus
     from app.modules.ai.evidence_engine.application import GenerationArtifacts
@@ -92,11 +92,8 @@ async def test_evidence_v2_job_uses_single_generation_and_save(monkeypatch, embe
         "from_settings_async",
         generation_factory,
     )
-    embedding = object() if embedding_available else None
-    embedding_factory = AsyncMock(return_value=embedding)
-    if not embedding_available:
-        embedding_factory.side_effect = pipeline.AllProvidersFailedError("no_embedding_providers_available")
-    monkeypatch.setattr(pipeline.ResilientEmbeddingsClient, "from_settings_async", embedding_factory)
+    embedding_factory = AsyncMock(side_effect=AssertionError("embedding provider resolved by generation"))
+    monkeypatch.setattr(ResilientEmbeddingsClient, "from_settings_async", embedding_factory)
     monkeypatch.setattr(pipeline, "_save_generation_to_db", save)
 
     state = await pipeline.run_generation_pipeline(
@@ -119,8 +116,9 @@ async def test_evidence_v2_job_uses_single_generation_and_save(monkeypatch, embe
     assert state.source_analysis["evidence_v2"] == artifacts.diagnostics
     generate.assert_awaited_once()
     assert generate.await_args.kwargs["max_lessons"] == 2
-    assert generate.await_args.kwargs["embedding_client"] is embedding
-    embedding_factory.assert_awaited_once_with(tenant_id=tenant_id)
+    assert generate.await_args.kwargs["embedding_client"] is None
+    assert generate.await_args.kwargs["measure_retrieval"] is False
+    embedding_factory.assert_not_awaited()
     generation_factory.assert_awaited_once_with(tenant_id=tenant_id, temperature=0.2)
     save.assert_awaited_once_with(state, tenant_id, user_id)
 
@@ -159,11 +157,6 @@ async def test_new_evidence_v2_save_failure_refunds_reserved_generation(monkeypa
     monkeypatch.setattr(pipeline, "to_generation_artifacts", lambda _value: artifacts)
     monkeypatch.setattr(
         pipeline.ResilientLLMClient, "from_settings_async", AsyncMock(return_value=object())
-    )
-    monkeypatch.setattr(
-        pipeline.ResilientEmbeddingsClient,
-        "from_settings_async",
-        AsyncMock(return_value=object()),
     )
     monkeypatch.setattr(pipeline, "_save_generation_to_db", AsyncMock(side_effect=failed_save))
     monkeypatch.setattr(pipeline, "_release_generation_reservation", release)

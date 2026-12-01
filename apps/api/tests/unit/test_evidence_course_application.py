@@ -1600,6 +1600,47 @@ async def test_embedding_progress_counts_document_and_query_units_with_provider(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("build_corpus", [_narrative_corpus, _spreadsheet_corpus])
+async def test_skipping_retrieval_measurement_preserves_lessons_and_tests(build_corpus) -> None:
+    corpus = build_corpus()
+    measured = await generate_evidence_course(
+        corpus,
+        intent=CourseIntent(),
+        generation_client=_GenerationClient(),
+        embedding_client=_EmbeddingClient(),
+    )
+    stages: list[str] = []
+
+    async def progress(stage, *_args):
+        stages.append(stage)
+
+    skipped = await generate_evidence_course(
+        corpus,
+        intent=CourseIntent(),
+        generation_client=_GenerationClient(),
+        embedding_client=_EmbeddingClient(fail=True),
+        measure_retrieval=False,
+        progress_callback=progress,
+    )
+
+    baseline = to_generation_artifacts(measured)
+    candidate = to_generation_artifacts(skipped)
+    assert measured.result.retrieval
+    assert baseline.diagnostics["embedding_measurement_status"] == "measured"
+    assert skipped.result.retrieval == ()
+    assert skipped.result.embedding_error == ""
+    assert candidate.diagnostics["embedding_measurement_status"] == "skipped"
+    assert candidate.diagnostics["embedding_degraded"] is False
+    assert candidate.diagnostics["quality_status"] == baseline.diagnostics["quality_status"]
+    assert replace(skipped.result.evidence_result, timings=()) == replace(measured.result.evidence_result, timings=())
+    assert candidate.structure == baseline.structure
+    assert candidate.content == baseline.content
+    assert candidate.assessment == baseline.assessment
+    assert "embeddings" not in stages
+    assert stages[0] == "evidence_plan" and stages[-1] == "quality"
+
+
+@pytest.mark.asyncio
 async def test_application_seam_ignores_provider_selected_answer_key() -> None:
     generated = await generate_evidence_course(
         _narrative_corpus(),

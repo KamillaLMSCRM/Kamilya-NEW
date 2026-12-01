@@ -74,6 +74,7 @@ class ProviderBackedResult:
     completion_tokens: int
     timings: tuple[StageTiming, ...]
     assessment_review: dict[str, Any] = field(default_factory=dict)
+    embedding_measurement_skipped: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

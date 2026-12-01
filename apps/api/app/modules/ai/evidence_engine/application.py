@@ -2396,6 +2396,7 @@ async def generate_evidence_course(
     intent: CourseIntent,
     generation_client: GenerationClient,
     embedding_client: EmbeddingClient | None,
+    measure_retrieval: bool = True,
     max_lessons: int | None = None,
     progress_callback: ProgressCallback | None = None,
     cancellation_callback: CancellationCallback | None = None,
@@ -2536,57 +2537,61 @@ async def generate_evidence_course(
             attempt,
         )
 
-    try:
-        await _checkpoint(cancellation_callback)
-        if embedding_client is None:
-            raise AllProvidersFailedError("no_embedding_providers_available")
-        document_batch = await embedding_client.embed_documents_with_provenance(
-            [fact.value for fact in facts],
-            on_progress=document_progress,
-        )
-        document_vectors = tuple(_normalize(tuple(vector)) for vector in document_batch.vectors)
-        if len(document_vectors) != len(facts):
-            raise ValueError("document_embedding_count_mismatch")
-        queries: list[str] = []
-        for plan in evidence_result.evidence_plan:
+    # Retrieval measures the preselected fact plan for evaluation. The writer
+    # and assessment use its pinned fact IDs independently of this measurement.
+    embedding_seconds = 0.0
+    if measure_retrieval:
+        try:
             await _checkpoint(cancellation_callback)
-            # The resilient client owns the Qwen instruction prefix and applies
-            # it only to query embeddings. Passing plain text avoids double prefixing.
-            queries.append(" ".join((
-                plan.title,
-                plan.objective,
-                *sorted({facts_by_id[fact_id].attribute for fact_id in plan.fact_ids}),
-            )))
-        query_batch = await embedding_client.embed_queries_with_provenance(
-            queries,
-            on_progress=query_progress,
-        )
-        if len(query_batch.vectors) != len(queries):
-            raise ValueError("query_embedding_count_mismatch")
-        if query_batch.space != document_batch.space:
-            # Provider failover is allowed, but vectors from unrelated model
-            # families must never be compared. Retrieval is a quality metric,
-            # so degrade it without blocking grounded course realization.
+            if embedding_client is None:
+                raise AllProvidersFailedError("no_embedding_providers_available")
+            document_batch = await embedding_client.embed_documents_with_provenance(
+                [fact.value for fact in facts],
+                on_progress=document_progress,
+            )
+            document_vectors = tuple(_normalize(tuple(vector)) for vector in document_batch.vectors)
+            if len(document_vectors) != len(facts):
+                raise ValueError("document_embedding_count_mismatch")
+            queries: list[str] = []
+            for plan in evidence_result.evidence_plan:
+                await _checkpoint(cancellation_callback)
+                # The resilient client owns the Qwen instruction prefix and applies
+                # it only to query embeddings. Passing plain text avoids double prefixing.
+                queries.append(" ".join((
+                    plan.title,
+                    plan.objective,
+                    *sorted({facts_by_id[fact_id].attribute for fact_id in plan.fact_ids}),
+                )))
+            query_batch = await embedding_client.embed_queries_with_provenance(
+                queries,
+                on_progress=query_progress,
+            )
+            if len(query_batch.vectors) != len(queries):
+                raise ValueError("query_embedding_count_mismatch")
+            if query_batch.space != document_batch.space:
+                # Provider failover is allowed, but vectors from unrelated model
+                # families must never be compared. Retrieval is a quality metric,
+                # so degrade it without blocking grounded course realization.
+                embedding_degraded = True
+                embedding_error = "IncompatibleEmbeddingSpace"
+            else:
+                query_vectors = tuple(
+                    _normalize(tuple(vector)) for vector in query_batch.vectors
+                )
+                retrieval = ProviderBackedEvidenceEngine._measure_retrieval(
+                    facts=facts,
+                    document_vectors=document_vectors,
+                    query_vectors=query_vectors,
+                    plans=evidence_result.evidence_plan,
+                )
+            embedding_model = str(document_batch.model)
+            embedding_dimension = len(document_vectors[0]) if document_vectors else 0
+        except AllProvidersFailedError as exc:
             embedding_degraded = True
-            embedding_error = "IncompatibleEmbeddingSpace"
-        else:
-            query_vectors = tuple(
-                _normalize(tuple(vector)) for vector in query_batch.vectors
-            )
-            retrieval = ProviderBackedEvidenceEngine._measure_retrieval(
-                facts=facts,
-                document_vectors=document_vectors,
-                query_vectors=query_vectors,
-                plans=evidence_result.evidence_plan,
-            )
-        embedding_model = str(document_batch.model)
-        embedding_dimension = len(document_vectors[0]) if document_vectors else 0
-    except AllProvidersFailedError as exc:
-        embedding_degraded = True
-        embedding_error = type(exc).__name__
-    embedding_seconds = perf_counter() - embedding_started
-    if embedding_degraded:
-        await _progress(progress_callback, "embeddings", embedding_total, embedding_total)
+            embedding_error = type(exc).__name__
+        embedding_seconds = perf_counter() - embedding_started
+        if embedding_degraded:
+            await _progress(progress_callback, "embeddings", embedding_total, embedding_total)
 
     realization_started = perf_counter()
     realized_lessons: list[LessonDraft] = []
@@ -3562,6 +3567,7 @@ async def generate_evidence_course(
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
         assessment_review=reviewed.audit,
+        embedding_measurement_skipped=not measure_retrieval,
         timings=(
             StageTiming(stage="evidence_plan", seconds=evidence_seconds),
             StageTiming(stage="embeddings", seconds=embedding_seconds),
@@ -3744,6 +3750,10 @@ def to_generation_artifacts(output: EvidenceGenerationOutput) -> GenerationArtif
         "embedding_model": result.embedding_model,
         "embedding_dimension": result.embedding_dimension,
         "embedding_degraded": result.embedding_degraded,
+        "embedding_measurement_status": (
+            "skipped" if result.embedding_measurement_skipped else
+            "failed" if result.embedding_degraded else "measured"
+        ),
         "chat_model": result.chat_model,
         "quality_status": (
             "source_needs_review" if editorial_review_count or result.evidence_result.evaluation.uncertain_fact_count
