@@ -101,6 +101,9 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
                 inner["units"].append(peer)
         elif ":author-unit:" in base:
             inner = unit_course("SRC1", "Consultant checks the exact model. Preserve good body.")
+            if duplicate_plan == "different-support" and not added_lesson:
+                cards = inner["lessons"][0]["questions"]
+                cards.append({**cards[0], "id": "qa-duplicate"})
         elif ":editor-joint:" in base:
             lessons = body["original_course"]["lessons"]
             editor_schema = inner_format(fmt)
@@ -178,7 +181,8 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
         revision_policy=POLICY,
         review_policy=SIMPLE_COURSE_REVIEW_V12_POLICY,
         route_fingerprint="d" * 64,
-        source_access_settings={**pin_settings(default_snapshot()), "compact_support_union": True},
+        source_access_settings={**pin_settings(default_snapshot()), "compact_support_union": True,
+                                "compact_final_assessment": True},
     )
 
     def cold():
@@ -209,5 +213,12 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
         )
         assert "Preserve good body." in first.content.modules[0].lessons[0].content
         assert len(first.content.modules[0].lessons) == (2 if added_lesson else 1)
+        compaction = first.diagnostics["simple_review"].get("final_assessment_compaction")
+        if duplicate_plan == "different-support" and not added_lesson:
+            assert len(first.assessment.assessments[0].mcq) == 3
+            assert len(compaction["removed_questions"]) == 1
+            assert compaction["removed_questions"][0]["reason"] == "identical_question"
+        else:
+            assert compaction is None
     finally:
         client.close()

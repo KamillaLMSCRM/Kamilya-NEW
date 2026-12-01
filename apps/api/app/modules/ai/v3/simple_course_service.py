@@ -274,7 +274,8 @@ def _question_quote(blocks: list[PracticalSourceBlock], corpus: DirectSourceCorp
 
 def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorpus,
                             packet: PracticalSourcePacket, source_sha256: str, *,
-                            review_policy: str | None = None) -> GenerationArtifacts:
+                            review_policy: str | None = None,
+                            compact_final_assessment: bool = False) -> GenerationArtifacts:
     """Pin proposed references to owned source spans, without semantic certification."""
     from app.modules.ai.v3.revision_policy import (
         SIMPLE_COURSE_REVIEW_POLICY,
@@ -326,8 +327,14 @@ def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorp
         and bool(receipt.get('unverified_source_questions', [])))
     source_hold = bool(result.source_questions or unverified_source_hold or post_source_hold or any(doc.conversion_fidelity.needs_review
         or doc.review_only_source_unresolved or doc.review_only_source_context for doc in corpus.documents))
+    course = copy.deepcopy(result.course)
+    removed_questions: list[dict[str, Any]] = []
+    if compact_final_assessment and len(course['lessons']) == 1 and len(result.plan.get('units', [])) == 1:
+        from app.modules.ai.v3.simple_final_assessment import compact_final_questions
+
+        removed_questions = compact_final_questions(course)
     structures, contents, assessments = [], [], []
-    for lesson in result.course['lessons']:
+    for lesson in course['lessons']:
         references = _pinned_spans([by_id[ref] for ref in mapping[lesson['id']]], corpus, verified_source_hashes)
         structures.append(StructureLesson(title=lesson['title'],
             objectives=[LearningObjective(text=lesson['title'])],
@@ -340,7 +347,6 @@ def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorp
             questions.append(MCQQuestion(question=q['prompt'], explanation=q['explanation'], source_quote=quote,
                 options=[MCQOption(text=text, is_correct=i == q['correct_index']) for i, text in enumerate(q['choices'])]))
         assessments.append(LessonAssessment(lesson_title=lesson['title'], mcq=questions))
-    course = copy.deepcopy(result.course)
     source_questions = {_digest(row): row for row in result.source_questions}
     issues = [{'id': 'simple-source-' + identity[:24], 'kind': 'source_question', 'target_id': '',
         'message': row['question'], 'source_refs': row['source_refs'], 'blocking': True}
@@ -386,7 +392,7 @@ def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorp
         if (independent.get('source_fingerprint') != packet.fingerprint
                 or independent.get('draft_fingerprint') != _digest(result.draft)):
             raise ValueError('simple_independent_review_stale')
-        final_questions = {question['id']: question for lesson in course['lessons'] for question in lesson['questions']}
+        final_questions = {question['id']: question for lesson in result.course['lessons'] for question in lesson['questions']}
         owned_refs = {block.block_id for block in packet.blocks}
         for row in independent.get('unverified_observations', []):
             question_id = row['question_id']
@@ -430,6 +436,16 @@ def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorp
             'source_fingerprint': packet.fingerprint, 'draft_fingerprint': _digest(course),
             'source_clarification_required': source_hold, 'content_review_required': True,
             'issues': issues, 'observations': observations}}
+    if removed_questions:
+        removed_ids = {row['question']['id'] for row in removed_questions}
+        diagnostics['simple_review']['final_assessment_compaction'] = {
+            'reviewed_course_fingerprint': _digest(result.course),
+            'saved_course_fingerprint': _digest(course),
+            'removed_questions': removed_questions,
+            'archived_findings': [row for row in issues + observations if row['target_id'] in removed_ids],
+        }
+        diagnostics['draft_review']['issues'] = [row for row in issues if row['target_id'] not in removed_ids]
+        diagnostics['draft_review']['observations'] = [row for row in observations if row['target_id'] not in removed_ids]
     title = course['title']
     # Exercise the actual publication consumer before persisting generation metadata.
     from app.modules.courses.draft_review import read_draft_review
@@ -496,6 +512,7 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
             await progress_callback('realization', completed, total, None, 1)
         return value
 
+    compact_final_assessment = False
     if review_policy == SIMPLE_COURSE_REVIEW_V12_POLICY:
         from app.modules.ai.v3.simple_course_editor_v12 import run_simple_course_editor_v12
         from app.modules.ai.v3.source_access_config import (
@@ -507,6 +524,7 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
         )
 
         pinned = checked_settings(source_access_settings)
+        compact_final_assessment = pinned.get("compact_final_assessment", False)
         retry_ledger = getattr(journal, 'explicit_stage_retries', None)
         replacements = {entry.get('replacement') for entry in retry_ledger['entries'].values()} if isinstance(
             retry_ledger, dict) else set()
@@ -525,7 +543,8 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
             related_evidence=joint_editor in (RELATED_SOURCE_JOINT_EDITOR, BRANCH_REVIEW_JOINT_EDITOR),
             branch_review=branch_review_enabled(joint_editor, retry_ledger),
             compact_source_plan=pinned.get("compact_source_plan", False),
-            compact_support_union=pinned.get("compact_support_union", False))
+            compact_support_union=pinned.get("compact_support_union", False),
+            compact_final_assessment=compact_final_assessment)
     elif review_policy == SIMPLE_COURSE_REVIEW_V11_POLICY:
         from app.modules.ai.v3.simple_course_editor_v11 import run_simple_course_editor_v11
 
@@ -592,4 +611,5 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
         result = await run_simple_course_editor_v2(packet, corpus, intent, stage)
     else:
         result = await run_simple_course_editor(packet, corpus, intent, stage)
-    return simple_course_artifacts(result, corpus, packet, source_sha256, review_policy=review_policy)
+    return simple_course_artifacts(result, corpus, packet, source_sha256, review_policy=review_policy,
+        compact_final_assessment=compact_final_assessment)

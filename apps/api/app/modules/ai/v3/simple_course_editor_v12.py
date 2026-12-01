@@ -131,6 +131,7 @@ async def run_simple_course_editor_v12(
     branch_review: bool = False,
     compact_source_plan: bool = False,
     compact_support_union: bool = False,
+    compact_final_assessment: bool = False,
 ) -> Any:
     if type(lookup_rounds) is not int or not 0 <= lookup_rounds <= 3:
         raise ValueError("source_access_lookup_budget_invalid")
@@ -250,6 +251,12 @@ async def run_simple_course_editor_v12(
                     " Every question must assess a useful skill or decision explicitly "
                     "taught in this lesson. Do not quiz a new reference example solely because it appears in "
                     "the catalogue. Include necessary new scenario data visibly and preserve independent cards."
+                )
+            if compact_final_assessment and ":author-unit:v9:" in group and source.plan and len(source.plan["units"]) == 1:
+                projected[0]["content"] += (
+                    " Test distinct decisions. If a question checks how to carry out a procedure, do not"
+                    " separately ask for a step that its answer choices already test. Use other meaningful"
+                    " decisions, conditions or prohibitions taught here. Do not pad a short assessment."
                 )
             if complete_editor:
                 projected[0]['content'] += (

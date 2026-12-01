@@ -27,6 +27,7 @@ from app.modules.ai.v3.source_access_config import (
         {"joint_editor": "foreign"},
         {"compact_source_plan": 1},
         {"compact_support_union": 1},
+        {"compact_final_assessment": "true"},
     ],
 )
 def test_pinned_settings_reject_unsupported_job_config(change):

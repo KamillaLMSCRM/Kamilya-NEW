@@ -10,7 +10,8 @@ BOUNDED_JOINT_EDITOR = "bounded-joint-editor-v1"
 RELATED_SOURCE_JOINT_EDITOR = "bounded-joint-related-source-v2"
 BRANCH_REVIEW_JOINT_EDITOR = "bounded-joint-branch-review-v3"
 _PINNED_SETTINGS = {"policy", "runtime_revision", "literal_chars", "lookup_rounds"}
-_OPTIONAL_SETTINGS = {"joint_editor", "compact_source_plan", "compact_support_union"}
+_COMPACTION_SETTINGS = {"compact_source_plan", "compact_support_union", "compact_final_assessment"}
+_OPTIONAL_SETTINGS = {"joint_editor"} | _COMPACTION_SETTINGS
 
 
 def branch_review_enabled(joint_editor: object, retry_ledger: Any) -> bool:
@@ -39,7 +40,7 @@ def checked_settings(value: Any) -> dict[str, Any]:
     if (
         type(value) is not dict
         or not _PINNED_SETTINGS <= value.keys() <= _PINNED_SETTINGS | _OPTIONAL_SETTINGS
-        or any(key in value and type(value[key]) is not bool for key in ("compact_source_plan", "compact_support_union"))
+        or any(key in value and type(value[key]) is not bool for key in _COMPACTION_SETTINGS)
         or "joint_editor" in value and value["joint_editor"] not in (BOUNDED_JOINT_EDITOR, RELATED_SOURCE_JOINT_EDITOR, BRANCH_REVIEW_JOINT_EDITOR)
         or value["policy"] != POLICY
         or type(value["runtime_revision"]) is not int
