@@ -92,6 +92,24 @@ def _teaching_signature(entry: str) -> tuple[set[str], set[str]]:
     return _terms(text), _numbers(text)
 
 
+def _audited_repeat(decision: dict[str, Any], card: dict[str, Any],
+                    bank: list[dict[str, Any]]) -> bool:
+    """Keep a rejection only when it names an actual peer with a shared key."""
+    peers = [
+        peer for peer in bank if peer["id"] != card["id"]
+        and re.search(rf"(?<![\w.-]){re.escape(peer['id'])}(?![\w-])", decision["reason"])
+    ]
+    if not peers:
+        return True
+    key = _terms(_answer(card))
+    for peer in peers:
+        other = _terms(peer["correct_answer"])
+        shared = len(key & other)
+        if shared >= 4 and shared >= 0.50 * min(len(key), len(other)):
+            return True
+    return False
+
+
 def _lesson_teaching(course: dict[str, Any], lesson_ids: set[str]) -> dict[str, list[dict[str, str]]]:
     segments = {
         lesson["id"]: [
@@ -308,7 +326,10 @@ async def refine_repeat_edits(
                 "is a repeat unless answering requires a materially different condition or action. "
                 "A question whose correct answer adds a generic documentation step to the same solution "
                 "still repeats that decision. A threshold boundary, different authorization decision, "
-                "or exception can be independently useful. For each listed finding, return ALREADY_SATISFIED "
+                "or exception can be independently useful. Distinguish the immediate trigger and required "
+                "action. Testing which role keeps a resource and testing which person checks an authorization "
+                "date are distinct. Testing whether a fault was fixed and testing whether its control result "
+                "was documented are distinct prerequisites. For each listed finding, return ALREADY_SATISFIED "
                 "only if that card tests a distinct decision within this bank. Return UNRESOLVED if it "
                 "repeats another; in the reason give the peer's ID and the shared decision. Use an exact "
                 "excerpt from the replacement stem in final_quote. Use no source quote or source references "
@@ -332,10 +353,11 @@ async def refine_repeat_edits(
         for row in checks:
             qid = row["question_id"]
             decision = indexed.get(row["id"])
-            if not valid_scope or decision is None or (
-                decision["status"] != "ALREADY_SATISFIED"
-                or not decision["final_quote"].strip()
-                or decision["final_quote"] not in edits[qid]["prompt"]
+            if (not valid_scope or decision is None or decision["target"]["id"] != qid
+                    or not decision["final_quote"].strip() or decision["final_quote"] not in edits[qid]["prompt"]):
+                withheld.add(qid)
+            elif decision["status"] != "ALREADY_SATISFIED" and (
+                decision["status"] != "UNRESOLVED" or _audited_repeat(decision, edits[qid], decisions)
             ):
                 withheld.add(qid)
         refined["question_edits"] = [q for q in refined["question_edits"] if q["id"] not in withheld]

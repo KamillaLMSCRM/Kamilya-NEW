@@ -381,7 +381,10 @@ async def test_unsupported_source_target_stays_visible_beside_safe_card_fix(base
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("followup", ["distinct", "audit_rejects", "audit_has_edit", "repeat", "foreign_teaching", "peer_change"])
+@pytest.mark.parametrize("followup", [
+    "distinct", "audit_rejects", "audit_false_alarm", "audit_has_edit",
+    "repeat", "foreign_teaching", "peer_change",
+])
 async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replacement(base_case, followup):
     from app.modules.ai.v3.practical_model_view import PracticalModelView
 
@@ -410,8 +413,9 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
                 "question_edits": [PracticalModelView(packet).encode(target)] if followup == "audit_has_edit" else [],
                 "finding_dispositions": [{
                     "finding_id": payload["material_findings"][0]["id"],
-                    "status": "UNRESOLVED" if followup == "audit_rejects" else "ALREADY_SATISFIED",
-                    "reason": "The replacement tests the rejected-batch recording rule.",
+                    "status": "UNRESOLVED" if followup in {"audit_rejects", "audit_false_alarm"} else "ALREADY_SATISFIED",
+                    "reason": f"Potential repeat of {reserved['id']}." if followup == "audit_false_alarm"
+                              else "The replacement tests the rejected-batch recording rule.",
                     "source_quote": "", "source_refs": [],
                     "target": {"kind": "question_prompt", "id": target["id"], "choice_index": 0},
                     "final_quote": "Where do you record a rejected batch",
@@ -451,7 +455,7 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
         return value
 
     result = await complete_card_review_v10(packet, corpus, {}, base, stage, repair_card_repeats=True)
-    expected_audit = followup in {"distinct", "audit_rejects", "audit_has_edit"}
+    expected_audit = followup in {"distinct", "audit_rejects", "audit_false_alarm", "audit_has_edit"}
     assert len(visible) == 1 and len(audits) == int(expected_audit)
     assert [name for name, _ in calls] == ["review", "repair", "repair"] + ["repair"] * expected_audit
     assert len({group for _, group in calls}) == len(calls)
@@ -459,7 +463,7 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
     assert out["content"] == lesson["content"] and out["questions"][1:] == lesson["questions"][1:]
     receipt = result.review["postedit_card_review"]["repeat_repair"]
     assert receipt["conflicts"] == {target["id"]: [reserved["id"]]}
-    if followup == "distinct":
+    if followup in {"distinct", "audit_false_alarm"}:
         assert out["questions"][0]["prompt"].startswith("Where do you record")
         assert not receipt["withheld"]
     else:
