@@ -58,8 +58,7 @@ def test_joint_editor_scope_is_pinned_on_admission_without_changing_existing_job
 
 def test_compaction_is_pinned_for_fresh_jobs_and_off_for_saved_jobs():
     fresh = pin_settings(default_snapshot())
-    assert "compact_source_plan" not in checked_settings(fresh)
-    assert checked_settings({**fresh, "compact_source_plan": True})["compact_source_plan"] is True
+    assert checked_settings(fresh)["compact_source_plan"] is True
     prior = {key: value for key, value in fresh.items() if key != "compact_source_plan"}
     assert checked_settings(prior) == prior
     assert checked_settings({**prior, "compact_source_plan": False})["compact_source_plan"] is False
