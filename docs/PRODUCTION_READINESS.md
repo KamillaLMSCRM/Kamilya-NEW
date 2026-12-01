@@ -1,3 +1,8 @@
+## Production backend 0.11.172 · 2026-12-01
+
+- Public API and all five workers run `906acc524b0722bc7bc85ddf23ba26152fb105e7` in slot blue, image `sha256:fb83c2c719bc3592354ec8c3b1f3d82e05c75ae615afb7f4f52dbf35c76f6c06`. CT125 remains at `0195`. The compatible 0.11.171 `d1792f5c25937e832705e69f17cbdc9266e1982f` is available for rollback. Backup restore and watchdog checks passed. [Штатный выпуск 0.11.171](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46658330432) · [Штатный выпуск 0.11.172](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46661908217) · [CI 0.11.171](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46655665851) · [CI 0.11.172](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46659339824)
+- Rollback in working DEV preserved the saved plan and authored lesson. The same job completed with five additional Luna 6 calls for the remaining stages. Fresh production acceptance checked one lesson, one assessment, every answer and source quote, and the editor at 1440 and 390 px. Test content was removed. [Generation change history](testing/GENERATION_ENGINE_CHANGE_HISTORY.md)
+
 ## Production backend 0.11.170 · 2026-12-01
 
 - Public API and five workers run `59d98bd9270780612d713cf5f599ccf834093f06`. CT125 remains at `0195`. The compatible 0.11.169 is available for rollback. Backup restore and watchdog checks passed. [Protected deployment](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46648979840)
