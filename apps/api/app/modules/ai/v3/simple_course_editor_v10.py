@@ -88,7 +88,8 @@ def _revalidated_parent(base: SimpleCourseResult, final: dict[str, Any], packet:
 
 async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: SimpleCourseResult,
                                    stage: Any, *, additional_stage_callback: Any = None,
-                                   operational_review: bool = False, audit_card_premises: bool = False) -> SimpleCourseResult:
+                                   operational_review: bool = False, audit_card_premises: bool = False,
+                                   repair_card_repeats: bool = False) -> SimpleCourseResult:
     before = validate_practical_course(base.course, packet)
     view = PracticalModelView(packet)
     context: Any
@@ -153,6 +154,7 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
     final = copy.deepcopy(before)
     status, application_error = 'not_needed', None
     repair_receipt: dict[str, Any] | None = None
+    repeat_repair = None
     if allowed or bodies:
         if additional_stage_callback:
             await additional_stage_callback()
@@ -168,6 +170,16 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
                  + ':proposal=' + _digest(application_review))
         proposal_wire = await stage('repair', group, repair_messages, repair_fmt, repair_valid)
         proposal = repair_valid(proposal_wire)
+
+        # Do not give an out-of-scope proposal a second opportunity to edit the bank.
+        if (repair_card_repeats and proposal['lesson_sources'] == repair_context['lesson_sources']
+                and not (proposal['title_edits'] or proposal['added_lessons'])
+                and all(q['id'] in allowed for q in proposal['question_edits'])):
+            from app.modules.ai.v3.simple_postedit_distinct import refine_repeat_edits
+
+            proposal, repeat_repair = await refine_repeat_edits(course=before, proposal=proposal,
+                messages=repair_messages, response_format=repair_fmt, group=group, findings=repair_context['findings'],
+                stage=stage, validate=repair_valid, encode=view.encode, count_stage=additional_stage_callback)
         decisions = copy.deepcopy(proposal['finding_dispositions'])
         source_observations = copy.deepcopy(proposal['source_questions'])
         try:
@@ -202,6 +214,8 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
             'before_lesson_bodies': {lesson['id']: lesson['content'] for lesson in before['lessons'] if lesson['id'] in bodies}})
     if premise_review is not None:
         review[POST_KEY]['card_premise_review'] = premise_review
+    if repeat_repair is not None:
+        review[POST_KEY]['repeat_repair'] = repeat_repair
     review['method'] = 'unit-body-joint-editor-independent-visible-cards-v10'
     # Upstream source holds survive. A card corrector cannot create a new source-human gate.
     result = replace(base, course=final, changes=_changes(base.draft, final), review=review)
@@ -332,6 +346,7 @@ async def run_simple_course_editor_v10(packet: Any, corpus: Any, intent: Any, st
                                        repair_plan_accounting: bool = False,
                                        operational_review: bool = False,
                                        audit_card_premises: bool = False,
+                                       repair_card_repeats: bool = False,
                                        after_body_callback: Any = None) -> SimpleCourseResult:
     inner_count = 0
     extra_count = 0
@@ -356,4 +371,5 @@ async def run_simple_course_editor_v10(packet: Any, corpus: Any, intent: Any, st
         base = await after_body_callback(base, extra)
 
     return await complete_card_review_v10(packet, corpus, intent, base, stage, additional_stage_callback=extra,
-                                          operational_review=operational_review, audit_card_premises=audit_card_premises)
+        operational_review=operational_review, audit_card_premises=audit_card_premises,
+        repair_card_repeats=repair_card_repeats)

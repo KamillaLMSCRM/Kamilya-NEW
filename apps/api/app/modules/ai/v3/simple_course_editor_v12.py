@@ -316,7 +316,7 @@ async def run_simple_course_editor_v12(
 
     result = await run_simple_course_editor_v11(
         packet, corpus, intent, access_stage, reference_decisions=reference_decisions, planned_callback=planned,
-        audit_card_premises=True,
+        audit_card_premises=True, repair_card_repeats=True,
     )
     result = await reconcile_branch_outputs(
         packet, result, list(corrected_clauses.values()), call_stage, count_consistency_stage,

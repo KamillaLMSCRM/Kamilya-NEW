@@ -378,3 +378,78 @@ async def test_unsupported_source_target_stays_visible_beside_safe_card_fix(base
     assert not source_hold
     assert result.course["lessons"][0]["content"] == lesson["content"]
     assert result.course["lessons"][0]["questions"][1:] == lesson["questions"][1:]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("followup", ["distinct", "repeat", "foreign_teaching", "peer_change"])
+async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replacement(base_case, followup):
+    corpus, packet, base = base_case
+    lesson = base.course["lessons"][0]
+    target, reserved, wider = lesson["questions"]
+    lesson["content"] = "Record a rejected batch in the quality register before closing the inspection."
+    target["prompt"] = "What does the section say about the end of a shift?"
+    reserved["prompt"] = "What should you check before handing the current shift over?"
+    wider["prompt"] = "Who verifies the identification number before admission?"
+    base.review["editor_delta_receipts"]["body"]["joint_delta_receipt"]["result_fingerprint"] = _digest(base.course)
+    replay, calls = stage_for(packet, base, findings=[finding(target["id"], "Repeated question")], decision="CORRECTED")
+    visible = []
+
+    async def stage(name, group, messages, fmt, validator):
+        payload = json.loads(messages[1]["content"])
+        value = await replay(name, group, messages, fmt, validator)
+        if name == "review":
+            return value
+        card = value["question_edits"][0]
+        if "duplicate_pairs" not in payload:
+            card.update(prompt=reserved["prompt"], choices=reserved["choices"], correct_index=reserved["correct_index"])
+        else:
+            visible.append(payload)
+            assert payload["duplicate_pairs"] == {target["id"]: [reserved["id"]]}
+            assert {row["question"]["id"] for row in payload["proposed_bank_comparison"]} == {
+                target["id"], reserved["id"],
+            }
+            if followup == "repeat":
+                card["prompt"] = reserved["prompt"]
+            else:
+                card["prompt"] = "Where do you record a rejected batch before closing the inspection?"
+                card["choices"] = ["In the quality register", "In the staffing record", "In the delivery note"]
+                card["correct_index"] = 0
+            if followup == "peer_change":
+                card["id"] = reserved["id"]
+            value["finding_dispositions"][0]["reason"] = (
+                '"Outside wording the learner never saw."' if followup == "foreign_teaching"
+                else f'"{lesson["content"]}"'
+            )
+        value["finding_dispositions"][0]["final_quote"] = card["prompt"]
+        validator(value)
+        return value
+
+    result = await complete_card_review_v10(packet, corpus, {}, base, stage, repair_card_repeats=True)
+    assert len(visible) == 1 and [name for name, _ in calls] == ["review", "repair", "repair"]
+    assert calls[1][1] != calls[2][1]
+    out = result.course["lessons"][0]
+    assert out["content"] == lesson["content"] and out["questions"][1:] == lesson["questions"][1:]
+    receipt = result.review["postedit_card_review"]["repeat_repair"]
+    assert receipt["conflicts"] == {target["id"]: [reserved["id"]]}
+    if followup == "distinct":
+        assert out["questions"][0]["prompt"].startswith("Where do you record")
+        assert not receipt["withheld"]
+    else:
+        assert out["questions"][0] == target
+        assert receipt["withheld"] == [target["id"]]
+        issues, _, _ = postedit_review_state(result, packet)
+        assert any(item.get("target_id") == target["id"] for item in issues)
+
+
+def test_repeat_projection_preserves_different_numeric_scenarios(base_case):
+    from app.modules.ai.v3.simple_postedit_distinct import repeat_conflicts
+
+    _, _, base = base_case
+    first, second, third = base.course["lessons"][0]["questions"]
+    first["prompt"] = "The pressure reads 2,3 bar before starting. What does the operator do?"
+    first["choices"][first["correct_index"]] = "Stop the pump and tell the shift supervisor."
+    second["prompt"] = "Which form should be signed when a shift ends?"
+    third["prompt"] = "The pressure reads 2.5 bar before starting. What does the operator do?"
+    proposal = {**first, "id": second["id"], "prompt": "Before starting the pressure reads 2.3 bar. What does the operator do?"}
+    assert repeat_conflicts(base.course, [proposal]) == {second["id"]: [first["id"]]}
+    assert repeat_conflicts(base.course, [{**proposal, "prompt": proposal["prompt"].replace("2.3", "2.4")}]) == {}
