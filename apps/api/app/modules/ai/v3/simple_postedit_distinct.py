@@ -5,7 +5,7 @@ import copy
 import json
 import re
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, cast
 
 from app.modules.ai.v3.practical_contract import _digest
 
@@ -20,7 +20,7 @@ def _terms(value: str) -> set[str]:
 
 
 def _answer(card: dict[str, Any]) -> str:
-    return card["choices"][card["correct_index"]]
+    return cast(str, card["choices"][card["correct_index"]])
 
 
 def _numbers(text: str) -> set[str]:
