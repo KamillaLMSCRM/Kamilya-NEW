@@ -112,7 +112,6 @@ def harness(monkeypatch):
     convert = Mock(return_value=artifacts)
     monkeypatch.setattr(pipeline, "to_generation_artifacts", convert)
     monkeypatch.setattr(pipeline.ResilientLLMClient, "from_settings_async", AsyncMock(return_value=object()))
-    monkeypatch.setattr(pipeline.ResilientEmbeddingsClient, "from_settings_async", AsyncMock(return_value=object()))
     release = AsyncMock()
     monkeypatch.setattr(pipeline, "_release_generation_reservation", release)
     return SimpleNamespace(job=job, session=session, generate=generate, convert=convert,
