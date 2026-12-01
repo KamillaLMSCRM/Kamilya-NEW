@@ -4,7 +4,11 @@ import json
 import pytest
 
 from app.modules.ai.v3.practical_contract import _digest, build_practical_source_packet
-from app.modules.ai.v3.simple_postedit_cards import apply_postedit_cards, prepare_postedit_cards
+from app.modules.ai.v3.simple_postedit_cards import (
+    apply_postedit_cards,
+    prepare_postedit_cards,
+    restore_postedit_source_order,
+)
 from tests.unit.test_v3_simple_owned_transport_v3 import synthetic_corpus, unit_course
 
 
@@ -60,6 +64,19 @@ def test_request_contains_only_flagged_complete_cards_and_keeps_source_context(e
     assert payload["flagged_cards"][0]["question"]["id"] == original["lessons"][0]["questions"][0]["id"]
     assert fmt["json_schema"]["name"] == "simple_course_block_editor_v2"
     assert context["source_fingerprint"] == packet.fingerprint
+
+
+def test_restore_only_outer_order_of_full_unchanged_source_rows():
+    expected = [{"lesson_id": "lesson-fluid", "source_refs": ["one", "two"]},
+                {"lesson_id": "lesson-pressure", "source_refs": ["three"]}]
+    returned = {"lesson_sources": list(reversed(copy.deepcopy(expected)))}
+    assert restore_postedit_source_order(returned, expected)["lesson_sources"] == expected
+    assert returned["lesson_sources"] == list(reversed(expected))
+
+    returned["lesson_sources"][1]["source_refs"].reverse()
+    assert restore_postedit_source_order(returned, expected) is returned
+    returned["lesson_sources"] = [expected[0], expected[0]]
+    assert restore_postedit_source_order(returned, expected) is returned
 
 
 def test_targeted_fix_preserves_unflagged_and_unresolved_peer(example):

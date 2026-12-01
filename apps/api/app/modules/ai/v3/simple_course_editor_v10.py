@@ -14,7 +14,11 @@ from app.modules.ai.v3.simple_card_editorial_review import card_editorial_review
 from app.modules.ai.v3.simple_course_editor import SimpleCourseResult, _changes
 from app.modules.ai.v3.simple_course_editor_v9 import run_simple_course_editor_v9
 from app.modules.ai.v3.simple_editor_findings import compile_finding_dispositions, inventory
-from app.modules.ai.v3.simple_postedit_cards import apply_postedit_cards, prepare_postedit_cards
+from app.modules.ai.v3.simple_postedit_cards import (
+    apply_postedit_cards,
+    prepare_postedit_cards,
+    restore_postedit_source_order,
+)
 
 POST_KEY = 'postedit_card_review'
 POST_POLICY = 'simple-postedit-card-review-v1'
@@ -164,7 +168,10 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
         def repair_valid(value: Any) -> dict[str, Any]:
             if not _matches(value, repair_fmt['json_schema']['schema']):
                 raise ValueError('simple_v10_repair_shape_invalid')
-            return cast(dict[str, Any], view.decode(value))
+            decoded = cast(dict[str, Any], view.decode(value))
+            if repair_card_repeats:
+                decoded = restore_postedit_source_order(decoded, repair_context['lesson_sources'])
+            return decoded
 
         group = ('practical:simple:repair-cards:v10:' + packet.fingerprint + ':unit=' + before_fp
                  + ':proposal=' + _digest(application_review))

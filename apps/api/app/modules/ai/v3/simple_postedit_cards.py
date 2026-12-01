@@ -14,6 +14,17 @@ from app.modules.ai.v3.simple_course_editor_v9 import _SCOPED_COMMON
 from app.modules.ai.v3.simple_editor_findings import compile_finding_dispositions, inventory
 
 
+def restore_postedit_source_order(value: dict[str, Any], expected: list[dict[str, Any]]) -> dict[str, Any]:
+    """Only the order of complete, unchanged lesson-source rows is immaterial."""
+    sources = value["lesson_sources"]
+    if (
+        len(sources) != len(expected)
+        or {row["lesson_id"]: row for row in sources} != {row["lesson_id"]: row for row in expected}
+    ):
+        return value
+    return {**value, "lesson_sources": copy.deepcopy(expected)}
+
+
 def _bound_context(packet: Any, original: dict[str, Any], review: dict[str, Any], *,
                    allow_lesson_bodies: bool = False) -> dict[str, Any]:
     compile_editorial_review(review, packet, original)
