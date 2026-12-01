@@ -29,7 +29,6 @@ def pin_settings(snapshot: Any) -> dict[str, Any]:
         "literal_chars": snapshot.integer("generation.reference_literal_chars"),
         "lookup_rounds": snapshot.integer("generation.reference_lookup_rounds"),
         "joint_editor": BRANCH_REVIEW_JOINT_EDITOR,
-        "compact_source_plan": True,
     }
     checked_settings(value)
     return value

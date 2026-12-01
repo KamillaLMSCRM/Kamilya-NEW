@@ -175,7 +175,7 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
         revision_policy=POLICY,
         review_policy=SIMPLE_COURSE_REVIEW_V12_POLICY,
         route_fingerprint="d" * 64,
-        source_access_settings=pin_settings(default_snapshot()),
+        source_access_settings={**pin_settings(default_snapshot()), 'compact_source_plan': True},
     )
 
     def cold():
