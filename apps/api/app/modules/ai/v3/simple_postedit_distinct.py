@@ -276,6 +276,72 @@ async def refine_repeat_edits(
     while remaining := repeat_conflicts(course, refined["question_edits"]):
         withheld.update(remaining)
         refined["question_edits"] = [q for q in refined["question_edits"] if q["id"] not in remaining]
+    replacements = targets - withheld
+    if replacements:
+        edits = {q["id"]: q for q in refined["question_edits"]}
+        decisions = [
+            {
+                "id": card["id"],
+                "lesson_id": lesson["id"],
+                "premise": card["prompt"],
+                "correct_answer": _answer(card),
+                "explanation": card["explanation"],
+            }
+            for lesson in course["lessons"] for q in lesson["questions"]
+            for card in (edits.get(q["id"], q),)
+        ]
+        checks = [row for row in payload["material_findings"] if row["question_id"] in replacements]
+        audit_payload = {
+            "repeat_audit_only": True,
+            "duplicate_pairs": conflicts,
+            "source_fingerprint": proposal["source_fingerprint"],
+            "draft_fingerprint": proposal["draft_fingerprint"],
+            "lesson_sources": payload["lesson_sources"],
+            "material_findings": checks,
+            "final_bank": decisions,
+        }
+        audit_request = [
+            {"role": "system", "content": (
+                "Independently check the listed replacement questions in material_findings against every "
+                "other card in final_bank. Group them by the rule, decision or action that makes the key "
+                "correct. Changing a form, time used only in an example, equipment label, actor or wording "
+                "is a repeat unless answering requires a materially different condition or action. "
+                "A question whose correct answer adds a generic documentation step to the same solution "
+                "still repeats that decision. A threshold boundary, different authorization decision, "
+                "or exception can be independently useful. For each listed finding, return ALREADY_SATISFIED "
+                "only if that card tests a distinct decision within this bank. Return UNRESOLVED if it "
+                "repeats another; in the reason give the peer's ID and the shared decision. Use an exact "
+                "excerpt from the replacement stem in final_quote. Use no source quote or source references "
+                "for this comparison. Copy source_fingerprint, draft_fingerprint and lesson_sources exactly. "
+                "Leave all edit arrays and source_questions empty. Do not re-author the bank."
+            )},
+            {"role": "user", "content": json.dumps(audit_payload, ensure_ascii=False, sort_keys=True)},
+        ]
+        audit_group = group.rsplit(":", 1)[0] + ":proposal=" + _digest([followup_group, audit_request])
+        if count_stage:
+            await count_stage()
+        audit = validate(await stage("repair", audit_group, audit_request, response_format, validate))
+        indexed = {row["finding_id"]: row for row in audit["finding_dispositions"]}
+        valid_scope = (
+            not any(audit[key] for key in ("body_edits", "title_edits", "added_lessons", "source_questions", "question_edits"))
+            and audit["lesson_sources"] == proposal["lesson_sources"]
+            and all(audit[name] == proposal[name] for name in ("source_fingerprint", "draft_fingerprint"))
+            and len(indexed) == len(audit["finding_dispositions"])
+            and set(indexed) == {row["id"] for row in checks}
+        )
+        for row in checks:
+            qid = row["question_id"]
+            decision = indexed.get(row["id"])
+            if not valid_scope or decision is None or (
+                decision["status"] != "ALREADY_SATISFIED"
+                or not decision["final_quote"].strip()
+                or decision["final_quote"] not in edits[qid]["prompt"]
+            ):
+                withheld.add(qid)
+        refined["question_edits"] = [q for q in refined["question_edits"] if q["id"] not in withheld]
+        while remaining := repeat_conflicts(course, refined["question_edits"]):
+            withheld.update(remaining)
+            refined["question_edits"] = [q for q in refined["question_edits"] if q["id"] not in remaining]
     removed_dispositions = {
         row["id"] for row in findings if row["finding"]["target"]["id"] in withheld
     }
@@ -285,4 +351,5 @@ async def refine_repeat_edits(
     ] + [
         row for row in second["finding_dispositions"] if row["finding_id"] not in removed_dispositions
     ]
-    return refined, {"conflicts": conflicts, "withheld": sorted(withheld), "semantic_approval": False}
+    return refined, {"conflicts": conflicts, "withheld": sorted(withheld),
+                     "audited_replacements": sorted(replacements), "semantic_approval": False}

@@ -210,6 +210,7 @@ async def run_simple_course_editor_v12(
         card_repair = ':repair-cards:v10:' in group
         premise_review = False
         repeat_repair = False
+        repeat_audit = False
         if bank_review:
             payload = json.loads(messages[1]['content'])
             premise_review = payload.get('assessment_scope') == 'card-premises'
@@ -223,6 +224,7 @@ async def run_simple_course_editor_v12(
             messages = copy.deepcopy(messages)
             payload = json.loads(messages[1]['content'])
             repeat_repair = 'duplicate_pairs' in payload
+            repeat_audit = payload.get('repeat_audit_only') is True
             if not repeat_repair:
                 flagged = {row['question']['id'] for row in payload['flagged_cards']}
                 lesson_ids = {row['lesson_id'] for row in payload['flagged_cards']}
@@ -237,7 +239,7 @@ async def run_simple_course_editor_v12(
             projected, fingerprint = source.project(messages, group, requested)
             if bank_review and not premise_review:
                 projected[0]["content"] += _ALIGNMENT + _CARD_PREMISES
-            if card_repair:
+            if card_repair and not repeat_audit:
                 projected[0]["content"] += (_CARD_PREMISES if repeat_repair else _CARD_REPAIR + _CARD_PREMISES)
             if ":author-unit:v9:" in group:
                 projected[0]["content"] += (

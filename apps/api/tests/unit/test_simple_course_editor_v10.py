@@ -381,8 +381,10 @@ async def test_unsupported_source_target_stays_visible_beside_safe_card_fix(base
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("followup", ["distinct", "repeat", "foreign_teaching", "peer_change"])
+@pytest.mark.parametrize("followup", ["distinct", "audit_rejects", "audit_has_edit", "repeat", "foreign_teaching", "peer_change"])
 async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replacement(base_case, followup):
+    from app.modules.ai.v3.practical_model_view import PracticalModelView
+
     corpus, packet, base = base_case
     lesson = base.course["lessons"][0]
     target, reserved, wider = lesson["questions"]
@@ -393,9 +395,30 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
     base.review["editor_delta_receipts"]["body"]["joint_delta_receipt"]["result_fingerprint"] = _digest(base.course)
     replay, calls = stage_for(packet, base, findings=[finding(target["id"], "Repeated question")], decision="CORRECTED")
     visible = []
+    audits = []
 
     async def stage(name, group, messages, fmt, validator):
         payload = json.loads(messages[1]["content"])
+        if payload.get("repeat_audit_only"):
+            calls.append((name, group))
+            audits.append(payload)
+            assert {card["id"] for card in payload["final_bank"]} == {target["id"], reserved["id"], wider["id"]}
+            assert all("choices" not in card for card in payload["final_bank"])
+            value = {
+                **{key: payload[key] for key in ("source_fingerprint", "draft_fingerprint", "lesson_sources")},
+                **{key: [] for key in ("body_edits", "title_edits", "added_lessons", "source_questions")},
+                "question_edits": [PracticalModelView(packet).encode(target)] if followup == "audit_has_edit" else [],
+                "finding_dispositions": [{
+                    "finding_id": payload["material_findings"][0]["id"],
+                    "status": "UNRESOLVED" if followup == "audit_rejects" else "ALREADY_SATISFIED",
+                    "reason": "The replacement tests the rejected-batch recording rule.",
+                    "source_quote": "", "source_refs": [],
+                    "target": {"kind": "question_prompt", "id": target["id"], "choice_index": 0},
+                    "final_quote": "Where do you record a rejected batch",
+                }],
+            }
+            validator(value)
+            return value
         value = await replay(name, group, messages, fmt, validator)
         if name == "review":
             return value
@@ -428,8 +451,10 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
         return value
 
     result = await complete_card_review_v10(packet, corpus, {}, base, stage, repair_card_repeats=True)
-    assert len(visible) == 1 and [name for name, _ in calls] == ["review", "repair", "repair"]
-    assert calls[1][1] != calls[2][1]
+    expected_audit = followup in {"distinct", "audit_rejects", "audit_has_edit"}
+    assert len(visible) == 1 and len(audits) == int(expected_audit)
+    assert [name for name, _ in calls] == ["review", "repair", "repair"] + ["repair"] * expected_audit
+    assert len({group for _, group in calls}) == len(calls)
     out = result.course["lessons"][0]
     assert out["content"] == lesson["content"] and out["questions"][1:] == lesson["questions"][1:]
     receipt = result.review["postedit_card_review"]["repeat_repair"]
