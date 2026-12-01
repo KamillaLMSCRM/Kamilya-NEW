@@ -536,6 +536,55 @@ def test_repeat_projection_catches_same_check_across_disjoint_source_refs(base_c
     assert third["id"] != proposal["id"]
 
 
+@pytest.mark.parametrize(
+    ("variation", "repeated"),
+    [
+        ("confirmed checklist item", True),
+        ("different action", False),
+        ("different starting condition", False),
+        ("different numeric limit", False),
+        ("different lesson", False),
+        ("missing shared phrase", False),
+        ("same words in a different phrase", False),
+    ],
+)
+def test_repeat_audit_corroborates_short_checklist_key(variation, repeated):
+    from app.modules.ai.v3.simple_postedit_distinct import _audited_repeat
+
+    replacement = {
+        "id": "replacement",
+        "prompt": (
+            "Пол сухой; обходчик уже проверил свободный выход и целостность ограждений, "
+            "но ещё не проверил доступ к выключателю. Какой пункт проверки остаётся?"
+        ),
+        "choices": ["Доступ к выключателю."],
+        "correct_index": 0,
+    }
+    own = {"id": replacement["id"], "lesson_id": "inspection"}
+    peer = {
+        "id": "peer",
+        "lesson_id": "inspection",
+        "premise": "Пол сухой. Что дежурный обходчик должен проверить перед пуском насосов и отметить в листе ОП-2?",
+        "correct_answer": "Свободный выход, целостность ограждений и доступ к выключателю.",
+    }
+    decision = {"reason": "Повторяет peer: обе карточки про контроль сухого помещения, включая доступ к выключателю."}
+    if variation == "different action":
+        replacement["choices"] = ["Отметить свободный выход."]
+    elif variation == "different starting condition":
+        peer["premise"] = "Что оформляет инструктор при отказе в допуске после обучения?"
+    elif variation == "different numeric limit":
+        replacement["prompt"] += " Прошло 20 секунд."
+        peer["premise"] += " Прошло 60 секунд."
+    elif variation == "different lesson":
+        peer["lesson_id"] = "authorization"
+    elif variation == "missing shared phrase":
+        decision["reason"] = "Повторяет peer по общей тематике."
+    elif variation == "same words in a different phrase":
+        peer["correct_answer"] = "Доступ к площадке, целостность ограждений и указатель к выключателю."
+
+    assert _audited_repeat(decision, replacement, [own, peer]) is repeated
+
+
 def test_followup_prefers_teaching_specific_to_each_lesson():
     from app.modules.ai.v3.simple_postedit_distinct import _lesson_teaching
 

@@ -93,6 +93,10 @@ def _teaching_signature(entry: str) -> tuple[set[str], set[str]]:
     return _terms(text), _numbers(text)
 
 
+def _word_sequence(value: str) -> str:
+    return " " + " ".join(_WORDS.findall(value.casefold())) + " "
+
+
 def _audited_repeat(decision: dict[str, Any], card: dict[str, Any],
                     bank: list[dict[str, Any]]) -> bool:
     """Keep a rejection only when it names an actual peer with a shared key."""
@@ -102,12 +106,27 @@ def _audited_repeat(decision: dict[str, Any], card: dict[str, Any],
     ]
     if not peers:
         return True
-    key = _terms(_answer(card))
+    answer = _answer(card)
+    key = _terms(answer)
+    premise = _LABEL_SUFFIX.sub("", card["prompt"])
+    short_key = _word_sequence(answer)
+    short_named_item = (
+        2 <= len(key) <= 3 and short_key in _word_sequence(decision["reason"])
+        and short_key in _word_sequence(premise)
+    )
+    lesson_id = next((row["lesson_id"] for row in bank if row["id"] == card["id"]), None)
     for peer in peers:
-        other = _terms(peer["correct_answer"])
+        peer_answer = peer["correct_answer"]
+        other = _terms(peer_answer)
         shared = len(key & other)
         if shared >= 4 and shared >= 0.50 * min(len(key), len(other)):
             return True
+        # A named checklist item can already be covered by a longer answer.
+        if short_named_item and peer["lesson_id"] == lesson_id and short_key in _word_sequence(peer_answer):
+            peer_premise = _LABEL_SUFFIX.sub("", peer["premise"])
+            if (_numbers(premise) == _numbers(peer_premise)
+                    and len(_terms(premise) & _terms(peer_premise)) >= 4):
+                return True
     return False
 
 
