@@ -1,3 +1,10 @@
+## Production backend 0.11.166 · 2026-12-01
+
+- Backend release `9b797b7baf576714eeeacb35e4c14868ddfa4293`, public API and five workers, active slot blue. The deployed image is `ghcr.io/kamillalmscrm/kamilya-api@sha256:7d51b226b2be752ed63582df35c0e51c75b65c92f058ce564c37f5f41d10073d`. CT125 remains on Alembic revision `0195`. [Protected release](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46600169969)
+- Prior backend 0.11.164 retained for rollback. The encrypted CT125 backup was restored independently into a disposable database, verified, and removed after the drill. The release watchdog passed with the new identity.
+- DEV acceptance covered a new seven-section source and all 28 questions of the resulting course. The preserved editor failure was replayed without regenerating the lessons. [Generation change history](testing/GENERATION_ENGINE_CHANGE_HISTORY.md)
+- Live production acceptance in the synthetic tenant used Luna 6 for document review and generation. The lesson, four answer keys, and browser result at widths of 1440 and 390 px passed. The disposable document and draft were removed and the API confirmed deletion.
+
 ## Public production readback - 2026-11-24
 
 - API health reports 0.11.148 at `0bdeac42198dd82133cb1fc35d8958825ca42bb9`.
