@@ -87,6 +87,11 @@ def _matches_decision(left: dict[str, Any], right: dict[str, Any]) -> bool:
     )
 
 
+def _teaching_signature(entry: str) -> tuple[set[str], set[str]]:
+    text = _LABEL_SUFFIX.sub("", entry)
+    return _terms(text), _numbers(text)
+
+
 def _lesson_teaching(course: dict[str, Any], lesson_ids: set[str]) -> dict[str, list[dict[str, str]]]:
     segments = {
         lesson["id"]: [
@@ -94,22 +99,24 @@ def _lesson_teaching(course: dict[str, Any], lesson_ids: set[str]) -> dict[str, 
         ]
         for lesson in course["lessons"]
     }
-    signatures = {lesson_id: [_terms(_LABEL_SUFFIX.sub("", entry)) for entry in entries]
-                  for lesson_id, entries in segments.items()}
+    signatures = {
+        lesson_id: [_teaching_signature(entry) for entry in entries]
+        for lesson_id, entries in segments.items()
+    }
     numbers = count(1)
     teaching = {}
     for lesson_id, entries in segments.items():
         if lesson_id not in lesson_ids:
             continue
         other_segments = [signature for other_id, sections in signatures.items() if other_id != lesson_id
-                          for signature in sections if len(signature) >= 4]
+                          for signature in sections if len(signature[0]) >= 4]
         specific = [
-            entry for entry, terms in zip(entries, signatures[lesson_id], strict=True)
+            entry for entry, (terms, values) in zip(entries, signatures[lesson_id], strict=True)
             if not any(
-                (common := len(terms & other)) >= 4
+                values == other_values and (common := len(terms & other)) >= 4
                 and common >= 0.85 * min(len(terms), len(other))
                 and common >= 0.60 * len(terms | other)
-                for other in other_segments
+                for other, other_values in other_segments
             )
         ]
         teaching[lesson_id] = [

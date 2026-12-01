@@ -494,6 +494,11 @@ def test_followup_prefers_teaching_specific_to_each_lesson():
         {"id": "b", "content": "Проверить читаемость и время записи в ОП-7. При отказе сообщить начальнику смены."},
     ]}
     assert _lesson_teaching(course, {"a"}) == {"a": [{"id": "TEACH-1", "text": "При проливе перекрыть проход."}]}
+    course["lessons"][0]["content"] += " При давлении 2,4 бар выполнить обычную проверку пуска."
+    course["lessons"][1]["content"] += " При давлении 1,8 бар выполнить обычную проверку пуска."
+    assert [item["text"] for item in _lesson_teaching(course, {"a"})["a"]] == [
+        "При проливе перекрыть проход.", "При давлении 2,4 бар выполнить обычную проверку пуска.",
+    ]
 
 
 def test_cross_lesson_repeat_recognizes_same_empty_field_rule():
