@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json
 import re
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from itertools import count
 from typing import Any, cast
@@ -14,6 +15,7 @@ _WORDS = re.compile(r"[^\W_]+")
 _NUMBERS = re.compile(r"[+−-]?\d+(?:[.,]\d+)?")
 _TEACHING_REF = re.compile(r"\[(TEACH-[0-9]+)\]")
 _TEACHING_SEGMENT = re.compile(r"(?<=[.!?])\s+|\n+")
+_LABEL_SUFFIX = re.compile(r"(?<=[^\W\d_])[-‑–]\d+(?![\w.,])")
 
 
 def _terms(value: str) -> set[str]:
@@ -33,8 +35,10 @@ def _matches_decision(left: dict[str, Any], right: dict[str, Any]) -> bool:
     first, second = left["prompt"], right["prompt"]
     if first.casefold().split() == second.casefold().split():
         return True
-    if not set(left["source_refs"]).intersection(right["source_refs"]):
-        return False
+    same_source = bool(set(left["source_refs"]).intersection(right["source_refs"]))
+    if not same_source:
+        # Form identifiers are labels. Real amounts, times and limits still distinguish cases.
+        first, second = _LABEL_SUFFIX.sub("", first), _LABEL_SUFFIX.sub("", second)
     numbers = _numbers(first)
     if numbers != _numbers(second) or _numbers(_answer(left)) != _numbers(_answer(right)):
         return False
@@ -42,6 +46,14 @@ def _matches_decision(left: dict[str, Any], right: dict[str, Any]) -> bool:
     keys = _terms(_answer(left)), _terms(_answer(right))
     common_stem = len(stems[0] & stems[1])
     common_key = len(keys[0] & keys[1])
+    if not same_source:
+        return (
+            common_stem >= 4
+            and common_stem >= 0.40 * min(map(len, stems))
+            and common_key >= 4
+            and common_key >= 0.90 * min(map(len, keys))
+            and common_key >= 0.65 * len(keys[0] | keys[1])
+        )
     same_numbered_case = bool(numbers) and keys[0] == keys[1] and common_stem >= 0.30 * len(stems[0] | stems[1])
     return (
         common_stem >= 4
@@ -53,6 +65,33 @@ def _matches_decision(left: dict[str, Any], right: dict[str, Any]) -> bool:
         and common_key >= 0.95 * min(map(len, keys))
         and common_key >= 0.48 * len(keys[0] | keys[1])
     )
+
+
+def _lesson_teaching(course: dict[str, Any], lesson_ids: set[str]) -> dict[str, list[dict[str, str]]]:
+    segments = {
+        lesson["id"]: [
+            segment.strip() for segment in _TEACHING_SEGMENT.split(lesson["content"]) if segment.strip()
+        ]
+        for lesson in course["lessons"]
+    }
+    common = Counter(
+        signature for entries in segments.values()
+        for signature in {frozenset(_terms(_LABEL_SUFFIX.sub("", entry))) for entry in entries}
+        if len(signature) >= 4
+    )
+    numbers = count(1)
+    teaching = {}
+    for lesson_id, entries in segments.items():
+        if lesson_id not in lesson_ids:
+            continue
+        specific = [
+            entry for entry in entries
+            if common[frozenset(_terms(_LABEL_SUFFIX.sub("", entry)))] <= 1
+        ]
+        teaching[lesson_id] = [
+            {"id": f"TEACH-{next(numbers)}", "text": entry} for entry in (specific or entries)
+        ]
+    return teaching
 
 
 def repeat_conflicts(
@@ -113,15 +152,7 @@ async def refine_repeat_edits(
     }
     question_by_finding = {row["id"]: row["finding"]["target"]["id"] for row in findings}
     owner = {q["id"]: lesson["id"] for lesson in course["lessons"] for q in lesson["questions"] if q["id"] in targets}
-    teaching: dict[str, list[dict[str, str]]] = {}
-    anchor_numbers = count(1)
-    for lesson in course["lessons"]:
-        if lesson["id"] in owner.values():
-            teaching[lesson["id"]] = [
-                {"id": f"TEACH-{next(anchor_numbers)}", "text": segment.strip()}
-                for segment in _TEACHING_SEGMENT.split(lesson["content"])
-                if segment.strip()
-            ]
+    teaching = _lesson_teaching(course, set(owner.values()))
     payload = json.loads(messages[1]["content"])
     payload["flagged_cards"] = [
         {**row, "question": encode(candidate_bank[row["question"]["id"]])}
@@ -151,7 +182,12 @@ async def refine_repeat_edits(
             "The supplied flagged_cards are the rejected replacements. Each duplicates its listed counterpart. "
             "Only the listed keys (question IDs) may receive question_edits. The counterpart IDs are reserved. "
             "Use each target's own teaching, given with the request, to test a DIFFERENT action or decision "
-            "than its counterparts and the reserved_decisions. Select one item from own_lesson_teaching "
+            "than its counterparts, the reserved_decisions, AND the other replacements, including across lessons. "
+            "Changing the form number, procedure name or participant does not create a different decision "
+            "when the learner must apply the same rule. Avoid generic record checks, routine form fields and "
+            "cross-references that could be asked about every procedure. Prefer a concrete trigger, "
+            "exception, allowable action or consequence specific to the target lesson. "
+            "Select one item from own_lesson_teaching "
             "under the target's lesson ID that explicitly prepares the learner to solve the new card. "
             "Put every decisive condition in the stem and use a single defensible key. In each corrected "
             "finding's reason, write the selected TEACH ID in square brackets, such as [TEACH-3]. "
@@ -164,7 +200,7 @@ async def refine_repeat_edits(
         )},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False, sort_keys=True)},
     ]
-    followup_group = group.rsplit(":", 1)[0] + ":proposal=" + _digest([group, proposal, conflicts])
+    followup_group = group.rsplit(":", 1)[0] + ":proposal=" + _digest([group, proposal, conflicts, request])
 
     if count_stage:
         await count_stage()

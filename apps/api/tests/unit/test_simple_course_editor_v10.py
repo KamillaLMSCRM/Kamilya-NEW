@@ -456,3 +456,34 @@ def test_repeat_projection_preserves_different_numeric_scenarios(base_case):
     proposal = {**first, "id": second["id"], "prompt": "Before starting the pressure reads 2.3 bar. What does the operator do?"}
     assert repeat_conflicts(base.course, [proposal]) == {second["id"]: [first["id"]]}
     assert repeat_conflicts(base.course, [{**proposal, "prompt": proposal["prompt"].replace("2.3", "2.4")}]) == {}
+
+
+def test_repeat_projection_catches_same_check_across_disjoint_source_refs(base_case):
+    from app.modules.ai.v3.simple_postedit_distinct import repeat_conflicts
+
+    _, _, base = base_case
+    first, second, third = base.course["lessons"][0]["questions"]
+    first["prompt"] = "Перед завершением этапа допуска какая проверка записи в ОП-1 предусмотрена?"
+    first["choices"][first["correct_index"]] = "Проверить читаемость, наличие времени и соответствие записи наблюдению."
+    first["source_refs"] = ["source-1"]
+    proposal = {
+        **first, "id": second["id"], "source_refs": ["source-5"],
+        "prompt": "Перед завершением этапа пуска под нагрузкой что проверить в записи ОП-5?",
+        "choices": ["Читаемость, наличие времени и соответствие записи наблюдению.", "Передать форму", "Уведомить смену"],
+        "correct_index": 0,
+    }
+    assert repeat_conflicts(base.course, [proposal]) == {second["id"]: [first["id"]]}
+    assert repeat_conflicts(base.course, [{
+        **proposal, "prompt": "Перед завершением этапа пуска под нагрузкой через 20 секунд что проверить в записи ОП-5?",
+    }]) == {}
+    assert third["id"] != proposal["id"]
+
+
+def test_followup_prefers_teaching_specific_to_each_lesson():
+    from app.modules.ai.v3.simple_postedit_distinct import _lesson_teaching
+
+    course = {"lessons": [
+        {"id": "a", "content": "Проверить читаемость и время записи в ОП-1. При проливе перекрыть проход."},
+        {"id": "b", "content": "Проверить читаемость и время записи в ОП-7. При отказе сообщить начальнику смены."},
+    ]}
+    assert _lesson_teaching(course, {"a"}) == {"a": [{"id": "TEACH-1", "text": "При проливе перекрыть проход."}]}
