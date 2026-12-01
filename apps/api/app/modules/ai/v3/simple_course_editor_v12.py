@@ -18,6 +18,7 @@ from app.modules.ai.v3.simple_joint_editor_batches import (
     owned_joint_proposal,
 )
 from app.modules.ai.v3.simple_joint_related_source import companion_branch_targets, select_branch_targets
+from app.modules.ai.v3.simple_semantic_source_plan import coalesce_single_slice_units
 from app.modules.ai.v3.source_access_contract import access_format, compact_oversized_review, matches_access
 
 _BRANCH_REVIEW = (
@@ -128,6 +129,7 @@ async def run_simple_course_editor_v12(
     bounded_joint: bool = True,
     related_evidence: bool = False,
     branch_review: bool = False,
+    compact_source_plan: bool = False,
 ) -> Any:
     if type(lookup_rounds) is not int or not 0 <= lookup_rounds <= 3:
         raise ValueError("source_access_lookup_budget_invalid")
@@ -135,6 +137,7 @@ async def run_simple_course_editor_v12(
     base_total = 3
     additional = 0
     receipts = []
+    plan_compaction: dict[str, Any] | None = None
     bank: list[dict[str, Any]] = []
     teaching: list[dict[str, Any]] = []
     corrected_clauses: dict[tuple[str, str], dict[str, str]] = {}
@@ -204,7 +207,7 @@ async def run_simple_course_editor_v12(
         return await call_stage(name, group, messages, fmt, validator)
 
     async def call_stage(name: str, group: str, messages: Any, fmt: Any, validator: Any) -> Any:
-        nonlocal additional, bank, teaching
+        nonlocal additional, bank, teaching, plan_compaction
         complete_editor = ':editor-joint:v9:' in group
         bank_review = ':review-bank:v10:' in group
         card_repair = ':repair-cards:v10:' in group
@@ -295,6 +298,8 @@ async def run_simple_course_editor_v12(
             if reply["results"]:
                 value = reply["results"][0]
                 if ":plan:v11:" in group:
+                    if compact_source_plan:
+                        value, plan_compaction = coalesce_single_slice_units(value)
                     source.plan = copy.deepcopy(value)
                 return value
             exposed = {row["id"] for row in payload["reference_rows"]}
@@ -338,6 +343,7 @@ async def run_simple_course_editor_v12(
                 "literal_budget": literal_budget,
                 "lookup_rounds": lookup_rounds,
                 "stages": receipts,
+                **({"plan_compaction": plan_compaction} if plan_compaction else {}),
             },
         },
     )

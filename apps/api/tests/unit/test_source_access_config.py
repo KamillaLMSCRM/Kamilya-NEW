@@ -25,6 +25,7 @@ from app.modules.ai.v3.source_access_config import (
         {"runtime_revision": None},
         {"foreign": "instruction"},
         {"joint_editor": "foreign"},
+        {"compact_source_plan": 1},
     ],
 )
 def test_pinned_settings_reject_unsupported_job_config(change):
@@ -53,3 +54,11 @@ def test_joint_editor_scope_is_pinned_on_admission_without_changing_existing_job
     assert checked_settings(old) == old
     legacy = {key: value for key, value in pinned.items() if key != "joint_editor"}
     assert checked_settings(legacy) == legacy
+
+
+def test_compaction_is_pinned_for_fresh_jobs_and_off_for_saved_jobs():
+    fresh = pin_settings(default_snapshot())
+    assert checked_settings(fresh)["compact_source_plan"] is True
+    prior = {key: value for key, value in fresh.items() if key != "compact_source_plan"}
+    assert checked_settings(prior) == prior
+    assert checked_settings({**prior, "compact_source_plan": False})["compact_source_plan"] is False

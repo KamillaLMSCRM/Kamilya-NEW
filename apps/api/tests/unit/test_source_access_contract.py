@@ -6,7 +6,7 @@ import pytest
 
 from app.modules.ai.v3.practical_author_transport import normalize_practical_author
 from app.modules.ai.v3.response_contracts import matches_transport_contract, response_contract
-from app.modules.ai.v3.simple_semantic_source_plan import semantic_plan_request
+from app.modules.ai.v3.simple_semantic_source_plan import coalesce_single_slice_units, semantic_plan_request
 from app.modules.ai.v3.source_access_contract import access_format, inner_format, is_access_format, matches_access
 from tests.unit.test_literal_source_access import reference_case
 
@@ -107,3 +107,31 @@ def test_native_group_binds_source_context_role_and_exact_legacy_inner_contract(
             access_format(inner, packet.fingerprint, "d" * 64, base, handles)
     with pytest.raises(ValueError):
         access_format(inner, "f" * 64, "d" * 64, base, ["ROW-exact"])
+
+@pytest.mark.parametrize("second_primary,second_support,expect_merge", [
+    (["S2"], ["S1"], True),
+    (["S3"], ["S1"], False),
+    (["S2"], ["S1", "S3"], False),
+    (["S2", "S3"], ["S1"], False),
+])
+def test_plan_compaction_only_merges_the_same_single_slice_and_support(
+    second_primary, second_support, expect_merge,
+):
+    plan = {
+        "title": "Acceptance checks and clearance",
+        "units": [
+            {"id": "acceptance", "title": "Verify labels", "primary_slices": ["S2"], "supporting_slices": ["S1"]},
+            {"id": "handoff", "title": "Clear for movement", "primary_slices": second_primary,
+             "supporting_slices": second_support},
+        ],
+        "non_teaching": [{"slice_ids": ["S1"], "reason": "Heading"}],
+    }
+    original = copy.deepcopy(plan)
+    compact, receipt = coalesce_single_slice_units(plan)
+    assert plan == original
+    if expect_merge:
+        assert compact["units"] == [{**plan["units"][0], "title": plan["title"]}]
+        assert compact["non_teaching"] == plan["non_teaching"]
+        assert receipt == {"retained_unit": "acceptance", "merged_units": ["handoff"]}
+    else:
+        assert compact is plan and receipt is None

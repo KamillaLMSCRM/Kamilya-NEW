@@ -29,7 +29,10 @@ from tests.unit.test_v3_simple_owned_transport_v8 import BetweenStagesError, fre
 @pytest.mark.parametrize("transport", ["managed", "cloud"])
 @pytest.mark.parametrize("interrupt", [0, 1, 3])
 @pytest.mark.parametrize("added_lesson", [False, True])
-async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(monkeypatch, transport, interrupt, added_lesson):
+@pytest.mark.parametrize("duplicate_plan", [False, True])
+async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
+    monkeypatch, transport, interrupt, added_lesson, duplicate_plan,
+):
     fake, journal, _, _, _ = setup()
     journal.review_policy_bound = True
     journal.expected_review_policy = SIMPLE_COURSE_REVIEW_V12_POLICY
@@ -89,6 +92,10 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(monkeypatch, tra
                     }
                 ],
             }
+            if duplicate_plan:
+                unit = inner["units"][0]
+                assert len(unit["primary_slices"]) == 1
+                inner["units"].append({**unit, "id": "second", "title": "Confirm module choice"})
         elif ":author-unit:" in base:
             inner = unit_course("SRC1", "Consultant checks the exact model. Preserve good body.")
         elif ":editor-joint:" in base:
@@ -194,6 +201,9 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(monkeypatch, tra
         assert first.content == replay.content and first.assessment == replay.assessment
         access = first.diagnostics["simple_review"]["literal_source_access"]
         assert access["reference_rows"] == 30 and access["stages"][0]["lookup_ids"]
+        assert access.get("plan_compaction") == (
+            {"retained_unit": "work", "merged_units": ["second"]} if duplicate_plan else None
+        )
         assert "Preserve good body." in first.content.modules[0].lessons[0].content
         assert len(first.content.modules[0].lessons) == (2 if added_lesson else 1)
     finally:

@@ -154,6 +154,25 @@ def compile_semantic_plan(value: Any, packet: Any, corpus: Any) -> dict[str, Any
     return copy.deepcopy(value)
 
 
+def coalesce_single_slice_units(plan: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Combine a plan that repeats one exact source scope under several unit titles."""
+    units = plan["units"]
+    if len(units) < 2:
+        return plan, None
+    first = units[0]
+    primary = first["primary_slices"]
+    supporting = set(first["supporting_slices"])
+    if len(primary) != 1 or any(
+        unit["primary_slices"] != primary or set(unit["supporting_slices"]) != supporting
+        for unit in units[1:]
+    ):
+        return plan, None
+    compact = copy.deepcopy(plan)
+    compact["units"] = [compact["units"][0]]
+    compact["units"][0]["title"] = compact["title"]
+    return compact, {"retained_unit": first["id"], "merged_units": [unit["id"] for unit in units[1:]]}
+
+
 def semantic_unit_request(packet: Any, corpus: Any, intent: Any, plan: Any, unit_id: str,
                           reference_decisions: tuple[Any, ...] = ()) -> tuple[list[dict[str, str]], dict[str, Any], dict[str, Any]]:
     plan = compile_semantic_plan(plan, packet, corpus)
