@@ -209,6 +209,7 @@ async def run_simple_course_editor_v12(
         bank_review = ':review-bank:v10:' in group
         card_repair = ':repair-cards:v10:' in group
         premise_review = False
+        repeat_repair = False
         if bank_review:
             payload = json.loads(messages[1]['content'])
             premise_review = payload.get('assessment_scope') == 'card-premises'
@@ -221,11 +222,13 @@ async def run_simple_course_editor_v12(
         if card_repair:
             messages = copy.deepcopy(messages)
             payload = json.loads(messages[1]['content'])
-            flagged = {row['question']['id'] for row in payload['flagged_cards']}
-            lesson_ids = {row['lesson_id'] for row in payload['flagged_cards']}
-            payload['peer_assessment_cards'] = [row for row in bank if row['id'] not in flagged]
-            payload['flagged_card_teaching'] = [row for row in teaching if row['id'] in lesson_ids]
-            messages[1]['content'] = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+            repeat_repair = 'duplicate_pairs' in payload
+            if not repeat_repair:
+                flagged = {row['question']['id'] for row in payload['flagged_cards']}
+                lesson_ids = {row['lesson_id'] for row in payload['flagged_cards']}
+                payload['peer_assessment_cards'] = [row for row in bank if row['id'] not in flagged]
+                payload['flagged_card_teaching'] = [row for row in teaching if row['id'] in lesson_ids]
+                messages[1]['content'] = json.dumps(payload, ensure_ascii=False, sort_keys=True)
         if complete_editor:
             from app.modules.ai.v3.simple_course_block_editor import complete_added_lesson_format
             fmt = complete_added_lesson_format(fmt)
@@ -235,7 +238,7 @@ async def run_simple_course_editor_v12(
             if bank_review and not premise_review:
                 projected[0]["content"] += _ALIGNMENT + _CARD_PREMISES
             if card_repair:
-                projected[0]["content"] += _CARD_REPAIR + _CARD_PREMISES
+                projected[0]["content"] += (_CARD_PREMISES if repeat_repair else _CARD_REPAIR + _CARD_PREMISES)
             if ":author-unit:v9:" in group:
                 projected[0]["content"] += (
                     " Every question must assess a useful skill or decision explicitly "

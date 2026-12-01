@@ -408,6 +408,8 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
             assert {row["question"]["id"] for row in payload["proposed_bank_comparison"]} == {
                 target["id"], reserved["id"],
             }
+            own_teaching = payload["own_lesson_teaching"][lesson["id"]]
+            assert own_teaching == [{"id": "TEACH-1", "text": lesson["content"]}]
             if followup == "repeat":
                 card["prompt"] = reserved["prompt"]
             else:
@@ -417,8 +419,8 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
             if followup == "peer_change":
                 card["id"] = reserved["id"]
             value["finding_dispositions"][0]["reason"] = (
-                '"Outside wording the learner never saw."' if followup == "foreign_teaching"
-                else f'"{lesson["content"]}"'
+                "[TEACH-9] Outside wording the learner never saw." if followup == "foreign_teaching"
+                else "[TEACH-1] Use the section-specific record."
             )
         value["finding_dispositions"][0]["final_quote"] = card["prompt"]
         validator(value)

@@ -5,13 +5,15 @@ import copy
 import json
 import re
 from collections.abc import Awaitable, Callable
+from itertools import count
 from typing import Any, cast
 
 from app.modules.ai.v3.practical_contract import _digest
 
 _WORDS = re.compile(r"[^\W_]+")
 _NUMBERS = re.compile(r"[+−-]?\d+(?:[.,]\d+)?")
-_TEACHING_QUOTES = re.compile(r'["“«]([^"”»\n]{20,})["”»]')
+_TEACHING_REF = re.compile(r"\[(TEACH-[0-9]+)\]")
+_TEACHING_SEGMENT = re.compile(r"(?<=[.!?])\s+|\n+")
 
 
 def _terms(value: str) -> set[str]:
@@ -110,26 +112,48 @@ async def refine_repeat_edits(
         row["id"] for row in findings if row["finding"]["target"]["id"] in targets
     }
     question_by_finding = {row["id"]: row["finding"]["target"]["id"] for row in findings}
-    teaching = {q["id"]: lesson["content"] for lesson in course["lessons"] for q in lesson["questions"]
-                if q["id"] in targets}
+    owner = {q["id"]: lesson["id"] for lesson in course["lessons"] for q in lesson["questions"] if q["id"] in targets}
+    teaching: dict[str, list[dict[str, str]]] = {}
+    anchor_numbers = count(1)
+    for lesson in course["lessons"]:
+        if lesson["id"] in owner.values():
+            teaching[lesson["id"]] = [
+                {"id": f"TEACH-{next(anchor_numbers)}", "text": segment.strip()}
+                for segment in _TEACHING_SEGMENT.split(lesson["content"])
+                if segment.strip()
+            ]
     payload = json.loads(messages[1]["content"])
     payload["flagged_cards"] = [row for row in payload["flagged_cards"] if row["question"]["id"] in targets]
-    payload["material_findings"] = [row for row in payload["material_findings"] if row["id"] in target_finding_ids]
     payload.pop("editorial_review")
+    payload["material_findings"] = [
+        {"id": row["id"], "question_id": question_by_finding[row["id"]]}
+        for row in findings if row["id"] in target_finding_ids
+    ]
+    relevant_refs = {
+        ref for row in payload["lesson_sources"] if row["lesson_id"] in teaching for ref in row["source_refs"]
+    }
+    payload["source_blocks"] = [block for block in payload["source_blocks"] if block["id"] in relevant_refs]
     payload["duplicate_pairs"] = conflicts
+    payload["own_lesson_teaching"] = teaching
     payload["proposed_bank_comparison"] = encode(comparison)
-    payload["other_proposed_cards"] = [
-        {"id": q["id"], "prompt": q["prompt"], "correct_choice": _answer(q)}
-        for q in proposal["question_edits"] if q["id"] not in targets
+    payload["reserved_decisions"] = [
+        {"id": current["id"], "lesson_id": lesson["id"], "case": current["prompt"], "key": _answer(current)}
+        for lesson in course["lessons"] for q in lesson["questions"]
+        if q["id"] not in targets
+        for current in (candidate_bank.get(q["id"], q),)
     ]
     request = [
         {"role": "system", "content": messages[0]["content"] + (
             "\nThis is the single follow-up for repeat substitutions in duplicate_pairs. "
             "Only the listed keys (question IDs) may receive question_edits. The counterpart IDs are reserved. "
             "Use each target's own teaching, given with the request, to test a DIFFERENT action or decision "
-            "than its counterparts and every other planned question. The teaching must explicitly prepare "
-            "the learner to solve the card. Put every decisive condition in its stem. In each corrected "
-            "finding's reason, identify the exact own-lesson teaching in quotation marks. "
+            "than its counterparts and the reserved_decisions. Select one item from own_lesson_teaching "
+            "under the target's lesson ID that explicitly prepares the learner to solve the new card. "
+            "Put every decisive condition in the stem and use a single defensible key. In each corrected "
+            "finding's reason, write the selected TEACH ID in square brackets, such as [TEACH-3]. "
+            "Use an exact approved source quote in source_quote. The source quote and the teaching ID "
+            "may come from differently worded passages. Two replacement cards in the same lesson "
+            "must use different teaching IDs and check different decisions. "
             "If no distinct, taught decision is available, omit that edit and leave the finding unresolved. "
             "Never edit lesson text or a counterpart. Return the original lesson_sources exactly."
         )},
@@ -149,14 +173,23 @@ async def refine_repeat_edits(
     )
     if invalid_scope:
         second = {"question_edits": [], "finding_dispositions": []}
-    supported = {
-        question_by_finding[row["finding_id"]]
-        for row in second["finding_dispositions"]
-        if row["status"] == "CORRECTED" and any(
-            quote in teaching[question_by_finding[row["finding_id"]]]
-            for quote in _TEACHING_QUOTES.findall(row["reason"])
-        )
-    }
+    selected: dict[str, set[str]] = {}
+    for row in second["finding_dispositions"]:
+        if row["status"] == "CORRECTED":
+            qid = question_by_finding[row["finding_id"]]
+            selected.setdefault(qid, set()).update(_TEACHING_REF.findall(row["reason"]))
+    supported: set[str] = set()
+    used: set[tuple[str, str]] = set()
+    for q in second["question_edits"]:
+        qid = q["id"]
+        refs = selected.get(qid, set())
+        if len(refs) != 1:
+            continue
+        anchor = next(iter(refs))
+        identity = owner[qid], anchor
+        if identity not in used and any(row["id"] == anchor for row in teaching[owner[qid]]):
+            used.add(identity)
+            supported.add(qid)
     refined = copy.deepcopy(proposal)
     refined["question_edits"] = [
         q for q in proposal["question_edits"] if q["id"] not in targets
