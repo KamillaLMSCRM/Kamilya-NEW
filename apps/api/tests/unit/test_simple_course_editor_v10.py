@@ -383,15 +383,27 @@ async def test_unsupported_source_target_stays_visible_beside_safe_card_fix(base
 @pytest.mark.asyncio
 @pytest.mark.parametrize("followup", [
     "distinct", "audit_rejects", "audit_false_alarm", "audit_has_edit",
-    "repeat", "foreign_teaching", "peer_change",
+    "repeat", "foreign_teaching", "peer_change", "own_support", "foreign_support", "support_only",
 ])
-async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replacement(base_case, followup):
+async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replacement(base_case, followup, monkeypatch):
+    from app.modules.ai.v3 import simple_postedit_distinct
     from app.modules.ai.v3.practical_model_view import PracticalModelView
 
     corpus, packet, base = base_case
     lesson = base.course["lessons"][0]
     target, reserved, wider = lesson["questions"]
     lesson["content"] = "Record a rejected batch in the quality register before closing the inspection."
+    with_support = followup in {"own_support", "foreign_support", "support_only"}
+    if with_support:
+        shared = "Record only actions that actually took place."
+        lesson["content"] += " " + shared
+        classify = simple_postedit_distinct._lesson_teaching
+
+        def lesson_teaching(course, lesson_ids):
+            comparison = {"id": "other", "content": shared}
+            return classify({"lessons": [*course["lessons"], comparison]}, lesson_ids | {"other"})
+
+        monkeypatch.setattr(simple_postedit_distinct, "_lesson_teaching", lesson_teaching)
     target["prompt"] = "What does the section say about the end of a shift?"
     reserved["prompt"] = "What should you check before handing the current shift over?"
     wider["prompt"] = "Who verifies the identification number before admission?"
@@ -437,7 +449,11 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
                 target["id"], reserved["id"],
             }
             own_teaching = payload["own_lesson_teaching"][lesson["id"]]
-            assert own_teaching == [{"id": "TEACH-1", "text": lesson["content"]}]
+            if with_support:
+                assert own_teaching == [{"id": "TEACH-1", "text": lesson["content"].removesuffix(" " + shared)}]
+                assert payload["own_lesson_support"][lesson["id"]] == [{"id": "SUPPORT-1", "text": shared}]
+            else:
+                assert own_teaching == [{"id": "TEACH-1", "text": lesson["content"]}]
             if followup == "repeat":
                 card["prompt"] = reserved["prompt"]
             else:
@@ -446,16 +462,21 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
                 card["correct_index"] = 0
             if followup == "peer_change":
                 card["id"] = reserved["id"]
-            value["finding_dispositions"][0]["reason"] = (
-                "[TEACH-9] Outside wording the learner never saw." if followup == "foreign_teaching"
-                else "TEACH-1 supports the section-specific record."
+            reasons = {
+                "foreign_teaching": "[TEACH-9] Outside wording the learner never saw.",
+                "own_support": "[TEACH-1] [SUPPORT-1] apply the reporting rule.",
+                "foreign_support": "[TEACH-1] [SUPPORT-2] apply the wrong lesson rule.",
+                "support_only": "[SUPPORT-1] only gives the shared rule.",
+            }
+            value["finding_dispositions"][0]["reason"] = reasons.get(
+                followup, "TEACH-1 supports the section-specific record.",
             )
         value["finding_dispositions"][0]["final_quote"] = card["prompt"]
         validator(value)
         return value
 
     result = await complete_card_review_v10(packet, corpus, {}, base, stage, repair_card_repeats=True)
-    expected_audit = followup in {"distinct", "audit_rejects", "audit_false_alarm", "audit_has_edit"}
+    expected_audit = followup in {"distinct", "audit_rejects", "audit_false_alarm", "audit_has_edit", "own_support"}
     assert len(visible) == 1 and len(audits) == int(expected_audit)
     assert [name for name, _ in calls] == ["review", "repair", "repair"] + ["repair"] * expected_audit
     assert len({group for _, group in calls}) == len(calls)
@@ -463,7 +484,7 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
     assert out["content"] == lesson["content"] and out["questions"][1:] == lesson["questions"][1:]
     receipt = result.review["postedit_card_review"]["repeat_repair"]
     assert receipt["conflicts"] == {target["id"]: [reserved["id"]]}
-    if followup in {"distinct", "audit_false_alarm"}:
+    if followup in {"distinct", "audit_false_alarm", "own_support"}:
         assert out["questions"][0]["prompt"].startswith("Where do you record")
         assert not receipt["withheld"]
     else:
@@ -522,10 +543,13 @@ def test_followup_prefers_teaching_specific_to_each_lesson():
         {"id": "a", "content": "Проверить читаемость и время записи в ОП-1. При проливе перекрыть проход."},
         {"id": "b", "content": "Проверить читаемость и время записи в ОП-7. При отказе сообщить начальнику смены."},
     ]}
-    assert _lesson_teaching(course, {"a"}) == {"a": [{"id": "TEACH-1", "text": "При проливе перекрыть проход."}]}
+    teaching, support = _lesson_teaching(course, {"a"})
+    assert teaching == {"a": [{"id": "TEACH-1", "text": "При проливе перекрыть проход."}]}
+    assert support == {"a": [{"id": "SUPPORT-1", "text": "Проверить читаемость и время записи в ОП-1."}]}
     course["lessons"][0]["content"] += " При давлении 2,4 бар выполнить обычную проверку пуска."
     course["lessons"][1]["content"] += " При давлении 1,8 бар выполнить обычную проверку пуска."
-    assert [item["text"] for item in _lesson_teaching(course, {"a"})["a"]] == [
+    teaching, _ = _lesson_teaching(course, {"a"})
+    assert [item["text"] for item in teaching["a"]] == [
         "При проливе перекрыть проход.", "При давлении 2,4 бар выполнить обычную проверку пуска.",
     ]
 

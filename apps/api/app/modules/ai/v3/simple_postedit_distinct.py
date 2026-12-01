@@ -13,6 +13,7 @@ from app.modules.ai.v3.practical_contract import _digest
 _WORDS = re.compile(r"[^\W_]+")
 _NUMBERS = re.compile(r"[+−-]?\d+(?:[.,]\d+)?")
 _TEACHING_REF = re.compile(r"(?<![\w-])TEACH-[0-9]+(?![\w-])")
+_SUPPORT_REF = re.compile(r"(?<![\w-])SUPPORT-[0-9]+(?![\w-])")
 _TEACHING_SEGMENT = re.compile(r"(?<=[.!?])\s+|\n+")
 _LABEL_SUFFIX = re.compile(r"(?<=[^\W\d_])[-‑–]\d+(?!\w|[.,]\d)")
 _CLOCK_TIME = re.compile(r"(?<!\d)(?:[01]?\d|2[0-3]):[0-5]\d(?!\d)")
@@ -110,7 +111,9 @@ def _audited_repeat(decision: dict[str, Any], card: dict[str, Any],
     return False
 
 
-def _lesson_teaching(course: dict[str, Any], lesson_ids: set[str]) -> dict[str, list[dict[str, str]]]:
+def _lesson_teaching(
+    course: dict[str, Any], lesson_ids: set[str],
+) -> tuple[dict[str, list[dict[str, str]]], dict[str, list[dict[str, str]]]]:
     segments = {
         lesson["id"]: [
             segment.strip() for segment in _TEACHING_SEGMENT.split(lesson["content"]) if segment.strip()
@@ -122,7 +125,9 @@ def _lesson_teaching(course: dict[str, Any], lesson_ids: set[str]) -> dict[str, 
         for lesson_id, entries in segments.items()
     }
     numbers = count(1)
+    support_numbers = count(1)
     teaching = {}
+    supplementary = {}
     for lesson_id, entries in segments.items():
         if lesson_id not in lesson_ids:
             continue
@@ -140,7 +145,14 @@ def _lesson_teaching(course: dict[str, Any], lesson_ids: set[str]) -> dict[str, 
         teaching[lesson_id] = [
             {"id": f"TEACH-{next(numbers)}", "text": entry} for entry in (specific or entries)
         ]
-    return teaching
+        if specific:
+            shared = [
+                {"id": f"SUPPORT-{next(support_numbers)}", "text": entry}
+                for entry in entries if entry not in specific
+            ]
+            if shared:
+                supplementary[lesson_id] = shared
+    return teaching, supplementary
 
 
 def repeat_conflicts(
@@ -201,7 +213,7 @@ async def refine_repeat_edits(
     }
     question_by_finding = {row["id"]: row["finding"]["target"]["id"] for row in findings}
     owner = {q["id"]: lesson["id"] for lesson in course["lessons"] for q in lesson["questions"] if q["id"] in targets}
-    teaching = _lesson_teaching(course, set(owner.values()))
+    teaching, supplementary = _lesson_teaching(course, set(owner.values()))
     payload = json.loads(messages[1]["content"])
     payload["flagged_cards"] = [
         {**row, "question": encode(candidate_bank[row["question"]["id"]])}
@@ -218,6 +230,8 @@ async def refine_repeat_edits(
     payload["source_blocks"] = [block for block in payload["source_blocks"] if block["id"] in relevant_refs]
     payload["duplicate_pairs"] = conflicts
     payload["own_lesson_teaching"] = teaching
+    if supplementary:
+        payload["own_lesson_support"] = supplementary
     payload["proposed_bank_comparison"] = encode(comparison)
     payload["reserved_decisions"] = [
         {"id": current["id"], "lesson_id": lesson["id"], "case": current["prompt"], "key": _answer(current)}
@@ -243,8 +257,13 @@ async def refine_repeat_edits(
             "conditions. Do not reject an item just because another card mentions the same procedure. "
             "Select one item from own_lesson_teaching "
             "under the target's lesson ID that explicitly prepares the learner to solve the new card. "
+            "If that specific scenario also depends on a shared rule taught in the same lesson, "
+            "you may cite one item from own_lesson_support as additional evidence. Use the shared rule "
+            "to answer a case with a concrete condition from the primary passage. A SUPPORT item is "
+            "never sufficient on its own. "
             "Put every decisive condition in the stem and use a single defensible key. In each corrected "
-            "finding's reason, write the selected TEACH ID in square brackets, such as [TEACH-3]. "
+            "finding's reason, write the selected TEACH ID in square brackets, such as [TEACH-3], "
+            "and the optional supporting ID as [SUPPORT-2]. "
             "Use an exact approved source quote in source_quote. The source quote and the teaching ID "
             "may come from differently worded passages. Two replacement cards in the same lesson "
             "must use different teaching IDs and check different decisions. "
@@ -270,10 +289,12 @@ async def refine_repeat_edits(
     if invalid_scope:
         second = {"question_edits": [], "finding_dispositions": []}
     selected: dict[str, set[str]] = {}
+    selected_support: dict[str, set[str]] = {}
     for row in second["finding_dispositions"]:
         if row["status"] == "CORRECTED":
             qid = question_by_finding[row["finding_id"]]
             selected.setdefault(qid, set()).update(_TEACHING_REF.findall(row["reason"]))
+            selected_support.setdefault(qid, set()).update(_SUPPORT_REF.findall(row["reason"]))
     supported: set[str] = set()
     used: set[tuple[str, str]] = set()
     for q in second["question_edits"]:
@@ -282,8 +303,12 @@ async def refine_repeat_edits(
         if len(refs) != 1:
             continue
         anchor = next(iter(refs))
-        identity = owner[qid], anchor
-        if identity not in used and any(row["id"] == anchor for row in teaching[owner[qid]]):
+        lesson_id = owner[qid]
+        support = selected_support.get(qid, set())
+        if len(support) > 1 or not support <= {row["id"] for row in supplementary.get(lesson_id, [])}:
+            continue
+        identity = lesson_id, anchor
+        if identity not in used and any(row["id"] == anchor for row in teaching[lesson_id]):
             used.add(identity)
             supported.add(qid)
     refined = copy.deepcopy(proposal)
