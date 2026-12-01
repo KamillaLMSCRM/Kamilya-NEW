@@ -97,15 +97,16 @@ def _word_sequence(value: str) -> str:
     return " " + " ".join(_WORDS.findall(value.casefold())) + " "
 
 
-def _audited_repeat(decision: dict[str, Any], card: dict[str, Any],
-                    bank: list[dict[str, Any]]) -> bool:
-    """Keep a rejection only when it names an actual peer with a shared key."""
+def _corroborating_audit_peers(
+    decision: dict[str, Any], card: dict[str, Any], bank: list[dict[str, Any]],
+) -> list[str] | None:
+    """Return confirmed peer IDs, or None for an unverifiable reference."""
     peers = [
         peer for peer in bank if peer["id"] != card["id"]
         and re.search(rf"(?<![\w.-]){re.escape(peer['id'])}(?![\w-])", decision["reason"])
     ]
     if not peers:
-        return True
+        return None
     answer = _answer(card)
     key = _terms(answer)
     premise = _LABEL_SUFFIX.sub("", card["prompt"])
@@ -115,19 +116,21 @@ def _audited_repeat(decision: dict[str, Any], card: dict[str, Any],
         and short_key in _word_sequence(premise)
     )
     lesson_id = next((row["lesson_id"] for row in bank if row["id"] == card["id"]), None)
+    matched = []
     for peer in peers:
         peer_answer = peer["correct_answer"]
         other = _terms(peer_answer)
         shared = len(key & other)
         if shared >= 4 and shared >= 0.50 * min(len(key), len(other)):
-            return True
+            matched.append(peer["id"])
+            continue
         # A named checklist item can already be covered by a longer answer.
         if short_named_item and peer["lesson_id"] == lesson_id and short_key in _word_sequence(peer_answer):
             peer_premise = _LABEL_SUFFIX.sub("", peer["premise"])
             if (_numbers(premise) == _numbers(peer_premise)
                     and len(_terms(premise) & _terms(peer_premise)) >= 4):
-                return True
-    return False
+                matched.append(peer["id"])
+    return matched
 
 
 def _lesson_teaching(
@@ -339,6 +342,7 @@ async def refine_repeat_edits(
         withheld.update(remaining)
         refined["question_edits"] = [q for q in refined["question_edits"] if q["id"] not in remaining]
     replacements = targets - withheld
+    audit_rejections: dict[str, dict[str, Any]] = {}
     if replacements:
         edits = {q["id"]: q for q in refined["question_edits"]}
         decisions = [
@@ -397,13 +401,23 @@ async def refine_repeat_edits(
         for row in checks:
             qid = row["question_id"]
             decision = indexed.get(row["id"])
+            peers: list[str] | None = None
             if (not valid_scope or decision is None or decision["target"]["id"] != qid
                     or not decision["final_quote"].strip() or decision["final_quote"] not in edits[qid]["prompt"]):
-                withheld.add(qid)
-            elif decision["status"] != "ALREADY_SATISFIED" and (
-                decision["status"] != "UNRESOLVED" or _audited_repeat(decision, edits[qid], decisions)
-            ):
-                withheld.add(qid)
+                reason = "invalid_audit"
+            elif decision["status"] == "ALREADY_SATISFIED":
+                continue
+            elif decision["status"] == "UNRESOLVED":
+                peers = _corroborating_audit_peers(decision, edits[qid], decisions)
+                if peers == []:
+                    continue
+                reason = "missing_peer" if peers is None else "repeat"
+            else:
+                reason = "invalid_audit"
+            withheld.add(qid)
+            audit_rejections[row["id"]] = {
+                "question_id": qid, "reason": reason, "peer_ids": sorted(peers or []),
+            }
         refined["question_edits"] = [q for q in refined["question_edits"] if q["id"] not in withheld]
         while remaining := repeat_conflicts(course, refined["question_edits"]):
             withheld.update(remaining)
@@ -418,4 +432,5 @@ async def refine_repeat_edits(
         row for row in second["finding_dispositions"] if row["finding_id"] not in removed_dispositions
     ]
     return refined, {"conflicts": conflicts, "withheld": sorted(withheld),
-                     "audited_replacements": sorted(replacements), "semantic_approval": False}
+                     "audited_replacements": sorted(replacements), "audit_rejections": audit_rejections,
+                     "semantic_approval": False}

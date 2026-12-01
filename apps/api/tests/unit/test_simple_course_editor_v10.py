@@ -484,6 +484,17 @@ async def test_postedit_reserves_peer_and_requires_teaching_for_repeat_replaceme
     assert out["content"] == lesson["content"] and out["questions"][1:] == lesson["questions"][1:]
     receipt = result.review["postedit_card_review"]["repeat_repair"]
     assert receipt["conflicts"] == {target["id"]: [reserved["id"]]}
+    if followup in {"audit_rejects", "audit_has_edit"}:
+        finding_id = audits[0]["material_findings"][0]["id"]
+        assert receipt["audit_rejections"] == {
+            finding_id: {
+                "question_id": target["id"],
+                "reason": "missing_peer" if followup == "audit_rejects" else "invalid_audit",
+                "peer_ids": [],
+            },
+        }
+    else:
+        assert receipt["audit_rejections"] == {}
     if followup in {"distinct", "audit_false_alarm", "own_support"}:
         assert out["questions"][0]["prompt"].startswith("Where do you record")
         assert not receipt["withheld"]
@@ -549,7 +560,7 @@ def test_repeat_projection_catches_same_check_across_disjoint_source_refs(base_c
     ],
 )
 def test_repeat_audit_corroborates_short_checklist_key(variation, repeated):
-    from app.modules.ai.v3.simple_postedit_distinct import _audited_repeat
+    from app.modules.ai.v3.simple_postedit_distinct import _corroborating_audit_peers
 
     replacement = {
         "id": "replacement",
@@ -582,7 +593,7 @@ def test_repeat_audit_corroborates_short_checklist_key(variation, repeated):
     elif variation == "same words in a different phrase":
         peer["correct_answer"] = "Доступ к площадке, целостность ограждений и указатель к выключателю."
 
-    assert _audited_repeat(decision, replacement, [own, peer]) is repeated
+    assert _corroborating_audit_peers(decision, replacement, [own, peer]) == (["peer"] if repeated else [])
 
 
 def test_followup_prefers_teaching_specific_to_each_lesson():
