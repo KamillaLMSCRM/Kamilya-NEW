@@ -524,7 +524,8 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
                                           BRANCH_REVIEW_JOINT_EDITOR) or bounded_recovery,
             related_evidence=joint_editor in (RELATED_SOURCE_JOINT_EDITOR, BRANCH_REVIEW_JOINT_EDITOR),
             branch_review=branch_review_enabled(joint_editor, retry_ledger),
-            compact_source_plan=pinned.get("compact_source_plan", False))
+            compact_source_plan=pinned.get("compact_source_plan", False),
+            compact_support_union=pinned.get("compact_support_union", False))
     elif review_policy == SIMPLE_COURSE_REVIEW_V11_POLICY:
         from app.modules.ai.v3.simple_course_editor_v11 import run_simple_course_editor_v11
 

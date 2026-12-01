@@ -135,3 +135,25 @@ def test_plan_compaction_only_merges_the_same_single_slice_and_support(
         assert receipt == {"retained_unit": "acceptance", "merged_units": ["handoff"]}
     else:
         assert compact is plan and receipt is None
+
+
+@pytest.mark.parametrize("support", [[], ["S1", "S3"]])
+def test_unions_support_for_repeated_primary_slice_and_keeps_the_old_plan(support):
+    plan = {
+        "title": "Acceptance and clearance",
+        "units": [
+            {"id": "acceptance", "title": "Verify labels", "primary_slices": ["S2"], "supporting_slices": ["S1"]},
+            {"id": "handoff", "title": "Clear the check", "primary_slices": ["S2"], "supporting_slices": support},
+        ],
+        "non_teaching": [],
+    }
+    snapshot = copy.deepcopy(plan)
+    assert coalesce_single_slice_units(plan) == (plan, None)
+    compact, receipt = coalesce_single_slice_units(plan, union_support=True)
+    assert compact["units"] == [{
+        **snapshot["units"][0], "title": plan["title"], "supporting_slices": list(dict.fromkeys(["S1", *support])),
+    }]
+    assert receipt == {"retained_unit": "acceptance", "merged_units": ["handoff"]}
+    assert plan == snapshot
+    plan["units"][1]["primary_slices"] = ["S4"]
+    assert coalesce_single_slice_units(plan, union_support=True) == (plan, None)

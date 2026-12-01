@@ -29,7 +29,7 @@ from tests.unit.test_v3_simple_owned_transport_v8 import BetweenStagesError, fre
 @pytest.mark.parametrize("transport", ["managed", "cloud"])
 @pytest.mark.parametrize("interrupt", [0, 1, 3])
 @pytest.mark.parametrize("added_lesson", [False, True])
-@pytest.mark.parametrize("duplicate_plan", [False, True])
+@pytest.mark.parametrize("duplicate_plan", [None, "same", "different-support"])
 async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
     monkeypatch, transport, interrupt, added_lesson, duplicate_plan,
 ):
@@ -95,7 +95,10 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
             if duplicate_plan:
                 unit = inner["units"][0]
                 assert len(unit["primary_slices"]) == 1
-                inner["units"].append({**unit, "id": "second", "title": "Confirm module choice"})
+                peer = {**unit, "id": "second", "title": "Confirm module choice"}
+                if duplicate_plan == "different-support":
+                    peer["supporting_slices"] = []
+                inner["units"].append(peer)
         elif ":author-unit:" in base:
             inner = unit_course("SRC1", "Consultant checks the exact model. Preserve good body.")
         elif ":editor-joint:" in base:
@@ -175,7 +178,7 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
         revision_policy=POLICY,
         review_policy=SIMPLE_COURSE_REVIEW_V12_POLICY,
         route_fingerprint="d" * 64,
-        source_access_settings=pin_settings(default_snapshot()),
+        source_access_settings={**pin_settings(default_snapshot()), "compact_support_union": True},
     )
 
     def cold():

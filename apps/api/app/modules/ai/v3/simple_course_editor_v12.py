@@ -130,6 +130,7 @@ async def run_simple_course_editor_v12(
     related_evidence: bool = False,
     branch_review: bool = False,
     compact_source_plan: bool = False,
+    compact_support_union: bool = False,
 ) -> Any:
     if type(lookup_rounds) is not int or not 0 <= lookup_rounds <= 3:
         raise ValueError("source_access_lookup_budget_invalid")
@@ -299,7 +300,7 @@ async def run_simple_course_editor_v12(
                 value = reply["results"][0]
                 if ":plan:v11:" in group:
                     if compact_source_plan:
-                        value, plan_compaction = coalesce_single_slice_units(value)
+                        value, plan_compaction = coalesce_single_slice_units(value, union_support=compact_support_union)
                     source.plan = copy.deepcopy(value)
                 return value
             exposed = {row["id"] for row in payload["reference_rows"]}
