@@ -1,3 +1,8 @@
+## Production backend 0.11.167 · 2026-12-01
+
+- Exact release `810695692b48b3244a900056938cab9c813b7cdf` runs on the public API and all five workers in slot green. Image `sha256:3f02621b0ba2582692635318024afc1b1c29fa8799bc86270df34e0a7daeef91`. CT125 remains at `0195`, with verified encrypted restore and cleanup. The previous 0.11.166 backend is available for rollback and the watchdog passed on the new identity. [CI](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46621706719) · [Controller upgrade](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46623647641) · [Protected deployment](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46623868433)
+- A synthetic control on the deployed worker rejected the previously accepted short duplicate answer and accepted the distinct decision. The independent production cabinet smoke used Luna 6 to review a source and generate one lesson and four questions. All keys and cited passages were verified. The result and editor opened at 1440 and 390 px. The QA draft and document were deleted, and absence was confirmed. [Generation change history](testing/GENERATION_ENGINE_CHANGE_HISTORY.md)
+
 ## Production backend 0.11.166 · 2026-12-01
 
 - Backend release `9b797b7baf576714eeeacb35e4c14868ddfa4293`, public API and five workers, active slot blue. The deployed image is `ghcr.io/kamillalmscrm/kamilya-api@sha256:7d51b226b2be752ed63582df35c0e51c75b65c92f058ce564c37f5f41d10073d`. CT125 remains on Alembic revision `0195`. [Protected release](https://github.com/KamillaLMSCRM/Kamilya-NEW/actions/runs/46600169969)
