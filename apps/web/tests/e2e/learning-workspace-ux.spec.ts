@@ -569,7 +569,7 @@ for (const viewport of [
         course_title: selected.course_title, user_name: selected.full_name,
         attempts: [1, 2].map((number) => ({
           id: `historical-attempt-${number}`, quiz_id: ids.quiz, quiz_title: 'Archived safety test',
-          content_release_id: ids.revision, release_version: 2, completed_at: selected.enrolled_at, attempt_number: number,
+          content_release_id: ids.revision, release_version: 2, completed_at: `2026-09-0${number}T10:00:00Z`, attempt_number: number,
           score_percent: number === 1 ? 50 : 100, passed: number === 2,
           evidence_status: 'verified', lesson_id: ids.lesson, questions: [{
             question_id: ids.question, question_key: ids.question, text: 'What requires a supervisor check?',
@@ -607,11 +607,25 @@ for (const viewport of [
       await expect(card.getByText('Revision 3', { exact: true })).toHaveCount(0);
       await expect(card.getByText('QA-CURRENT', { exact: true })).toHaveCount(0);
       await expect(card.getByText('Test attempts: 2')).toBeVisible();
-      await card.getByRole('button', { name: /Review answers|Learner answers|Answer review/i }).click();
+      const review = card.getByRole('button', { name: /Review answers|Learner answers|Answer review/i });
+      const certificate = card.getByRole('heading', { name: 'Certificate', exact: true });
+      const certificateBox = await certificate.boundingBox();
+      const reviewBox = await review.boundingBox();
+      expect(certificateBox!.y).toBeLessThan(reviewBox!.y);
+      await review.click();
       await expect.poll(() => workspace.matching('GET', `/v1/admin/learning-insights/enrollments/${selected.enrollment_id}`).length).toBe(1);
       await expect(card.getByText('Score: 50%', { exact: true })).toBeVisible();
       await expect(card.getByText('Score: 100%', { exact: true })).toBeVisible();
-      await expect(card.getByText('What requires a supervisor check?', { exact: true })).toHaveCount(2);
+      const attempts = card.getByRole('button', { name: /Archived safety test/ });
+      await expect(attempts).toHaveCount(2);
+      await expect(attempts.first()).toHaveAttribute('aria-controls', 'learning-insights-attempt-historical-attempt-2');
+      await expect(attempts.first()).toHaveAttribute('aria-expanded', 'false');
+      await expect(attempts.last()).toHaveAttribute('aria-expanded', 'false');
+      const question = card.getByText('What requires a supervisor check?', { exact: true });
+      await expect(question).toHaveCount(0);
+      await attempts.first().click();
+      await expect(question).toHaveCount(1);
+      await expect(attempts.last()).toHaveAttribute('aria-expanded', 'false');
       const download = page.waitForEvent('download');
       await card.getByRole('button', { name: 'Download certificate PDF' }).click();
       expect((await download).suggestedFilename()).toBe('certificate-QA-ARCHIVED.pdf');
