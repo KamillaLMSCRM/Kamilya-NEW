@@ -97,6 +97,21 @@ class LearningActionRecord(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class CompletedEnrollmentAction(BaseModel):
+    id: UUID
+    action_type: ActionType
+    closed_at: datetime
+    resolution: Resolution
+    resolution_note: str | None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CompletedEnrollmentActionsPage(BaseModel):
+    items: list[CompletedEnrollmentAction]
+    next_cursor: UUID | None
+
+
 class TrainingActionSuggestion(TrainingLogRow):
     issue_type: Literal["not_started", "stalled", "overdue", "failed_required_quiz"]
     active_action_id: UUID | None = None

@@ -206,6 +206,10 @@ type Target =
   | { kind: 'enrollment'; item: TrainingAttentionItem }
   | { kind: 'question'; item: WeakQuestionItem };
 
+export function getLearningActionCopy(lang: string) {
+  return messages[lang as keyof typeof messages] ?? messages.ru;
+}
+
 export function LearningActionCenter({
   courseId,
   focus,
@@ -233,7 +237,7 @@ export function LearningActionCenter({
 }) {
   const user = useAuthStore((state) => state.user);
   const lang = useLanguageStore((state) => state.lang);
-  const m = messages[lang as keyof typeof messages] ?? messages.ru;
+  const m = getLearningActionCopy(lang);
   const [data, setData] = useState<LearningActionCenterPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);

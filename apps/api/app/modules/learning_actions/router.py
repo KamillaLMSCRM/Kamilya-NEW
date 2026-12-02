@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -10,6 +10,7 @@ from app.core.auth import require_role
 from app.core.db import get_db
 from app.models.users import User
 from app.modules.learning_actions.schemas import (
+    CompletedEnrollmentActionsPage,
     LearningActionClose,
     LearningActionCreate,
     LearningActionList,
@@ -20,8 +21,11 @@ from app.modules.learning_actions.service import (
     LearningActionNotFoundError,
     close_learning_action,
     create_learning_action,
+    list_completed_enrollment_actions,
     list_learning_actions,
 )
+from app.modules.training_responsibility import resolve_reporting_scope
+from app.modules.training_responsibility.policy import ReportingScopeMode
 
 router = APIRouter(prefix="/admin/learning-actions", tags=["learning-actions"])
 DbSession = Annotated[AsyncSession, Depends(get_db)]
@@ -56,6 +60,31 @@ async def get_learning_actions(
             db, tenant_id=_tenant_id_or_403(user), course_id=course_id, status=status_filter
         )
     except (LearningActionNotFoundError, LearningActionConflictError) as exc:
+        raise _service_error(exc) from exc
+
+
+@router.get("/enrollments/{enrollment_id}/completed", response_model=CompletedEnrollmentActionsPage)
+async def get_completed_enrollment_actions(
+    response: Response,
+    db: DbSession,
+    user: Methodologist,
+    enrollment_id: UUID,
+    cursor: UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> CompletedEnrollmentActionsPage:
+    response.headers["Cache-Control"] = "no-store"
+    tenant_id = _tenant_id_or_403(user)
+    scope = await resolve_reporting_scope(db, tenant_id, user_id=cast(UUID, user.id), role=cast(str, user.role))
+    try:
+        return await list_completed_enrollment_actions(
+            db,
+            tenant_id=tenant_id,
+            enrollment_id=enrollment_id,
+            responsible_user_ids=scope.user_ids if scope.mode is ReportingScopeMode.RESTRICTED else None,
+            cursor=cursor,
+            limit=limit,
+        )
+    except LearningActionNotFoundError as exc:
         raise _service_error(exc) from exc
 
 

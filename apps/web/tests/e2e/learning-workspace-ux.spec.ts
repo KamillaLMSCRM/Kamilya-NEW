@@ -506,7 +506,7 @@ for (const viewport of [
       await expect(page.getByRole('heading', { name: 'Methodologist action center' })).toBeVisible();
     });
 
-    if (viewport.width === 1440 || viewport.width === 390) test('action center reviews a failed attempt and records the result for the exact enrollment', async ({ page, workspace }, info) => {
+    if (viewport.width === 1440 || viewport.width === 390) test('action center reviews a failed attempt and records the result for the exact enrollment', async ({ page, workspace }) => {
       workspace.trainingLog();
       const employee = { ...trainingRows[101], best_score: 40, quiz_attempts_count: 1 };
       const dueAt = '2026-11-25T10:00:00Z';
@@ -526,6 +526,11 @@ for (const viewport of [
           assignment_due_at: dueAt, active_action_types: action?.status === 'open' ? ['manual_review'] : [],
         }],
         actions: action && action.status === (url.searchParams.get('status') ?? 'open') ? [action] : [], weak_questions: [],
+      } }));
+      workspace.onGet(`/v1/admin/learning-actions/enrollments/${employee.enrollment_id}/completed`, () => ({ json: {
+        items: action?.status === 'completed' ? [{ id: action.id, action_type: action.action_type,
+          closed_at: action.closed_at, resolution: action.resolution, resolution_note: action.resolution_note }] : [],
+        next_cursor: null,
       } }));
       workspace.onGet('/v1/admin/training-log', ({ url }) => {
         const scoped = url.searchParams.get('user_id') === employee.user_id;
@@ -611,7 +616,14 @@ for (const viewport of [
       await expect(attention).toContainText('Required quiz not passed');
       await expect(center.getByText('Open: 0', { exact: true })).toBeVisible();
       await expect(center.getByRole('button', { name: 'Record outcome' })).toHaveCount(0);
-      info.annotations.push({ type: 'closed-action-outcome', description: `Resolution note visible: ${await center.getByText(note, { exact: true }).isVisible()}` });
+      await attention.getByRole('link', { name: 'Employee record' }).click();
+      await card.getByText('Completed actions', { exact: true }).click();
+      await expect(card.getByText(note, { exact: true })).toBeVisible();
+      await expect(card.getByText('Outcome confirmed manually', { exact: true })).toBeVisible();
+      await expect(card.locator('time')).toHaveAttribute('datetime', timestamp);
+      await expect(card.locator('time')).toContainText(/Completed on/);
+      await card.getByRole('button', { name: 'Back to training log' }).click();
+      await expect(attention.getByRole('link', { name: 'Employee record' })).toBeFocused();
     });
 
     if (viewport.width === 1440 || viewport.width === 390) test('employee card restores an exact historical enrollment, answers, PDF and journal context', async ({ page, workspace }, info) => {
@@ -657,6 +669,17 @@ for (const viewport of [
       workspace.onGet(`/v1/certificates/${certificateId}/download`, () => ({
         body: '%PDF-1.4\nSynthetic certificate\n%%EOF', contentType: 'application/pdf',
       }));
+      const previousActionId = '71000000-0000-4000-8000-000000000808';
+      workspace.onGet(`/v1/admin/learning-actions/enrollments/${selected.enrollment_id}/completed`, ({ url }) => {
+        const cursor = url.searchParams.get('cursor');
+        if (cursor) expect(cursor).toBe(previousActionId);
+        return { json: {
+          items: [{ id: cursor ? ids.evidence : previousActionId, action_type: 'manual_review', resolution: 'manual',
+            closed_at: cursor ? '2026-10-01T10:00:00Z' : '2026-11-01T10:00:00Z',
+            resolution_note: cursor ? 'Earlier review' : 'Review for archived assignment' }],
+          next_cursor: cursor ? null : previousActionId,
+        } };
+      });
       workspace.get(`/v1/knowledge-checks/employees/${selected.user_id}/assignments`, {
         items: [{ id: 'standalone-assignment', title: 'Independent equipment assessment', revision: 4,
           status: 'passed', due_at: null, attempt_limit: 2, attempts_count: 1,
@@ -699,6 +722,11 @@ for (const viewport of [
       await expect(card.getByText('Revision 3', { exact: true })).toHaveCount(0);
       await expect(card.getByText('QA-CURRENT', { exact: true })).toHaveCount(0);
       await expect(card.getByText('Test attempts: 2')).toBeVisible();
+      await card.getByText('Completed actions', { exact: true }).click();
+      await expect(card.getByText('Review for archived assignment', { exact: true })).toBeVisible();
+      await card.getByRole('button', { name: 'Show more', exact: true }).click();
+      await expect(card.getByText('Earlier review', { exact: true })).toBeVisible();
+      await expect(card.getByText('Review for archived assignment', { exact: true })).toHaveCount(1);
       const review = card.getByRole('button', { name: /Review answers|Learner answers|Answer review/i });
       const certificate = card.getByRole('heading', { name: 'Certificate', exact: true });
       const certificateBox = await certificate.boundingBox();

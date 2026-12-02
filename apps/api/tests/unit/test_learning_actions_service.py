@@ -6,10 +6,56 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.dialects import postgresql
 
 from app.modules.learning_actions import service
 from app.modules.learning_actions.models import LearningAction, LearningActionEvent
 from app.modules.learning_actions.schemas import LearningActionCreate
+
+
+@pytest.mark.asyncio
+async def test_completed_history_keeps_occurrence_scope_and_stable_cursor(monkeypatch):
+    tenant_id, enrollment_id, employee_id, cursor, first_id, extra_id = (uuid4() for _ in range(6))
+    now = datetime.now(UTC)
+    load_row = AsyncMock(return_value=SimpleNamespace(enrollment_id=enrollment_id))
+    monkeypatch.setattr(service, "_get_enrollment_row", load_row)
+    records = [SimpleNamespace(id=record_id, closed_at=now, action_type="manual_review",
+                               resolution="manual", resolution_note="Reviewed the missed procedure")
+               for record_id in (first_id, extra_id)]
+    db = SimpleNamespace(scalar=AsyncMock(return_value=SimpleNamespace(closed_at=now, id=cursor)),
+                         scalars=AsyncMock(return_value=SimpleNamespace(all=lambda: records)))
+    scope = frozenset({employee_id})
+
+    result = await service.list_completed_enrollment_actions(
+        db, tenant_id=tenant_id, enrollment_id=enrollment_id, responsible_user_ids=scope, cursor=cursor, limit=1
+    )
+
+    load_row.assert_awaited_once_with(db, tenant_id=tenant_id, enrollment_id=enrollment_id, history=True, responsible_user_ids=scope)
+    assert [item.id for item in result.items] == [first_id]
+    assert result.items[0].resolution_note == "Reviewed the missed procedure"
+    assert result.next_cursor == first_id
+    for call in (db.scalar.await_args, db.scalars.await_args):
+        statement = call.args[0].compile(dialect=postgresql.dialect())
+        assert {tenant_id, enrollment_id, "completed", "enrollment"} <= set(statement.params.values())
+    sql = str(db.scalars.await_args.args[0].compile(dialect=postgresql.dialect()))
+    assert "(learning_actions.closed_at, learning_actions.id) <" in sql
+    assert "ORDER BY learning_actions.closed_at DESC, learning_actions.id DESC" in sql
+
+
+@pytest.mark.asyncio
+async def test_completed_history_denies_an_enrollment_outside_reporting_scope(monkeypatch):
+    tenant_id, enrollment_id = uuid4(), uuid4()
+    load_row = AsyncMock(return_value=None)
+    monkeypatch.setattr(service, "_get_enrollment_row", load_row)
+    db = SimpleNamespace(scalar=AsyncMock(), scalars=AsyncMock())
+
+    with pytest.raises(service.LearningActionNotFoundError, match="Enrollment occurrence not found"):
+        await service.list_completed_enrollment_actions(
+            db, tenant_id=tenant_id, enrollment_id=enrollment_id, responsible_user_ids=frozenset(), cursor=None, limit=20
+        )
+
+    db.scalar.assert_not_awaited()
+    db.scalars.assert_not_awaited()
 
 
 @pytest.mark.asyncio

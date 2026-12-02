@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import type {
+  CompletedEnrollmentActionsPage,
   CreateLearningAction,
   LearningAction,
   LearningActionCenterPayload,
@@ -7,6 +8,14 @@ import type {
 } from './types';
 
 const BASE = '/v1/admin/learning-actions';
+
+export async function getCompletedEnrollmentActions(enrollmentId: string, cursor: string | null, signal: AbortSignal) {
+  const response = await api.get<CompletedEnrollmentActionsPage>(
+    `${BASE}/enrollments/${encodeURIComponent(enrollmentId)}/completed`,
+    { params: cursor ? { cursor } : undefined, signal },
+  );
+  return response.data;
+}
 
 export async function getLearningActionCenter(courseId?: string, signal?: AbortSignal): Promise<LearningActionCenterPayload> {
   const params = new URLSearchParams();

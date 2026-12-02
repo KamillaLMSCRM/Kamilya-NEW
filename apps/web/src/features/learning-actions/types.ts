@@ -36,6 +36,14 @@ export interface LearningAction {
   closed_at: string | null;
 }
 
+export interface CompletedEnrollmentActionsPage {
+  items: Array<Pick<LearningAction, 'id' | 'action_type' | 'resolution_note'> & {
+    closed_at: string;
+    resolution: LearningActionResolution;
+  }>;
+  next_cursor: string | null;
+}
+
 export interface TrainingAttentionItem {
   enrollment_id: string;
   user_id: string;

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +18,8 @@ from app.modules.learning_actions.policy import (
 )
 from app.modules.learning_actions.schemas import (
     ActionType,
+    CompletedEnrollmentAction,
+    CompletedEnrollmentActionsPage,
     LearningActionCreate,
     LearningActionList,
     LearningActionRecord,
@@ -124,16 +126,55 @@ def _question_signal(question: Any) -> dict[str, Any]:
 
 
 async def _get_enrollment_row(
-    db: AsyncSession, *, tenant_id: UUID, enrollment_id: UUID, history: bool
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    enrollment_id: UUID,
+    history: bool,
+    responsible_user_ids: frozenset[UUID] | None = None,
 ) -> TrainingLogRow | None:
     page = await get_training_log_page(
         db,
         tenant_id,
-        TrainingLogFilter(enrollment_id=enrollment_id, history=history),
+        TrainingLogFilter(enrollment_id=enrollment_id, history=history, responsible_user_ids=responsible_user_ids),
         limit=1,
         offset=0,
     )
     return page.items[0] if page.items else None
+
+
+async def list_completed_enrollment_actions(
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    enrollment_id: UUID,
+    responsible_user_ids: frozenset[UUID] | None,
+    cursor: UUID | None,
+    limit: int,
+) -> CompletedEnrollmentActionsPage:
+    row = await _get_enrollment_row(
+        db, tenant_id=tenant_id, enrollment_id=enrollment_id, history=True, responsible_user_ids=responsible_user_ids
+    )
+    if row is None:
+        raise LearningActionNotFoundError("Enrollment occurrence not found")
+
+    scope = (
+        LearningAction.tenant_id == tenant_id,
+        LearningAction.target_type == "enrollment",
+        LearningAction.enrollment_id == enrollment_id,
+        LearningAction.status == "completed",
+    )
+    query = select(LearningAction).where(*scope)
+    if cursor is not None:
+        boundary = await db.scalar(query.where(LearningAction.id == cursor))
+        if boundary is None:
+            raise LearningActionNotFoundError("History cursor not found")
+        query = query.where(tuple_(LearningAction.closed_at, LearningAction.id) < (boundary.closed_at, boundary.id))
+    rows = (await db.scalars(query.order_by(LearningAction.closed_at.desc(), LearningAction.id.desc()).limit(limit + 1))).all()
+    return CompletedEnrollmentActionsPage(
+        items=[CompletedEnrollmentAction.model_validate(action) for action in rows[:limit]],
+        next_cursor=rows[limit - 1].id if len(rows) > limit else None,
+    )
 
 
 async def _capture_enrollment_snapshot(

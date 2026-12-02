@@ -19,6 +19,7 @@ def test_action_routes_are_methodologist_only_and_expose_the_public_seams():
     assert ("/admin/learning-actions", ("GET",)) in routes
     assert ("/admin/learning-actions", ("POST",)) in routes
     assert ("/admin/learning-actions/{action_id}/close", ("POST",)) in routes
+    assert ("/admin/learning-actions/enrollments/{enrollment_id}/completed", ("GET",)) in routes
     assert 'require_role("methodologist")' in inspect.getsource(router)
 
 
