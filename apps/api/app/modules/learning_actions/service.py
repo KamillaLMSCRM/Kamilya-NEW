@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.users import User
 from app.modules.learning_actions.models import LearningAction, LearningActionEvent
@@ -154,7 +155,7 @@ async def _require_enrollment_action_scope(
         raise LearningActionNotFoundError("Enrollment occurrence not found")
 
 
-def _enrollment_action_conditions(tenant_id: UUID, enrollment_id: UUID):
+def _enrollment_action_conditions(tenant_id: UUID, enrollment_id: UUID) -> tuple[ColumnElement[bool], ...]:
     return (
         LearningAction.tenant_id == tenant_id,
         LearningAction.target_type == "enrollment",

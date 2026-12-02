@@ -7117,6 +7117,12 @@ fail-closed absence and ambient precedence removal. Never reconstruct a relative
   pytest suite, Ruff on changed files or an independent review does not replace
   the committed Ruff/mypy regression gate.
 
+- Recurrence 2026-12-02, learning actions 0.11.177: focused Ruff and 16 unit
+  tests passed, but CI run 46890550873 found one missing return annotation on
+  the assignment-scope predicate. Declared its SQLAlchemy boolean expression
+  tuple and ran the full local baseline plus the unit tests before preparing
+  the replacement candidate. No baseline adjustment was needed.
+
 ## RELEASE-002 - Local version check omitted the release-note identity contract
 
 - Recurrence 2026-11-15: root used the development-only check in the private
