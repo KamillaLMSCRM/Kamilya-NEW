@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 
 import { toast } from '@/components/ui/Toast';
+import { Modal } from '@/components/ui/modal';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import {
   AsyncOperationStatus,
@@ -116,6 +117,8 @@ function ScopedDocumentsPage() {
   const [sourceInspection, setSourceInspection] = useState<{ scope: string; documentId: string } | null>(null);
   const { confirm, dialog } = useConfirm();
   const fileRef = useRef<HTMLInputElement>(null);
+  const chooseFileRef = useRef<HTMLButtonElement>(null);
+  const uploadTriggerRef = useRef<HTMLButtonElement>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const pollingJobRef = useRef<string | null>(null);
@@ -274,6 +277,8 @@ function ScopedDocumentsPage() {
       resetUpload();
       toast.success(t('documents.uploadSuccess'));
       await fetchDocuments();
+      // Refreshing the catalog replaces the row that opened a version upload.
+      if (versionSource && document.activeElement === document.body) uploadTriggerRef.current?.focus();
     } catch (error: any) {
       const duplicate = getDuplicateDocumentConflict(error);
       if (duplicate) {
@@ -561,9 +566,10 @@ function ScopedDocumentsPage() {
             </button>
           )}
           <button
+            ref={uploadTriggerRef}
             type="button"
             onClick={() => openUpload()}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             {t('documents.upload')}
@@ -826,13 +832,8 @@ function ScopedDocumentsPage() {
         </div>
       )}
 
-      {showUpload && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <button className="absolute inset-0 bg-black/40" onClick={resetUpload} aria-label={t('common.close')} />
-          <section className="relative z-10 w-full max-w-lg rounded-lg bg-card p-5 shadow-card-lg" role="dialog" aria-modal="true">
-            <h2 className="font-display text-lg font-bold">
-              {versionSource ? t('documents.uploadVersionTitle') : t('documents.uploadTitle')}
-            </h2>
+      <Modal open={showUpload} onClose={resetUpload} initialFocusRef={chooseFileRef}
+        title={versionSource ? t('documents.uploadVersionTitle') : t('documents.uploadTitle')}>
             {versionSource && (
               <p className="mt-1 text-sm text-muted-foreground">
                 {t('documents.uploadVersionHint', {
@@ -841,36 +842,34 @@ function ScopedDocumentsPage() {
                 })}
               </p>
             )}
-            <div
+            <button
+              ref={chooseFileRef}
+              type="button"
               onDragOver={(event) => { event.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={(event) => { event.preventDefault(); setDragOver(false); chooseFile(event.dataTransfer.files[0]); }}
               onClick={() => fileRef.current?.click()}
-              className={`mt-4 cursor-pointer rounded-lg border-2 border-dashed p-6 text-center transition-colors ${
+              className={`mt-4 w-full rounded-lg border-2 border-dashed p-6 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 dragOver ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/40'
               }`}
             >
-              <input
-                ref={fileRef}
-                type="file"
-                className="hidden"
-                accept={DOCUMENT_UPLOAD_ACCEPT}
-                onChange={(event) => chooseFile(event.target.files?.[0])}
-              />
               {selectedFile ? (
                 <>
-                  <Upload className="mx-auto h-7 w-7 text-primary" />
-                  <p className="mt-2 break-all text-sm font-medium">{selectedFile.name}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{formatSize(selectedFile.size)}</p>
+                  <Upload className="mx-auto h-7 w-7 text-primary" aria-hidden="true" />
+                  <span className="mt-2 block break-all text-sm font-medium">{selectedFile.name}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{formatSize(selectedFile.size)}</span>
                 </>
               ) : (
                 <>
-                  <FolderOpen className="mx-auto h-8 w-8 text-muted-foreground" />
-                  <p className="mt-2 text-sm text-muted-foreground">{t('documents.dragDropHint')}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{t('documents.allowedTypes')}</p>
+                  <FolderOpen className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
+                  <span className="mt-2 block text-sm text-muted-foreground">{t('documents.dragDropHint')}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{t('documents.allowedTypes')}</span>
                 </>
               )}
-            </div>
+              <span className="mt-2 block text-sm font-semibold text-primary">{t('documents.chooseFile')}</span>
+            </button>
+            <input ref={fileRef} type="file" className="hidden" accept={DOCUMENT_UPLOAD_ACCEPT}
+              onChange={(event) => chooseFile(event.target.files?.[0])} />
             <div className="mt-4 grid gap-3">
               <label className="grid gap-1 text-sm">
                 <span className="font-medium">{t('documents.name')}</span>
@@ -917,22 +916,20 @@ function ScopedDocumentsPage() {
               </div>
             )}
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={resetUpload} className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
+              <button type="button" onClick={resetUpload} className="min-h-11 rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
                 {t('common.cancel')}
               </button>
               <button
                 type="button"
                 disabled={!selectedFile || uploading}
                 onClick={() => void handleUpload()}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
               >
                 {uploading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {uploading ? t('documents.uploading') : t('documents.upload')}
               </button>
             </div>
-          </section>
-        </div>
-      )}
+      </Modal>
 
       {inspectedDocument && <DocumentInspection
         document={inspectedDocument}

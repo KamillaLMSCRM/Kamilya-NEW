@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   get: vi.fn(), post: vi.fn(), fetch: vi.fn(), list: vi.fn(), request: vi.fn(), start: vi.fn(),
   decision: vi.fn(), progress: vi.fn(), test: vi.fn(),
-  t: (key: string) => key, params: { id: 'course-1', quizId: 'quiz-1' },
+  t: (key: string) => key, params: { id: 'course-1', quizId: 'quiz-1' }, query: '', push: vi.fn(),
 }));
 vi.mock('@/lib/api', () => ({ api: { get: mocks.get, post: mocks.post } }));
 vi.mock('@/i18n/useT', () => ({ useT: () => ({ t: mocks.t, tp: (key: string, count: number) => `${count} ${key}`, lang: 'en' }) }));
 vi.mock('@/store/languageStore', () => ({ useLanguageStore: (selector: (state: { lang: 'en' }) => unknown) => selector({ lang: 'en' }) }));
-vi.mock('next/navigation', () => ({ useParams: () => mocks.params, useSearchParams: () => new URLSearchParams('courseId=course-1&lessonId=lesson-1'), useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useParams: () => mocks.params, useSearchParams: () => new URLSearchParams(mocks.query), useRouter: () => ({ push: mocks.push, replace: vi.fn(), back: vi.fn() }) }));
 vi.mock('@/components/ui/Toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 vi.mock('@/lib/useIdleTimeout', () => ({ useIdleTimeout: () => ({ warningSeconds: null }) }));
 vi.mock('@/lib/courseApproval', () => ({ listApprovalRequests: mocks.list, getApprovalRequest: mocks.request, getScopedReviewRequest: mocks.request, startReviewAttempt: mocks.start, submitReviewDecision: mocks.decision, saveReviewProgress: mocks.progress, submitReviewTest: mocks.test }));
@@ -41,6 +41,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.query = 'courseId=course-1&lessonId=lesson-1';
   useAuthStore.setState({ accessToken: 'learner-token', user: { user_id: 'learner-1', tenant_id: 'tenant-1', email: 'learner@example.test', role: 'student' } as never, initialized: true });
   mocks.get.mockImplementation(async (path: string) => {
     if (path.endsWith('/signed-scans')) return { data: { status: 'awaiting_return', scans: [] } };
@@ -83,11 +84,15 @@ describe('learner screen-owned compositions', () => {
   });
 
   it('keeps course filters in a wrapping toolbar and result actions in each paper card', async () => {
-    render(<MyCoursesPage />);
+    mocks.query = '';
+    const { rerender } = render(<MyCoursesPage />);
     const filter = await screen.findByRole('button', { name: 'student.completed' });
     expect(filter.closest('[data-workspace-toolbar]')).not.toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: assignment.title }).closest('.rounded-2xl')).toContainElement(screen.getByRole('link', { name: 'courses.continueCourse' }));
     fireEvent.click(filter);
+    expect(mocks.push).toHaveBeenCalledWith('/my-courses?status=completed', { scroll: false });
+    mocks.query = 'status=completed';
+    rerender(<MyCoursesPage />);
     expect(screen.getByText('student.completed — common.none').closest('[data-workspace-empty]')).not.toBeNull();
   });
 

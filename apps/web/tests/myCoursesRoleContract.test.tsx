@@ -2,9 +2,14 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const apiMock = vi.hoisted(() => ({ get: vi.fn() }));
+const navigation = vi.hoisted(() => ({ push: vi.fn(), query: '' }));
 const authState = vi.hoisted(() => ({ token: 'token-a' as string | null, user: { user_id: 'learner-1', tenant_id: 'tenant-1', role: 'student' } }));
 
 vi.mock('@/lib/api', () => ({ api: apiMock }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: navigation.push }),
+  useSearchParams: () => new URLSearchParams(navigation.query),
+}));
 vi.mock('@/store/authStore', () => ({
   useAuthStore: (selector: (state: { accessToken: string | null; user: typeof authState.user }) => unknown) => selector({ accessToken: authState.token, user: authState.user }),
 }));
@@ -48,10 +53,31 @@ const assignedCourse = {
 
 describe('my courses student role contract', () => {
   beforeEach(() => {
+    navigation.query = '';
+    navigation.push.mockReset();
     authState.token = 'token-a';
     authState.user = { user_id: 'learner-1', tenant_id: 'tenant-1', role: 'student' };
     apiMock.get.mockReset();
     apiMock.get.mockResolvedValue({ data: { enrolled_courses: [assignedCourse] } });
+  });
+
+  it('reads a linked filter, keeps other query parameters and follows browser navigation', async () => {
+    navigation.query = 'status=unfinished&from=dashboard';
+    const { rerender } = render(<MyCoursesPage />);
+    expect(await screen.findByRole('button', { name: 'Not completed' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('link', { name: 'View result' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
+    expect(navigation.push).toHaveBeenCalledWith('/my-courses?status=completed&from=dashboard', { scroll: false });
+
+    navigation.query = 'status=completed&from=dashboard';
+    rerender(<MyCoursesPage />);
+    expect(screen.getByRole('link', { name: 'View result' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(navigation.push).toHaveBeenLastCalledWith('/my-courses?from=dashboard', { scroll: false });
+
+    navigation.query = 'status=unfinished&from=dashboard';
+    rerender(<MyCoursesPage />);
+    expect(screen.queryByRole('link', { name: 'View result' })).not.toBeInTheDocument();
   });
 
   it('shows assigned course navigation, certificate navigation, and filters without a catalog CTA', async () => {
@@ -136,10 +162,11 @@ describe('my courses student role contract', () => {
     expect(screen.getAllByRole('link', { name: 'Continue course' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Continue course' })).toHaveAttribute('href', `/courses/${assignedCourse.course_id}?lessonId=123e4567-e89b-42d3-a456-426614174001`);
     fireEvent.click(screen.getByRole('button', { name: 'Not completed' }));
-    expect(screen.getByRole('button', { name: 'Not completed' })).toHaveAttribute('aria-pressed', 'true');
+    expect(navigation.push).toHaveBeenCalledWith('/my-courses?status=unfinished', { scroll: false });
   });
 
   it('includes new and started assignments in the unfinished filter', async () => {
+    navigation.query = 'status=unfinished';
     apiMock.get.mockResolvedValue({ data: { enrolled_courses: [
       assignedCourse,
       { ...assignedCourse, enrollment_id: 'new', title: 'New assignment', enrollment_status: 'not_started', progress_percent: 0 },
@@ -147,7 +174,6 @@ describe('my courses student role contract', () => {
     ] } });
     render(<MyCoursesPage />);
     await screen.findByText('New assignment');
-    fireEvent.click(screen.getByRole('button', { name: 'Not completed' }));
     expect(screen.getByText('New assignment')).toBeInTheDocument();
     expect(screen.getByText('Started assignment')).toBeInTheDocument();
     expect(screen.queryByText(assignedCourse.title)).not.toBeInTheDocument();

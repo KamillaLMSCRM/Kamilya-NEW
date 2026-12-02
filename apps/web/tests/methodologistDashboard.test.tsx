@@ -96,6 +96,25 @@ beforeEach(() => {
 });
 
 describe('methodologist operations dashboard', () => {
+  it('summarizes a verified quiet dashboard without listing each zero counter', async () => {
+    const original = apiMock.get.getMockImplementation()!;
+    apiMock.get.mockImplementation((path, config) => {
+      if (path === '/v1/admin/learning-actions') return Promise.resolve({ data: {
+        ...actionCenter, training_items: [], summary: { ...actionCenter.summary,
+          training_issue_count: 0, weak_question_count: 0, open_action_count: 0, overdue_action_count: 0 },
+      } });
+      if (path === '/v1/admin/mandatory-training/summary') return Promise.resolve({ data: {
+        total: 0, materialized: 0, missing_enrollment: 0, protected_assignment: 0,
+        stale_managed_enrollment: 0, action_materialize: 0, action_review_stale: 0,
+      } });
+      return original(path, config);
+    });
+    render(<MethodologistDashboard />);
+    const attention = within(await screen.findByRole('region', { name: 'Требует внимания' }));
+    expect(await attention.findByText('Нет задач, требующих внимания.')).toBeVisible();
+    expect(attention.queryByText('Проблемных назначений')).not.toBeInTheDocument();
+    expect(attention.getByRole('link')).toHaveAttribute('href', expect.stringContaining('#learning-action-center'));
+  });
   it('ignores a delayed old-tenant source even when its transport ignores abort', async () => {
     const original = apiMock.get.getMockImplementation()!;
     let resolveOld!: (value: { data: typeof actionCenter }) => void;

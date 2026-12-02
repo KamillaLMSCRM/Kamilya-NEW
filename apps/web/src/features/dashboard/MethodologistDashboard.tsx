@@ -38,6 +38,7 @@ const copy = {
     missingAssignments: 'Без назначения',
     staleAssignments: 'Требует сверки',
     noIssues: 'Сейчас нет выявленных проблем по обучению.',
+    attentionEmpty: 'Нет задач, требующих внимания.',
     priorityPeople: 'Проблемные назначения',
     allActions: 'Открыть центр действий',
     progress: 'прогресс {value}%',
@@ -90,6 +91,7 @@ const copy = {
     missingAssignments: 'Missing assignments',
     staleAssignments: 'Needs review',
     noIssues: 'No learning issues are currently detected.',
+    attentionEmpty: 'Nothing needs attention right now.',
     priorityPeople: 'Assignments needing attention',
     allActions: 'Open action center',
     progress: '{value}% progress',
@@ -142,6 +144,7 @@ const copy = {
     missingAssignments: 'Тағайындау жоқ',
     staleAssignments: 'Тексеру қажет',
     noIssues: 'Қазір оқу бойынша анықталған мәселе жоқ.',
+    attentionEmpty: 'Қазір назар аударуды қажет ететін тапсырма жоқ.',
     priorityPeople: 'Назар аударуды қажет ететін тағайындаулар',
     allActions: 'Әрекет орталығын ашу',
     progress: 'прогресс {value}%',
@@ -333,6 +336,16 @@ function DashboardContent() {
   const actionFocusHref = (focus: 'training' | 'weak_questions' | 'open' | 'overdue', issueType?: string) => {
     return `${buildTrainingLogBrowserHref({ filters: {}, search: '', returnTo: '/dashboard', action_focus: focus, issue_type: issueType as 'not_started' | 'stalled' | 'overdue' | 'failed_required_quiz' | undefined })}#learning-action-center`;
   };
+  const attentionMetrics = model?.attention ? [
+    { label: m.trainingIssues, value: trainingSourceTruncated ? '—' : model.attention.trainingIssues, testId: 'training-issues', href: actionFocusHref('training') },
+    { label: m.weakQuestions, value: model.attention.weakQuestions, href: actionFocusHref('weak_questions') },
+    { label: m.openActions, value: model.attention.openActions, testId: 'open-actions', href: actionFocusHref('open') },
+    { label: m.overdueActions, value: model.attention.overdueActions, tone: 'danger' as const, href: actionFocusHref('overdue') },
+    { label: m.missingAssignments, value: model.mandatory?.missing_enrollment ?? '—', tone: model.mandatory ? 'danger' as const : undefined,
+      testId: model.mandatory ? undefined : 'mandatory-missing-unavailable', href: model.mandatory ? '/mandatory-training?action_required=materialize' : undefined },
+    { label: m.staleAssignments, value: model.mandatory?.stale_managed_enrollment ?? '—', tone: model.mandatory ? 'danger' as const : undefined,
+      testId: model.mandatory ? undefined : 'mandatory-stale-unavailable', href: model.mandatory ? '/mandatory-training?action_required=review_stale' : undefined },
+  ].filter(({ value }) => value !== 0) : [];
 
   return (
     <WorkspacePage id="dashboard" data-testid="methodologist-dashboard" title={m.title} icon={<ListChecks />} actions={
@@ -393,21 +406,16 @@ function DashboardContent() {
       {(workView === 'all' || workView === 'training') && model?.training && model.attention && <div className="flex min-w-0 flex-col gap-6">
         <section className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6" aria-labelledby="attention-title">
           <SectionHeading id="attention-title" title={m.attention} icon={<AlertTriangle className="h-5 w-5" />} />
-          <div className="mt-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <Metric label={m.trainingIssues} value={trainingSourceTruncated ? '—' : model.attention.trainingIssues} testId="training-issues" href={actionFocusHref('training')} />
-            <Metric label={m.weakQuestions} value={model.attention.weakQuestions} href={actionFocusHref('weak_questions')} />
-            <Metric label={m.openActions} value={model.attention.openActions} testId="open-actions" href={actionFocusHref('open')} />
-            <Metric label={m.overdueActions} value={model.attention.overdueActions} tone={model.attention.overdueActions > 0 ? 'danger' : 'default'} href={actionFocusHref('overdue')} />
-          </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {model.mandatory ? <>
-              <Metric label={m.missingAssignments} value={model.mandatory.missing_enrollment} tone={model.mandatory.missing_enrollment > 0 ? 'danger' : 'default'} href="/mandatory-training?action_required=materialize" />
-              <Metric label={m.staleAssignments} value={model.mandatory.stale_managed_enrollment} tone={model.mandatory.stale_managed_enrollment > 0 ? 'danger' : 'default'} href="/mandatory-training?action_required=review_stale" />
-            </> : <>
-              <Metric label={m.missingAssignments} value="—" testId="mandatory-missing-unavailable" />
-              <Metric label={m.staleAssignments} value="—" testId="mandatory-stale-unavailable" />
-            </>}
-          </div>
+          {attentionMetrics.length > 0 ? (
+            <div className="mt-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {attentionMetrics.map((metric) => <Metric key={metric.label} {...metric} />)}
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-muted-foreground">{m.attentionEmpty}</p>
+          )}
+          <Link href={actionCenterHref} className="mt-2 inline-flex min-h-11 items-center text-sm text-primary hover:underline">
+            {m.allActions}
+          </Link>
           {trainingSourceTruncated && <p className="mt-2 text-xs text-muted-foreground">{q.trainingBound}</p>}
         </section>
 

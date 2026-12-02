@@ -293,33 +293,6 @@
   transform: translateY(-2px);
 }
 
-/* Command palette overlay */
-.cmd-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(26,23,20,.5);
-  backdrop-filter: blur(4px);
-  z-index: 50;
-  display: flex;
-  justify-content: center;
-  padding-top: 12vh;
-}
-.cmd-overlay[hidden] {
-  display: none;
-}
-
-.cmd-box {
-  width: 560px;
-  max-height: 480px;
-  border-radius: 16px;
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
-  box-shadow: 0 12px 40px rgba(26,23,20,.08), 0 4px 12px rgba(26,23,20,.04);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
 /* Stagger animation helper */
 .stagger-1 { animation-delay: 0.05s; }
 .stagger-2 { animation-delay: 0.10s; }

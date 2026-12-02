@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { Suspense, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Badge } from '@/components/ui';
 import { buttonVariants } from '@/components/ui/button';
 import { useAuthStore } from '@/store/authStore';
@@ -26,7 +27,16 @@ interface EnrolledCourse extends LearnerAssignment {
 export default function MyCoursesPage() {
   const user = useAuthStore((state) => state.user);
   const hasSession = useAuthStore((state) => Boolean(state.accessToken));
-  return <ScopedMyCourses key={`${user?.user_id}:${user?.tenant_id}:${user?.role}:${hasSession}`} />;
+  return <Suspense fallback={<MyCoursesLoading />}>
+    <ScopedMyCourses key={`${user?.user_id}:${user?.tenant_id}:${user?.role}:${hasSession}`} />
+  </Suspense>;
+}
+
+function MyCoursesLoading() {
+  const { t } = useT();
+  return <WorkspacePage id="my-courses">
+    <WorkspacePanel aria-busy="true"><p role="status">{t('common.loading')}</p></WorkspacePanel>
+  </WorkspacePage>;
 }
 
 function ScopedMyCourses() {
@@ -37,8 +47,20 @@ function ScopedMyCourses() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
-  const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('all');
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const status = searchParams.get('status');
+  const filter = status === 'unfinished' || status === 'completed' ? status : 'all';
   const hasSession = useAuthStore((state) => Boolean(state.accessToken));
+
+  const setFilter = (next: 'all' | 'unfinished' | 'completed') => {
+    if (next === filter) return;
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === 'all') params.delete('status');
+    else params.set('status', next);
+    const query = params.toString();
+    router.push(query ? `/my-courses?${query}` : '/my-courses', { scroll: false });
+  };
 
   const fetchCourses = useCallback(async (isActive: () => boolean) => {
     if (!hasSession) {
@@ -71,12 +93,12 @@ function ScopedMyCourses() {
   }, [fetchCourses, retryNonce]);
 
   const filteredCourses = courses.filter((c) => {
-    if (filter === 'active') return c.enrollment_status !== 'completed';
+    if (filter === 'unfinished') return c.enrollment_status !== 'completed';
     if (filter === 'completed') return c.enrollment_status === 'completed';
     return true;
   });
 
-  if (loading) return <WorkspacePage id="my-courses"><WorkspacePanel aria-busy="true"><p role="status">{t('common.loading')}</p></WorkspacePanel></WorkspacePage>;
+  if (loading) return <MyCoursesLoading />;
   if (loadError) return (
     <WorkspacePage id="my-courses" title={t('student.enrolledCourses')}><WorkspacePanel bodyClassName="space-y-3" role="alert">
       <p>{t('common.loadFailed')}</p>
@@ -90,7 +112,7 @@ function ScopedMyCourses() {
         <h1 className="min-w-0 break-words text-3xl font-semibold leading-tight tracking-tight">{t('student.enrolledCourses')}</h1>
       <WorkspaceToolbar aria-label={t('student.enrolledCourses')}>
         <div className="flex min-w-0 flex-wrap gap-2">
-          {(['all', 'active', 'completed'] as const).map((f) => (
+          {(['all', 'unfinished', 'completed'] as const).map((f) => (
             <button
               key={f}
               aria-pressed={filter === f}
@@ -101,7 +123,7 @@ function ScopedMyCourses() {
                   : 'bg-muted text-muted-foreground hover:bg-muted/70'
               }`}
             >
-              {f === 'all' ? t('common.all') : f === 'active' ? t('student.unfinished') : t('student.completed')}
+              {f === 'all' ? t('common.all') : f === 'unfinished' ? t('student.unfinished') : t('student.completed')}
             </button>
           ))}
         </div>
@@ -111,7 +133,7 @@ function ScopedMyCourses() {
       {filteredCourses.length === 0 ? (
         <WorkspaceEmpty title={filter === 'all'
               ? t('student.noCourses')
-              : filter === 'active'
+              : filter === 'unfinished'
               ? t('student.unfinished') + ' — ' + t('common.none')
                : t('student.completed') + ' — ' + t('common.none')} />
       ) : (

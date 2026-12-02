@@ -33,8 +33,8 @@ describe('authenticated shell localization contract', () => {
 
   it('exposes a localized, accessible command palette dialog', () => {
     expect(commandPaletteSource).toContain('role="dialog"');
-    expect(commandPaletteSource).toContain('aria-modal="true"');
-    expect(commandPaletteSource).toContain("aria-label={t('topbar.commandPalette')}");
+    expect(commandPaletteSource).toContain('<Modal open={open}');
+    expect(commandPaletteSource).toContain("title={t('topbar.commandPalette')}");
     expect(commandPaletteSource).toContain("aria-label={t('commandPalette.navigation')}");
   });
 });
