@@ -10,7 +10,7 @@ import { CloseLearningActionForm } from './CloseLearningActionForm';
 import { LearningActionPlanForm } from './LearningActionPlanForm';
 import { LEARNING_ACTION_TYPES } from './types';
 import { formatDueDate, getLearningActionCopy, type MessageLanguage } from './copy';
-import { closeLearningAction, createLearningAction, getLearningActionCenter } from './api';
+import { closeEnrollmentAction, closeLearningAction, createEnrollmentLearningPlan, createLearningAction, getLearningActionCenter } from './api';
 import { buildActionAssignmentHref, type ActionFocus, type ActionIssueType } from './focus';
 import Link from 'next/link';
 import type {
@@ -26,7 +26,9 @@ type Target =
 
 export function LearningActionCenter({
   courseId,
-  focus,
+  userId,
+  enrollmentId,
+  focus: requestedFocus,
   issueType,
   onClearFocus,
   courseCatalog = [],
@@ -39,6 +41,8 @@ export function LearningActionCenter({
   actionRevision = 0,
 }: {
   courseId?: string;
+  userId?: string;
+  enrollmentId?: string;
   focus?: ActionFocus;
   issueType?: ActionIssueType;
   onClearFocus?: () => void;
@@ -54,6 +58,8 @@ export function LearningActionCenter({
   const user = useAuthStore((state) => state.user);
   const lang = useLanguageStore((state) => state.lang);
   const m = getLearningActionCopy(lang);
+  const scoped = Boolean(userId || enrollmentId);
+  const focus = scoped && requestedFocus === 'weak_questions' ? undefined : requestedFocus;
   const [data, setData] = useState<LearningActionCenterPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -71,14 +77,14 @@ export function LearningActionCenter({
     setLoading(true);
     setError(false);
     try {
-      const result = await getLearningActionCenter(courseId);
+      const result = await getLearningActionCenter(courseId, undefined, { userId, enrollmentId });
       if (request === generation.current) setData(result);
     } catch {
       if (request === generation.current) setError(true);
     } finally {
       if (request === generation.current) setLoading(false);
     }
-  }, [allowed, courseId]);
+  }, [allowed, courseId, userId, enrollmentId]);
 
   useEffect(() => {
     setData(null);
@@ -103,25 +109,31 @@ export function LearningActionCenter({
     setClosingActionId(null);
     setTarget(next);
   };
-  const save = (next: Target, draft: LearningActionDraft) => createLearningAction(next.kind === 'enrollment' ? {
-    ...draft,
-    target_type: 'enrollment',
-    enrollment_id: next.item.enrollment_id,
-    issue_type: next.item.issue_type,
-  } : {
-    ...draft,
-    target_type: 'question',
-    course_id: courseId,
-    quiz_id: next.item.quiz_id,
-    content_release_id: next.item.content_release_id,
-    question_id: next.item.question_id,
-    question_key: next.item.question_key,
-    issue_type: 'weak_question',
-  });
+  const save = (next: Target, draft: LearningActionDraft) => {
+    if (scoped && next.kind === 'enrollment') {
+      return createEnrollmentLearningPlan(next.item.enrollment_id, next.item.issue_type, draft);
+    }
+    return createLearningAction(next.kind === 'enrollment' ? {
+      ...draft,
+      target_type: 'enrollment',
+      enrollment_id: next.item.enrollment_id,
+      issue_type: next.item.issue_type,
+    } : {
+      ...draft,
+      target_type: 'question',
+      course_id: courseId,
+      quiz_id: next.item.quiz_id,
+      content_release_id: next.item.content_release_id,
+      question_id: next.item.question_id,
+      question_key: next.item.question_key,
+      issue_type: 'weak_question',
+    });
+  };
   const startClosing = (id: string) => {
     setTarget(null);
     setClosingActionId(id);
   };
+  const actionToClose = data.actions.find((action) => action.id === closingActionId);
   const visibleTraining = data.training_items.filter((item) =>
     (!focus || focus === 'training') && (!issueType || item.issue_type === issueType),
   );
@@ -232,9 +244,11 @@ export function LearningActionCenter({
             {action.status === 'open' && <Button size="sm" onClick={() => startClosing(action.id)}><CheckCircle2 className="mr-2 h-4 w-4" />{m.close}</Button>}
           </article>)}
         </section>}
-        {closingActionId && <CloseLearningActionForm
-          key={closingActionId}
-          submit={(resolution, note) => closeLearningAction(closingActionId, resolution, note)}
+        {actionToClose && <CloseLearningActionForm
+          key={actionToClose.id}
+          submit={(resolution, note) => scoped && actionToClose.enrollment_id
+            ? closeEnrollmentAction(actionToClose.enrollment_id, actionToClose.id, resolution, note)
+            : closeLearningAction(actionToClose.id, resolution, note)}
           onCancel={() => setClosingActionId(null)}
           onClosed={() => { setClosingActionId(null); void load(); }}
         />}

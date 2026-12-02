@@ -111,6 +111,43 @@ async def test_completed_history_denies_an_enrollment_outside_reporting_scope(mo
 
 
 @pytest.mark.asyncio
+async def test_employee_action_center_scopes_rows_and_all_counters(monkeypatch):
+    tenant, employee, enrollment, course = (uuid4() for _ in range(4))
+    page = AsyncMock(return_value=SimpleNamespace(items=[], total=0))
+    summary = AsyncMock(return_value={"total": 0, "assigned": 0, "in_progress": 0, "completed": 0})
+    question_stats = AsyncMock()
+    monkeypatch.setattr(service, "get_training_log_page", page)
+    monkeypatch.setattr(service, "get_training_log_summary", summary)
+    monkeypatch.setattr(service, "get_course_insights", question_stats)
+    db = SimpleNamespace(
+        scalar=AsyncMock(side_effect=[employee, 0, 0, 0]),
+        scalars=AsyncMock(return_value=SimpleNamespace(all=lambda: [])),
+    )
+    scope = frozenset({employee})
+
+    await service.list_learning_actions(
+        db, tenant_id=tenant, course_id=course, status="open",
+        user_id=employee, enrollment_id=enrollment, responsible_user_ids=scope,
+    )
+
+    assert page.await_args.args[2].user_id == employee
+    assert summary.await_args.args[2].enrollment_id == enrollment
+    question_stats.assert_not_awaited()
+    for call in [db.scalars.await_args, *db.scalar.await_args_list[1:]]:
+        query = call.args[0].compile(dialect=postgresql.dialect(), compile_kwargs={"render_postcompile": True})
+        assert {tenant, employee, course, enrollment, "enrollment"} <= set(query.params.values())
+        assert "enrollments.tenant_id =" in str(query)
+
+    db.scalar.reset_mock()
+    with pytest.raises(service.LearningActionNotFoundError):
+        await service.list_learning_actions(
+            db, tenant_id=tenant, course_id=None, status="open",
+            user_id=uuid4(), responsible_user_ids=scope,
+        )
+    db.scalar.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_plan_preview_uses_exact_assignment_scope_and_server_issue(monkeypatch):
     tenant, enrollment, employee = uuid4(), uuid4(), uuid4()
     scope = frozenset({employee})

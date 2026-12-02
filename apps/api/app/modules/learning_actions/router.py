@@ -63,12 +63,20 @@ async def get_learning_actions(
     db: DbSession,
     user: Methodologist,
     course_id: UUID | None = None,
+    user_id: UUID | None = None,
+    enrollment_id: UUID | None = None,
     status_filter: Annotated[Literal["open", "completed", "cancelled"], Query(alias="status")] = "open",
 ) -> LearningActionList:
     response.headers["Cache-Control"] = "no-store"
+    tenant_id = _tenant_id_or_403(user)
+    responsible_ids = (
+        await _responsible_user_ids(db, tenant_id, user)
+        if user_id is not None or enrollment_id is not None else None
+    )
     try:
         return await list_learning_actions(
-            db, tenant_id=_tenant_id_or_403(user), course_id=course_id, status=status_filter
+            db, tenant_id=tenant_id, course_id=course_id, status=status_filter,
+            user_id=user_id, enrollment_id=enrollment_id, responsible_user_ids=responsible_ids,
         )
     except (LearningActionNotFoundError, LearningActionConflictError) as exc:
         raise _service_error(exc) from exc

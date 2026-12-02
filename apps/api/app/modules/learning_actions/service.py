@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.models.enrollment import Enrollment
 from app.models.users import User
 from app.modules.learning_actions.models import LearningAction, LearningActionEvent
 from app.modules.learning_actions.policy import (
@@ -285,9 +286,41 @@ async def _capture_question_snapshot(
 
 
 async def list_learning_actions(
-    db: AsyncSession, *, tenant_id: UUID, course_id: UUID | None, status: str
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    course_id: UUID | None,
+    status: str,
+    user_id: UUID | None = None,
+    enrollment_id: UUID | None = None,
+    responsible_user_ids: frozenset[UUID] | None = None,
 ) -> LearningActionList:
-    training_filter = TrainingLogFilter(course_id=course_id)
+    scoped = user_id is not None or enrollment_id is not None
+    if user_id is not None and responsible_user_ids is not None and user_id not in responsible_user_ids:
+        raise LearningActionNotFoundError("Employee is outside the reporting scope")
+    if user_id is not None and await db.scalar(
+        select(User.id).where(User.id == user_id, User.tenant_id == tenant_id)
+    ) is None:
+        raise LearningActionNotFoundError("Employee not found")
+    training_filter = TrainingLogFilter(
+        course_id=course_id, user_id=user_id, enrollment_id=enrollment_id,
+        responsible_user_ids=responsible_user_ids,
+    )
+    action_scope: list[ColumnElement[bool]] = [LearningAction.tenant_id == tenant_id]
+    if course_id is not None:
+        action_scope.append(LearningAction.course_id == course_id)
+    if scoped:
+        enrollment_query = select(Enrollment.id).where(Enrollment.tenant_id == tenant_id)
+        if user_id is not None:
+            enrollment_query = enrollment_query.where(Enrollment.user_id == user_id)
+        if enrollment_id is not None:
+            enrollment_query = enrollment_query.where(Enrollment.id == enrollment_id)
+        if responsible_user_ids is not None:
+            enrollment_query = enrollment_query.where(Enrollment.user_id.in_(responsible_user_ids))
+        action_scope.extend((
+            LearningAction.target_type == "enrollment",
+            LearningAction.enrollment_id.in_(enrollment_query),
+        ))
     training_page = await get_training_log_page(db, tenant_id, training_filter, limit=MAX_ACTION_ROWS, offset=0)
     training_summary = await get_training_log_summary(db, tenant_id, training_filter)
     issue_rows = []
@@ -298,12 +331,7 @@ async def list_learning_actions(
             issue_rows.append((row, issue))
             issue_counts[issue] = issue_counts.get(issue, 0) + 1
 
-    action_query = select(LearningAction).where(
-        LearningAction.tenant_id == tenant_id,
-        LearningAction.status == status,
-    )
-    if course_id is not None:
-        action_query = action_query.where(LearningAction.course_id == course_id)
+    action_query = select(LearningAction).where(*action_scope, LearningAction.status == status)
     action_rows = list(
         (
             await db.scalars(
@@ -312,7 +340,7 @@ async def list_learning_actions(
         ).all()
     )
     weak_question_rows = []
-    if course_id is not None:
+    if course_id is not None and not scoped:
         selected_course_id = course_id
         try:
             insights = await get_course_insights(db, tenant_id=tenant_id, course_id=selected_course_id)
@@ -380,18 +408,16 @@ async def list_learning_actions(
         select(func.count())
         .select_from(LearningAction)
         .where(
-            LearningAction.tenant_id == tenant_id,
+            *action_scope,
             LearningAction.status == status,
-            *([LearningAction.course_id == course_id] if course_id is not None else []),
         )
     )
     open_action_count_query = (
         select(func.count())
         .select_from(LearningAction)
         .where(
-            LearningAction.tenant_id == tenant_id,
+            *action_scope,
             LearningAction.status == "open",
-            *([LearningAction.course_id == course_id] if course_id is not None else []),
         )
     )
     action_count = int(await db.scalar(action_count_query) or 0)
@@ -400,11 +426,10 @@ async def list_learning_actions(
         select(func.count())
         .select_from(LearningAction)
         .where(
-            LearningAction.tenant_id == tenant_id,
+            *action_scope,
             LearningAction.status == "open",
             LearningAction.due_at.is_not(None),
             LearningAction.due_at < datetime.now(UTC),
-            *([LearningAction.course_id == course_id] if course_id is not None else []),
         )
     )
     overdue_action_count = int(await db.scalar(overdue_action_count_query) or 0)

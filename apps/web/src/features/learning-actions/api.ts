@@ -49,9 +49,13 @@ export async function getCompletedEnrollmentActions(enrollmentId: string, cursor
   return response.data;
 }
 
-export async function getLearningActionCenter(courseId?: string, signal?: AbortSignal): Promise<LearningActionCenterPayload> {
+export async function getLearningActionCenter(
+  courseId?: string, signal?: AbortSignal, scope?: { userId?: string; enrollmentId?: string },
+): Promise<LearningActionCenterPayload> {
   const params = new URLSearchParams();
   if (courseId) params.set('course_id', courseId);
+  if (scope?.userId) params.set('user_id', scope.userId);
+  if (scope?.enrollmentId) params.set('enrollment_id', scope.enrollmentId);
   const url = `${BASE}${params.size ? `?${params}` : ''}`;
   const response = signal
     ? await api.get<LearningActionCenterPayload>(url, { signal })

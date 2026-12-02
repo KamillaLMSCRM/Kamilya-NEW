@@ -488,11 +488,23 @@ for (const viewport of [
     if (viewport.width === 1440 || viewport.width === 390) test('employee journal scopes rows, summary and CSV to the chosen employee', async ({ page, workspace }) => {
       workspace.trainingLog();
       const employee = trainingRows[0];
+      const other = trainingRows[1];
+      workspace.onGet('/v1/admin/learning-actions', ({ url }) => ({ json: {
+        summary: { open_action_count: url.searchParams.get('user_id') === employee.user_id ? 1 : 2 },
+        actions: [], weak_questions: [],
+        training_items: (url.searchParams.get('user_id') === employee.user_id ? [employee] : [employee, other])
+          .map((row) => ({ ...row, issue_type: 'stalled', active_action_types: [] })),
+      } }));
       await page.goto(`/training-log?user_id=${employee.user_id}`);
       await expect(page.getByRole('status').filter({ hasText: `Employee records · ${employee.full_name}` })).toBeVisible();
       await expect(page.getByRole('button', { name: new RegExp(employee.full_name) })).toBeVisible();
       await expect(page.getByText(trainingRows[1].full_name, { exact: true })).toHaveCount(0);
-      await expect(page.getByRole('heading', { name: 'Methodologist action center' })).toHaveCount(0);
+      const center = page.locator('#learning-action-center');
+      await expect(center.getByRole('heading', { name: 'Methodologist action center' })).toBeVisible();
+      await expect(center.getByText('Open: 1', { exact: true })).toBeVisible();
+      await expect(center.getByText(employee.full_name, { exact: true })).toBeVisible();
+      await expect(center.getByText(other.full_name, { exact: true })).toHaveCount(0);
+      expect(workspace.matching('GET', '/v1/admin/learning-actions')[0].url.searchParams.get('user_id')).toBe(employee.user_id);
       const downloaded = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Download CSV', exact: true }).click();
       await downloaded;
@@ -503,7 +515,8 @@ for (const viewport of [
         .toContain(employee.user_id);
       await page.getByRole('button', { name: 'Show all employees' }).click();
       await expect(page).not.toHaveURL(/user_id=/);
-      await expect(page.getByRole('heading', { name: 'Methodologist action center' })).toBeVisible();
+      await expect(center.getByText('Open: 2', { exact: true })).toBeVisible();
+      await expect(center.getByText(other.full_name, { exact: true })).toBeVisible();
     });
 
     if (viewport.width === 1440 || viewport.width === 390) test('action center reviews a failed attempt and records the result for the exact enrollment', async ({ page, workspace }) => {

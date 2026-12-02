@@ -730,32 +730,35 @@ export default function AdminTrainingLogPage() {
         </div>}
       </WorkspacePanel>
 
-      {canInspectLearning && !filters.user_id && (
-        <>
-          <div id="learning-action-center" className="scroll-mt-6">
-            <LearningActionCenter
-              courseId={filters.course_id}
-              actionRevision={actionRevision}
-              focus={browserState.action_focus}
-              issueType={browserState.issue_type}
-              onClearFocus={clearActionFocus}
-              employeeCardHref={employeeCardHref}
-              onEmployeeCardOpen={rememberEmployeeCardOrigin}
-              courseCatalog={visibleCourseCatalog}
-              courseCatalogLoading={courseCatalogLoading}
-              courseCatalogError={courseCatalogError}
-              courseCatalogTruncated={courseCatalogTruncated}
-              onSelectCourse={(courseId) => updateFilters((current) => ({ ...current, course_id: courseId }))}
-            />
-          </div>
-          <LearningInsightsPanel
+      {canInspectLearning && (
+        <div id="learning-action-center" className="scroll-mt-6">
+          <LearningActionCenter
+            key={JSON.stringify([filters.user_id, filters.enrollment_id])}
             courseId={filters.course_id}
-            departmentId={filters.department_id}
-            positionId={filters.position_id}
-            dateFrom={filters.date_from}
-            dateTo={filters.date_to}
+            userId={filters.user_id}
+            enrollmentId={filters.enrollment_id}
+            actionRevision={actionRevision}
+            focus={browserState.action_focus}
+            issueType={browserState.issue_type}
+            onClearFocus={clearActionFocus}
+            employeeCardHref={employeeCardHref}
+            onEmployeeCardOpen={rememberEmployeeCardOrigin}
+            courseCatalog={visibleCourseCatalog}
+            courseCatalogLoading={courseCatalogLoading}
+            courseCatalogError={courseCatalogError}
+            courseCatalogTruncated={courseCatalogTruncated}
+            onSelectCourse={(courseId) => updateFilters((current) => ({ ...current, course_id: courseId }))}
           />
-        </>
+        </div>
+      )}
+      {canInspectLearning && !filters.user_id && !filters.enrollment_id && (
+        <LearningInsightsPanel
+          courseId={filters.course_id}
+          departmentId={filters.department_id}
+          positionId={filters.position_id}
+          dateFrom={filters.date_from}
+          dateTo={filters.date_to}
+        />
       )}
 
       {/* Summary */}
