@@ -59,7 +59,8 @@ export function CompletedEnrollmentActions({ enrollmentId, refresh }: { enrollme
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <span className="font-medium">{actionCopy[action.action_type]}</span>
           <time className="text-muted-foreground" dateTime={action.closed_at}>
-            {t('trainingLog.completedActions.closedOn', { date: new Date(action.closed_at).toLocaleDateString(lang) })}
+            {t(action.resolution === 'cancelled' ? 'trainingLog.completedActions.cancelledOn' : 'trainingLog.completedActions.closedOn',
+              { date: new Date(action.closed_at).toLocaleDateString(lang) })}
           </time>
         </div>
         <p className="text-muted-foreground">

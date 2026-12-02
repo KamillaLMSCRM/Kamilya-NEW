@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { isAxiosError } from 'axios';
 import { Button } from '@/components/ui';
 import { useT } from '@/i18n/useT';
 import { getLearningActionCopy } from './copy';
@@ -20,7 +21,7 @@ export function CloseLearningActionForm({ submit, onCancel, onClosed }: Props) {
   const [resolution, setResolution] = useState<LearningActionResolution>('observed');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string>();
   const needsNote = resolution !== 'observed' && !note.trim();
 
   useEffect(() => { input.current?.focus(); }, []);
@@ -30,11 +31,17 @@ export function CloseLearningActionForm({ submit, onCancel, onClosed }: Props) {
     if (pending.current || needsNote) return;
     pending.current = true;
     setSaving(true);
-    setError(false);
+    setError(undefined);
     try {
       await submit(resolution, note.trim() || null);
-    } catch {
-      setError(true);
+    } catch (failure) {
+      const payload = isAxiosError<{ detail?: { code?: string }; details?: { code?: string } }>(failure)
+        ? failure.response?.data : undefined;
+      const code = payload?.details?.code ?? payload?.detail?.code;
+      const message = code === 'learning_action_outcome_unavailable' ? m.observedUnavailable
+        : code === 'learning_action_already_closed' ? m.alreadyClosed
+        : m.mutationError;
+      setError(message);
       return;
     } finally {
       pending.current = false;
@@ -61,7 +68,7 @@ export function CloseLearningActionForm({ submit, onCancel, onClosed }: Props) {
         required={resolution !== 'observed'} onChange={(event) => setNote(event.target.value)} />
     </label>
     {needsNote && <p className="text-sm text-muted-foreground">{m.noteRequired}</p>}
-    {error && <p role="alert" className="text-sm text-destructive">{m.mutationError}</p>}
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="flex flex-wrap gap-2">
       <Button type="submit" disabled={saving || needsNote}>{m.confirmClose}</Button>
       <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>{m.cancel}</Button>

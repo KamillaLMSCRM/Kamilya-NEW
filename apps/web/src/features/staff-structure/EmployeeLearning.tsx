@@ -25,6 +25,7 @@ interface EmployeeEnrollment {
   position_name: string | null;
   enrollment_id: string;
   enrollment_status: string;
+  course_id: string;
   course_title: string;
   content_release_version?: number | null;
   progress_percent: number;
@@ -288,7 +289,7 @@ function AssignmentLearning({ row, onActionClosed }: { row: EmployeeEnrollment; 
         {answersOpen && <LearnerAnswers inline enrollmentId={row.enrollment_id} />}
       </div>
     </div>
-    {canManageLearningActions && <EnrollmentActions enrollmentId={row.enrollment_id} onActionClosed={onActionClosed} />}
+    {canManageLearningActions && <EnrollmentActions courseId={row.course_id} enrollmentId={row.enrollment_id} onActionClosed={onActionClosed} />}
     {row.evidence_events?.length ? (
       <section className="space-y-2 border-t border-border pt-3 text-sm">
         <h5 className="font-semibold">{t('trainingLog.table.evidence')}</h5>

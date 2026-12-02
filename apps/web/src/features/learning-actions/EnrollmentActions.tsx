@@ -1,27 +1,30 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Button } from '@/components/ui';
 import { useT } from '@/i18n/useT';
 import { closeEnrollmentAction, getOpenEnrollmentActions } from './api';
 import { CloseLearningActionForm } from './CloseLearningActionForm';
 import { CompletedEnrollmentActions } from './CompletedEnrollmentActions';
 import { getLearningActionCopy } from './copy';
-import type { LearningActionResolution, OpenEnrollmentAction } from './types';
+import { buildActionAssignmentHref } from './focus';
+import type { OpenEnrollmentAction } from './types';
 
-export function EnrollmentActions({ enrollmentId, onActionClosed }: { enrollmentId: string; onActionClosed?: () => void }) {
+export function EnrollmentActions({ courseId, enrollmentId, onActionClosed }: {
+  courseId: string;
+  enrollmentId: string;
+  onActionClosed?: () => void;
+}) {
   const { t, lang } = useT();
   const m = getLearningActionCopy(lang);
   const titleId = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [actions, setActions] = useState<OpenEnrollmentAction[]>();
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState(false);
   const [closingId, setClosingId] = useState<string>();
   const [completedRefresh, setCompletedRefresh] = useState(0);
-  const [cancelled, setCancelled] = useState(false);
-
   useEffect(() => {
     const controller = new AbortController();
     void getOpenEnrollmentActions(enrollmentId, controller.signal).then((items) => {
@@ -32,22 +35,19 @@ export function EnrollmentActions({ enrollmentId, onActionClosed }: { enrollment
     return () => controller.abort();
   }, [enrollmentId, retry]);
 
-  const onClosed = (id: string, resolution: LearningActionResolution) => {
+  const onClosed = (id: string) => {
     setActions((items) => items?.filter((item) => item.id !== id));
     setClosingId(undefined);
     onActionClosed?.();
-    if (resolution === 'cancelled') {
-      setCancelled(true);
-      heading.current?.focus();
-    } else {
-      setCompletedRefresh((revision) => revision + 1);
-    }
+    setCompletedRefresh((revision) => revision + 1);
   };
 
   return <>
     <section className="space-y-2 border-t border-border pt-3 text-sm" aria-labelledby={titleId}>
-      <h5 ref={heading} id={titleId} tabIndex={-1} className="font-semibold">{t('trainingLog.openActions.title')}</h5>
-      {cancelled && <p role="status" className="text-muted-foreground">{m.cancelledResolution}</p>}
+      <h5 id={titleId} className="font-semibold">
+        {t('trainingLog.openActions.title')}
+        {actions && actions.length > 0 && <span className="ml-1 font-normal text-muted-foreground"> ({actions.length})</span>}
+      </h5>
       {error ? <div className="flex flex-wrap items-center gap-2">
         <p role="alert">{t('trainingLog.openActions.error')}</p>
         <Button type="button" variant="outline" onClick={() => {
@@ -71,13 +71,19 @@ export function EnrollmentActions({ enrollmentId, onActionClosed }: { enrollment
               </div>}
             </dl>
             {action.comment && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{action.comment}</p>}
-            <Button ref={closingId === action.id ? trigger : undefined} type="button" size="sm" variant="outline"
-              aria-expanded={closingId === action.id} disabled={Boolean(closingId && closingId !== action.id)}
-              onClick={() => { setCancelled(false); setClosingId(action.id); }}>{m.close}</Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button ref={closingId === action.id ? trigger : undefined} type="button" size="sm" variant="outline"
+                aria-expanded={closingId === action.id} disabled={Boolean(closingId && closingId !== action.id)}
+                onClick={() => setClosingId(action.id)}>{m.close}</Button>
+              {courseId && (action.action_type === 'reminder' || action.action_type === 'reassignment') && (
+                <Link className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
+                  href={buildActionAssignmentHref(courseId, enrollmentId)}>{m.assignmentOperations}</Link>
+              )}
+            </div>
             {closingId === action.id && <CloseLearningActionForm
               submit={(resolution, note) => closeEnrollmentAction(enrollmentId, action.id, resolution, note)}
               onCancel={() => { trigger.current?.focus(); setClosingId(undefined); }}
-              onClosed={(resolution) => onClosed(action.id, resolution)}
+              onClosed={() => onClosed(action.id)}
             />}
           </li>)}
         </ul>}

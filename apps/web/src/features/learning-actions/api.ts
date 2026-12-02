@@ -26,7 +26,7 @@ export async function closeEnrollmentAction(
 export async function getCompletedEnrollmentActions(enrollmentId: string, cursor: string | null, signal: AbortSignal) {
   const response = await api.get<CompletedEnrollmentActionsPage>(
     `${BASE}/enrollments/${encodeURIComponent(enrollmentId)}/completed`,
-    { params: cursor ? { cursor } : undefined, signal },
+    { params: { include_cancelled: true, cursor: cursor ?? undefined }, signal },
   );
   return response.data;
 }

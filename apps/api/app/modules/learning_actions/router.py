@@ -49,7 +49,8 @@ def _service_error(exc: Exception) -> HTTPException:
     if isinstance(exc, LearningActionNotFoundError):
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Learning action resource not found")
     if isinstance(exc, LearningActionConflictError):
-        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+        detail = {"code": exc.code, "message": str(exc)} if exc.code else str(exc)
+        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
     return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
 
 
@@ -114,6 +115,7 @@ async def get_completed_enrollment_actions(
     enrollment_id: UUID,
     cursor: UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    include_cancelled: bool = False,
 ) -> CompletedEnrollmentActionsPage:
     response.headers["Cache-Control"] = "no-store"
     tenant_id = _tenant_id_or_403(user)
@@ -125,6 +127,7 @@ async def get_completed_enrollment_actions(
             responsible_user_ids=await _responsible_user_ids(db, tenant_id, user),
             cursor=cursor,
             limit=limit,
+            include_cancelled=include_cancelled,
         )
     except LearningActionNotFoundError as exc:
         raise _service_error(exc) from exc

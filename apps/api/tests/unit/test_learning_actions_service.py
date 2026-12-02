@@ -59,29 +59,36 @@ async def test_close_from_card_refuses_out_of_scope_or_other_assignment(monkeypa
 
 
 @pytest.mark.asyncio
-async def test_completed_history_keeps_occurrence_scope_and_stable_cursor(monkeypatch):
+@pytest.mark.parametrize("include_cancelled", [False, True])
+async def test_completed_history_keeps_occurrence_scope_and_stable_cursor(monkeypatch, include_cancelled):
     tenant_id, enrollment_id, employee_id, cursor, first_id, extra_id = (uuid4() for _ in range(6))
     now = datetime.now(UTC)
     load_row = AsyncMock(return_value=SimpleNamespace(enrollment_id=enrollment_id))
     monkeypatch.setattr(service, "_get_enrollment_row", load_row)
     records = [SimpleNamespace(id=record_id, closed_at=now, action_type="manual_review",
-                               resolution="manual", resolution_note="Reviewed the missed procedure")
+                               resolution="cancelled" if include_cancelled else "manual",
+                               resolution_note="Reviewed the missed procedure")
                for record_id in (first_id, extra_id)]
     db = SimpleNamespace(scalar=AsyncMock(return_value=SimpleNamespace(closed_at=now, id=cursor)),
                          scalars=AsyncMock(return_value=SimpleNamespace(all=lambda: records)))
     scope = frozenset({employee_id})
 
     result = await service.list_completed_enrollment_actions(
-        db, tenant_id=tenant_id, enrollment_id=enrollment_id, responsible_user_ids=scope, cursor=cursor, limit=1
+        db, tenant_id=tenant_id, enrollment_id=enrollment_id, responsible_user_ids=scope,
+        cursor=cursor, limit=1, include_cancelled=include_cancelled,
     )
 
     load_row.assert_awaited_once_with(db, tenant_id=tenant_id, enrollment_id=enrollment_id, history=True, responsible_user_ids=scope)
     assert [item.id for item in result.items] == [first_id]
+    assert result.items[0].resolution == ("cancelled" if include_cancelled else "manual")
     assert result.items[0].resolution_note == "Reviewed the missed procedure"
     assert result.next_cursor == first_id
     for call in (db.scalar.await_args, db.scalars.await_args):
-        statement = call.args[0].compile(dialect=postgresql.dialect())
-        assert {tenant_id, enrollment_id, "completed", "enrollment"} <= set(statement.params.values())
+        statement = call.args[0].compile(dialect=postgresql.dialect(), compile_kwargs={"render_postcompile": True})
+        params = set(statement.params.values())
+        assert {tenant_id, enrollment_id, "completed", "enrollment"} <= params
+        assert ("cancelled" in params) is include_cancelled
+        assert "open" not in params
     sql = str(db.scalars.await_args.args[0].compile(dialect=postgresql.dialect()))
     assert "(learning_actions.closed_at, learning_actions.id) <" in sql
     assert "ORDER BY learning_actions.closed_at DESC, learning_actions.id DESC" in sql
@@ -210,7 +217,7 @@ async def test_observed_close_fails_closed_when_server_cannot_capture_outcome(mo
     monkeypatch.setattr(service, "_capture_outcome", AsyncMock(return_value={"available": False}))
     db = SimpleNamespace(scalar=AsyncMock(return_value=action), add=MagicMock(), flush=AsyncMock())
 
-    with pytest.raises(service.LearningActionConflictError, match="available outcome snapshot"):
+    with pytest.raises(service.LearningActionConflictError, match="available outcome snapshot") as failure:
         await service.close_learning_action(
             db,
             tenant_id=tenant_id,
@@ -220,5 +227,6 @@ async def test_observed_close_fails_closed_when_server_cannot_capture_outcome(mo
             note=None,
         )
 
+    assert failure.value.code == "learning_action_outcome_unavailable"
     assert action.status == "open"
     db.add.assert_not_called()

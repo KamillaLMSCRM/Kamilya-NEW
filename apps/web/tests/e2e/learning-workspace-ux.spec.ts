@@ -511,6 +511,7 @@ for (const viewport of [
       const employee = { ...trainingRows[101], best_score: 40, quiz_attempts_count: 1 };
       const dueAt = '2026-11-25T10:00:00Z';
       const actionId = '71000000-0000-4000-8000-000000000807';
+      workspace.get('/v1/admin/learning-actions/enrollments/' + employee.enrollment_id + '/open', []);
       const comment = 'Discuss the missed safety procedure with the employee';
       const note = 'Reviewed the missed procedure with the employee';
       let action: LearningAction | undefined;
@@ -602,12 +603,19 @@ for (const viewport of [
       await expect(center.getByText('Open: 1', { exact: true })).toBeVisible();
       await expect(center.getByText(comment, { exact: true })).toBeVisible();
 
-      workspace.command('POST', `${endpoint}/${actionId}/close`, ({ body }) => {
+      const closeEndpoint = `${endpoint}/${actionId}/close`;
+      workspace.command('POST', closeEndpoint, ({ body }) => {
+        expect(body).toEqual({ resolution: 'observed', note: null });
+        return { status: 409, json: { error: 'conflict', details: { code: 'learning_action_outcome_unavailable' } } };
+      });
+      await center.getByRole('button', { name: 'Record outcome' }).click();
+      await center.getByRole('button', { name: 'Close action' }).click();
+      await expect(center.getByRole('alert')).toContainText('Choose manual confirmation and enter the reason.');
+      workspace.command('POST', closeEndpoint, ({ body }) => {
         expect(body).toEqual({ resolution: 'manual', note });
         action = { ...action!, status: 'completed', closed_at: timestamp, outcome_snapshot: { best_score: 40 }, resolution: 'manual', resolution_note: note };
         return { json: action };
       });
-      await center.getByRole('button', { name: 'Record outcome' }).click();
       await center.getByLabel('How it ended').selectOption('manual');
       await center.getByLabel('Outcome explanation').fill(note);
       await center.getByRole('button', { name: 'Close action' }).click();
@@ -617,7 +625,7 @@ for (const viewport of [
       await expect(center.getByText('Open: 0', { exact: true })).toBeVisible();
       await expect(center.getByRole('button', { name: 'Record outcome' })).toHaveCount(0);
       await attention.getByRole('link', { name: 'Employee record' }).click();
-      await card.getByText('Completed actions', { exact: true }).click();
+      await card.getByText('Action history', { exact: true }).click();
       await expect(card.getByText(note, { exact: true })).toBeVisible();
       await expect(card.getByText('Outcome confirmed manually', { exact: true })).toBeVisible();
       await expect(card.locator('time')).toHaveAttribute('datetime', timestamp);
@@ -670,11 +678,28 @@ for (const viewport of [
         body: '%PDF-1.4\nSynthetic certificate\n%%EOF', contentType: 'application/pdf',
       }));
       const previousActionId = '71000000-0000-4000-8000-000000000808';
+      const openActionId = '71000000-0000-4000-8000-000000000809';
+      const cancellationNote = 'Reminder cancelled because the plan changed';
+      let cancelledFromCard = false;
+      const actionsPath = '/v1/admin/learning-actions/enrollments/' + selected.enrollment_id;
+      workspace.onGet(actionsPath + '/open', () => ({ json: cancelledFromCard ? [] : [{
+        id: openActionId, action_type: 'reminder', issue_type: 'overdue', due_at: null,
+        comment: 'Schedule a reminder', owner_name: 'QA methodologist',
+      }] }));
+      workspace.command('POST', actionsPath + '/' + openActionId + '/close', ({ body }) => {
+        expect(body).toEqual({ resolution: 'cancelled', note: cancellationNote });
+        cancelledFromCard = true;
+        return { status: 204 };
+      });
       workspace.onGet(`/v1/admin/learning-actions/enrollments/${selected.enrollment_id}/completed`, ({ url }) => {
+        expect(url.searchParams.get('include_cancelled')).toBe('true');
         const cursor = url.searchParams.get('cursor');
         if (cursor) expect(cursor).toBe(previousActionId);
         return { json: {
-          items: [{ id: cursor ? ids.evidence : previousActionId, action_type: 'manual_review', resolution: 'manual',
+          items: cancelledFromCard && !cursor ? [{
+            id: openActionId, action_type: 'reminder', resolution: 'cancelled',
+            closed_at: timestamp, resolution_note: cancellationNote,
+          }] : [{ id: cursor ? ids.evidence : previousActionId, action_type: 'manual_review', resolution: cursor ? 'cancelled' : 'manual',
             closed_at: cursor ? '2026-10-01T10:00:00Z' : '2026-11-01T10:00:00Z',
             resolution_note: cursor ? 'Earlier review' : 'Review for archived assignment' }],
           next_cursor: cursor ? null : previousActionId,
@@ -722,11 +747,26 @@ for (const viewport of [
       await expect(card.getByText('Revision 3', { exact: true })).toHaveCount(0);
       await expect(card.getByText('QA-CURRENT', { exact: true })).toHaveCount(0);
       await expect(card.getByText('Test attempts: 2')).toBeVisible();
-      await card.getByText('Completed actions', { exact: true }).click();
+      await card.getByText('Action history', { exact: true }).click();
       await expect(card.getByText('Review for archived assignment', { exact: true })).toBeVisible();
       await card.getByRole('button', { name: 'Show more', exact: true }).click();
       await expect(card.getByText('Earlier review', { exact: true })).toBeVisible();
+      await expect(card.getByText('Action cancelled', { exact: true })).toBeVisible();
+      await expect(card.getByText(/Cancelled on/)).toBeVisible();
       await expect(card.getByText('Review for archived assignment', { exact: true })).toHaveCount(1);
+      await expect(card.getByRole('heading', { name: 'Actions in progress (1)' })).toBeVisible();
+      await expect(card.getByRole('link', { name: 'Open assignment operations' })).toHaveAttribute(
+        'href', '/assignments?course_id=' + selected.course_id + '&enrollment_id=' + selected.enrollment_id,
+      );
+      await card.getByRole('button', { name: 'Record outcome' }).click();
+      await card.getByLabel('How it ended').selectOption('cancelled');
+      await card.getByLabel('Outcome explanation').fill(cancellationNote);
+      await card.getByRole('button', { name: 'Close action' }).click();
+      await expect(card.getByText(cancellationNote, { exact: true })).toBeVisible();
+      await expect(card.getByText('Schedule a reminder', { exact: true })).toHaveCount(0);
+      await page.reload();
+      await card.getByText('Action history', { exact: true }).click();
+      await expect(card.getByText(cancellationNote, { exact: true })).toBeVisible();
       const review = card.getByRole('button', { name: /Review answers|Learner answers|Answer review/i });
       const certificate = card.getByRole('heading', { name: 'Certificate', exact: true });
       const certificateBox = await certificate.boundingBox();

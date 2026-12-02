@@ -48,6 +48,10 @@ class LearningActionNotFoundError(LookupError):
 class LearningActionConflictError(RuntimeError):
     """An action is stale, already closed, or duplicates an active action."""
 
+    def __init__(self, message: str, *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+
 
 def _canonical_id(value: UUID | str | None) -> str | None:
     return str(UUID(str(value))) if value is not None else None
@@ -192,11 +196,14 @@ async def list_completed_enrollment_actions(
     responsible_user_ids: frozenset[UUID] | None,
     cursor: UUID | None,
     limit: int,
+    include_cancelled: bool = False,
 ) -> CompletedEnrollmentActionsPage:
     await _require_enrollment_action_scope(db, tenant_id, enrollment_id, responsible_user_ids)
-    query = select(LearningAction).where(
-        *_enrollment_action_conditions(tenant_id, enrollment_id), LearningAction.status == "completed"
+    status_filter = (
+        LearningAction.status.in_(("completed", "cancelled"))
+        if include_cancelled else LearningAction.status == "completed"
     )
+    query = select(LearningAction).where(*_enrollment_action_conditions(tenant_id, enrollment_id), status_filter)
     if cursor is not None:
         boundary = await db.scalar(query.where(LearningAction.id == cursor))
         if boundary is None:
@@ -554,10 +561,12 @@ async def close_learning_action(
     if action is None:
         raise LearningActionNotFoundError("Action not found")
     if action.status != "open":
-        raise LearningActionConflictError("Action is already closed")
+        raise LearningActionConflictError("Action is already closed", code="learning_action_already_closed")
     outcome = await _capture_outcome(db, tenant_id=tenant_id, action=action)
     if resolution == "observed" and not outcome.get("available"):
-        raise LearningActionConflictError("Observed closure requires an available outcome snapshot")
+        raise LearningActionConflictError(
+            "Observed closure requires an available outcome snapshot", code="learning_action_outcome_unavailable"
+        )
     now = datetime.now(UTC)
     action.status = "cancelled" if resolution == "cancelled" else "completed"
     action.resolution = resolution
