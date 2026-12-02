@@ -7123,6 +7123,15 @@ fail-closed absence and ambient precedence removal. Never reconstruct a relative
   tuple and ran the full local baseline plus the unit tests before preparing
   the replacement candidate. No baseline adjustment was needed.
 
+### 2026-12-02 recurrence: 0.11.178 release-plane epoch
+
+The product version advanced without an explicit entry in the protected
+controller's schema epoch. Local feature tests and the release-note identity
+check passed, but CI 46929530607 rejected the mismatch between controller
+revision 0191 and the actual Alembic head 0195. Extended only the reviewed
+0195-to-0195 epoch and covered 0.11.178 in the release-plane tests. Run
+`python scripts/ci/release-contract-gate.py` before publishing each version bump.
+
 ## RELEASE-002 - Local version check omitted the release-note identity contract
 
 - Recurrence 2026-11-15: root used the development-only check in the private
