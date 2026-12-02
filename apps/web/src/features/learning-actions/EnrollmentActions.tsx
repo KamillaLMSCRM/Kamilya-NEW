@@ -9,7 +9,7 @@ import { CompletedEnrollmentActions } from './CompletedEnrollmentActions';
 import { getLearningActionCopy } from './copy';
 import type { LearningActionResolution, OpenEnrollmentAction } from './types';
 
-export function EnrollmentActions({ enrollmentId }: { enrollmentId: string }) {
+export function EnrollmentActions({ enrollmentId, onActionClosed }: { enrollmentId: string; onActionClosed?: () => void }) {
   const { t, lang } = useT();
   const m = getLearningActionCopy(lang);
   const titleId = useId();
@@ -35,6 +35,7 @@ export function EnrollmentActions({ enrollmentId }: { enrollmentId: string }) {
   const onClosed = (id: string, resolution: LearningActionResolution) => {
     setActions((items) => items?.filter((item) => item.id !== id));
     setClosingId(undefined);
+    onActionClosed?.();
     if (resolution === 'cancelled') {
       setCancelled(true);
       heading.current?.focus();

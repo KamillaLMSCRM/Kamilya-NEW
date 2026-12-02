@@ -169,6 +169,7 @@ export default function AdminTrainingLogPage() {
   const user = useAuthStore((s) => s.user);
   const isMethodologist = user?.role === 'methodologist';
   const [useTable, setUseTable] = useState(false);
+  const [actionRevision, setActionRevision] = useState(0);
   const restrictedScopeCopy = lang === 'kk'
     ? 'Сізге бекітілген бөлімшелер мен топтардағы қызметкерлер ғана көрсетілген.'
     : lang === 'en'
@@ -734,6 +735,7 @@ export default function AdminTrainingLogPage() {
           <div id="learning-action-center" className="scroll-mt-6">
             <LearningActionCenter
               courseId={filters.course_id}
+              actionRevision={actionRevision}
               focus={browserState.action_focus}
               issueType={browserState.issue_type}
               onClearFocus={clearActionFocus}
@@ -1041,6 +1043,7 @@ export default function AdminTrainingLogPage() {
             employeeId={employeeCard.userId}
             enrollmentId={employeeCard.enrollmentId}
             showIdentity
+            onActionClosed={() => setActionRevision((current) => current + 1)}
           />
         </div>
       </Modal>}

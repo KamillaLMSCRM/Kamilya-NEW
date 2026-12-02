@@ -67,10 +67,11 @@ export function useEmployeeLearningCopy() {
   return labels[lang];
 }
 
-export function EmployeeLearning({ employeeId, enrollmentId, showIdentity = false }: {
+export function EmployeeLearning({ employeeId, enrollmentId, showIdentity = false, onActionClosed }: {
   employeeId: string;
   enrollmentId?: string;
   showIdentity?: boolean;
+  onActionClosed?: () => void;
 }) {
   const { t, lang } = useT();
   const copy = useEmployeeLearningCopy();
@@ -155,7 +156,7 @@ export function EmployeeLearning({ employeeId, enrollmentId, showIdentity = fals
           }}>{t('common.retry')}</Button>
         </div>
       ) : selection ? (
-        current.items[0] ? <AssignmentLearning key={selection} row={current.items[0]} />
+        current.items[0] ? <AssignmentLearning key={selection} row={current.items[0]} onActionClosed={onActionClosed} />
           : <p role="status" className="text-sm text-muted-foreground">{copy.unavailable}</p>
       ) : (
         <div className="space-y-2">
@@ -198,7 +199,7 @@ function AssignmentStatus({ row }: { row: EmployeeEnrollment }) {
   return <Badge variant="secondary">{row.computed_status === 'in_progress' ? t('trainingLog.badge.inProgress') : t('trainingLog.badge.assigned')}</Badge>;
 }
 
-function AssignmentLearning({ row }: { row: EmployeeEnrollment }) {
+function AssignmentLearning({ row, onActionClosed }: { row: EmployeeEnrollment; onActionClosed?: () => void }) {
   const { t, lang } = useT();
   const copy = useEmployeeLearningCopy();
   const knowledgeCopy = useEmployeeKnowledgeCopy();
@@ -287,7 +288,7 @@ function AssignmentLearning({ row }: { row: EmployeeEnrollment }) {
         {answersOpen && <LearnerAnswers inline enrollmentId={row.enrollment_id} />}
       </div>
     </div>
-    {canManageLearningActions && <EnrollmentActions enrollmentId={row.enrollment_id} />}
+    {canManageLearningActions && <EnrollmentActions enrollmentId={row.enrollment_id} onActionClosed={onActionClosed} />}
     {row.evidence_events?.length ? (
       <section className="space-y-2 border-t border-border pt-3 text-sm">
         <h5 className="font-semibold">{t('trainingLog.table.evidence')}</h5>

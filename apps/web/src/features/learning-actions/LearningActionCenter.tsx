@@ -35,6 +35,7 @@ export function LearningActionCenter({
   onSelectCourse,
   employeeCardHref,
   onEmployeeCardOpen,
+  actionRevision = 0,
 }: {
   courseId?: string;
   focus?: ActionFocus;
@@ -47,6 +48,7 @@ export function LearningActionCenter({
   onSelectCourse?: (courseId: string) => void;
   employeeCardHref?: (userId: string, enrollmentId: string) => string;
   onEmployeeCardOpen?: MouseEventHandler<HTMLAnchorElement>;
+  actionRevision?: number;
 }) {
   const user = useAuthStore((state) => state.user);
   const lang = useLanguageStore((state) => state.lang);
@@ -88,7 +90,7 @@ export function LearningActionCenter({
     setClosingActionId(null);
     void load();
     return () => { generation.current += 1; };
-  }, [load, user?.tenant_id, user?.user_id]);
+  }, [actionRevision, load, user?.tenant_id, user?.user_id]);
 
   if (!allowed) return null;
   if (loading && !data) return <Card><CardContent className="p-5 text-sm text-muted-foreground">{m.loading}</CardContent></Card>;
