@@ -254,19 +254,6 @@ function AssignmentLearning({ row }: { row: EmployeeEnrollment }) {
       </p>
     </div>
     <div className="space-y-2 border-t border-border pt-3">
-      {row.delivery_type === 'native' && <p className="text-sm">
-        {copy.attempts}: {row.quiz_attempts_count}
-        {row.best_score != null && ' · ' + t('trainingLog.table.score') + ' ' + row.best_score + '%'}
-      </p>}
-      {row.delivery_type === 'native' && row.quiz_attempts_count > 0 && (
-        <Button type="button" variant="outline" className="min-h-11" aria-expanded={answersOpen} aria-controls={answersId}
-          onClick={() => setAnswersOpen((open) => !open)}>{answersOpen ? copy.hideAnswers : text('answers')}</Button>
-      )}
-      <div id={answersId} hidden={!answersOpen}>
-        {answersOpen && <LearnerAnswers inline enrollmentId={row.enrollment_id} />}
-      </div>
-    </div>
-    <div className="space-y-2 border-t border-border pt-3">
       <h5 className="text-sm font-semibold">{t('trainingLog.table.certificate')}</h5>
       {row.certificate_number ? (
         <>
@@ -284,6 +271,19 @@ function AssignmentLearning({ row }: { row: EmployeeEnrollment }) {
           </div>
         </>
       ) : <p className="text-sm text-muted-foreground">{copy.noCertificate}</p>}
+    </div>
+    <div className="space-y-2 border-t border-border pt-3">
+      {row.delivery_type === 'native' && <p className="text-sm">
+        {copy.attempts}: {row.quiz_attempts_count}
+        {row.best_score != null && ' · ' + t('trainingLog.table.score') + ' ' + row.best_score + '%'}
+      </p>}
+      {row.delivery_type === 'native' && row.quiz_attempts_count > 0 && (
+        <Button type="button" variant="outline" className="min-h-11" aria-expanded={answersOpen} aria-controls={answersId}
+          onClick={() => setAnswersOpen((open) => !open)}>{answersOpen ? copy.hideAnswers : text('answers')}</Button>
+      )}
+      <div id={answersId} hidden={!answersOpen}>
+        {answersOpen && <LearnerAnswers inline enrollmentId={row.enrollment_id} />}
+      </div>
     </div>
     {row.evidence_events?.length ? (
       <section className="space-y-2 border-t border-border pt-3 text-sm">

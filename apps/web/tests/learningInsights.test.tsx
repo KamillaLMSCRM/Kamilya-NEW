@@ -244,6 +244,36 @@ describe('learner answer dialog', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('shows newest employee card attempts with scores and opens the selected attempt', async () => {
+    const history = enrollment();
+    const older = history.attempts[0];
+    const newer = {
+      ...older,
+      id: 'attempt-2',
+      completed_at: '2026-09-08T10:00:00Z',
+      attempt_number: 2,
+      score_percent: 80,
+      passed: true,
+      questions: [{ ...verifiedQuestion, text: 'Newest saved question' }],
+    };
+    apiMock.get.mockResolvedValueOnce({ data: { ...history, attempts: [older, newer] } });
+
+    render(<LearnerAnswers inline enrollmentId="enrollment-1" />);
+    const [first, second] = await screen.findAllByRole('button', { name: /Attempt|Попытка|Талпыныс/i });
+    expect(first).toHaveAttribute('aria-controls', 'learning-insights-attempt-attempt-2');
+    expect(first).toHaveTextContent('80%');
+    expect(first).toHaveAttribute('aria-expanded', 'false');
+    expect(second).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Newest saved question')).not.toBeInTheDocument();
+
+    fireEvent.click(first);
+
+    expect(first).toHaveAttribute('aria-expanded', 'true');
+    expect(second).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Newest saved question')).toBeInTheDocument();
+    expect(screen.queryByText('Which control is required?')).not.toBeInTheDocument();
+  });
+
   it('synchronizes successful triage across aggregate and answer copies for one tenant/course/question', async () => {
     apiMock.get.mockImplementation((url) => Promise.resolve({ data: url.includes('/courses/') ? aggregate() : enrollment() }));
     apiMock.put.mockResolvedValue({ data: { status: 'resolved', updated_at: '2026-09-06T12:00:00Z' } });

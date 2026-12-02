@@ -479,6 +479,11 @@ export function LearnerAnswers({
   if (!allowed || !enrollmentId) return null;
 
   const visibleData = dataScopeKey === scopeKey ? data : null;
+  const attempts = visibleData?.attempts ?? [];
+  const displayedAttempts = inline
+    ? [...attempts].sort((left, right) =>
+      Date.parse(right.completed_at) - Date.parse(left.completed_at) || right.id.localeCompare(left.id))
+    : attempts;
 
   const answers = (
       <div className="space-y-4">
@@ -491,15 +496,16 @@ export function LearnerAnswers({
               {text('retry')}
             </Button>
           </div>
-        ) : visibleData?.attempts?.length === 0 ? (
+        ) : visibleData && displayedAttempts.length === 0 ? (
           <p className="text-sm text-muted-foreground">{text('empty')}</p>
-        ) : visibleData?.attempts?.map((attempt) => (
+        ) : visibleData && displayedAttempts.map((attempt) => (
           <AttemptCard
             key={attempt.id}
             attempt={attempt}
             courseId={visibleData.course_id}
             tenantId={tenantId}
             canEdit={user?.role === 'methodologist'}
+            compact={inline}
             text={text}
             status={status}
           />
@@ -526,6 +532,7 @@ function AttemptCard({
   courseId,
   tenantId,
   canEdit,
+  compact,
   text,
   status,
 }: {
@@ -533,11 +540,20 @@ function AttemptCard({
   courseId: string;
   tenantId: string | null;
   canEdit: boolean;
+  compact: boolean;
   text: ReturnType<typeof useLearningInsightsT>['text'];
   status: ReturnType<typeof useLearningInsightsT>['status'];
 }) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(!compact);
   const detailsId = `learning-insights-attempt-${attempt.id}`;
+  const outcome = (
+    <span className="flex flex-wrap gap-x-2 text-sm">
+      <span>{text('score', { count: attempt.score_percent })}</span>
+      <span className={attempt.passed ? 'text-emerald-700' : 'text-muted-foreground'}>
+        {attempt.passed ? text('passed') : text('notPassed')}
+      </span>
+    </span>
+  );
 
   return (
     <section className="rounded-lg border border-border">
@@ -548,7 +564,7 @@ function AttemptCard({
         onClick={() => setExpanded((value) => !value)}
         className="flex w-full items-center justify-between gap-3 p-4 text-left"
       >
-        <span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">
           <span className="font-medium">{text('attempt', { count: attempt.attempt_number })}</span>
           <span className="ml-2 text-sm text-muted-foreground">
             {new Date(attempt.completed_at).toLocaleDateString()}
@@ -557,21 +573,17 @@ function AttemptCard({
           <span className="mt-1 block text-xs text-muted-foreground">
             {releaseLabel(attempt.content_release_id, text, attempt.release_version)}
           </span>
+          {compact && outcome}
         </span>
         <ChevronDown
-          className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
+          className={`h-4 w-4 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
       </button>
       <div id={detailsId} hidden={!expanded}>
         {expanded && (
           <div className="space-y-3 border-t border-border p-4">
-            <div className="flex flex-wrap gap-2 text-sm">
-              <span>{text('score', { count: attempt.score_percent })}</span>
-              <span className={attempt.passed ? 'text-emerald-700' : 'text-muted-foreground'}>
-                {attempt.passed ? text('passed') : text('notPassed')}
-              </span>
-            </div>
+            {!compact && outcome}
             {attempt.evidence_status !== 'verified' ? (
               <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
                 {text('evidenceUnavailable')}
