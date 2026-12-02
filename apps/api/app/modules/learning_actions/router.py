@@ -11,6 +11,8 @@ from app.core.db import get_db
 from app.models.users import User
 from app.modules.learning_actions.schemas import (
     CompletedEnrollmentActionsPage,
+    EnrollmentLearningPlan,
+    EnrollmentLearningPlanCreate,
     LearningActionClose,
     LearningActionCreate,
     LearningActionList,
@@ -22,6 +24,7 @@ from app.modules.learning_actions.service import (
     LearningActionNotFoundError,
     close_learning_action,
     create_learning_action,
+    get_enrollment_learning_plan,
     list_completed_enrollment_actions,
     list_learning_actions,
     list_open_enrollment_actions,
@@ -105,6 +108,42 @@ async def post_close_enrollment_action(
     except (LearningActionNotFoundError, LearningActionConflictError) as exc:
         raise _service_error(exc) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/enrollments/{enrollment_id}/plan", response_model=EnrollmentLearningPlan)
+async def get_enrollment_plan(
+    response: Response, db: DbSession, user: Methodologist, enrollment_id: UUID
+) -> EnrollmentLearningPlan:
+    response.headers["Cache-Control"] = "no-store"
+    tenant_id = _tenant_id_or_403(user)
+    try:
+        return await get_enrollment_learning_plan(
+            db, tenant_id=tenant_id, enrollment_id=enrollment_id,
+            responsible_user_ids=await _responsible_user_ids(db, tenant_id, user),
+        )
+    except LearningActionNotFoundError as exc:
+        raise _service_error(exc) from exc
+
+
+@router.post("/enrollments/{enrollment_id}/plan", response_model=LearningActionRecord, status_code=status.HTTP_201_CREATED)
+async def post_enrollment_plan(
+    body: EnrollmentLearningPlanCreate, response: Response, db: DbSession, user: Methodologist, enrollment_id: UUID
+) -> LearningActionRecord:
+    response.headers["Cache-Control"] = "no-store"
+    tenant_id = _tenant_id_or_403(user)
+    try:
+        return await create_learning_action(
+            db,
+            tenant_id=tenant_id,
+            actor_id=None if getattr(user, "is_impersonating", False) else UUID(str(user.id)),
+            body=LearningActionCreate(
+                target_type="enrollment", enrollment_id=enrollment_id, issue_type=body.expected_issue_type,
+                action_type=body.action_type, due_at=body.due_at, comment=body.comment,
+            ),
+            responsible_user_ids=await _responsible_user_ids(db, tenant_id, user),
+        )
+    except (LearningActionNotFoundError, LearningActionConflictError) as exc:
+        raise _service_error(exc) from exc
 
 
 @router.get("/enrollments/{enrollment_id}/completed", response_model=CompletedEnrollmentActionsPage)

@@ -4,7 +4,16 @@ export type LearningIssueType =
   | 'overdue'
   | 'failed_required_quiz'
   | 'weak_question';
-export type LearningActionType = 'reminder' | 'reassignment' | 'supplemental_material' | 'manual_review';
+export const LEARNING_ACTION_TYPES = ['reminder', 'reassignment', 'supplemental_material', 'manual_review'] as const;
+export type LearningActionType = (typeof LEARNING_ACTION_TYPES)[number];
+export type EnrollmentIssueType = Exclude<LearningIssueType, 'weak_question'>;
+
+export interface EnrollmentLearningPlan {
+  issue_type: EnrollmentIssueType | null;
+  active_action_types: LearningActionType[];
+}
+
+export type LearningActionDraft = Pick<CreateLearningAction, 'action_type' | 'due_at' | 'comment'>;
 export type LearningActionStatus = 'open' | 'completed' | 'cancelled';
 export type LearningActionTargetType = 'enrollment' | 'question';
 export type LearningActionResolution = 'observed' | 'manual' | 'cancelled';

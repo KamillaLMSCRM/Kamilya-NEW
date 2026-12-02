@@ -278,7 +278,7 @@ describe('assignment actions in the employee record', () => {
       id: 'action-2', action_type: 'reminder', issue_type: 'overdue',
       owner_name: 'Synthetic owner', due_at: null, comment: 'Second assignment only',
     }] });
-    const { rerender } = render(<EnrollmentActions key="one" enrollmentId="enrollment-1" />);
+    const { rerender } = render(<EnrollmentActions key="one" courseId="course-1" enrollmentId="enrollment-1" canCreatePlan />);
     expect(await screen.findByText('First assignment only')).toBeVisible();
     expect(screen.getByText('Synthetic owner')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /Record outcome|Зафиксировать результат|Нәтижені тіркеу/ }));
@@ -294,7 +294,7 @@ describe('assignment actions in the employee record', () => {
       resolution: 'manual', note: 'Reviewed this assignment only',
     });
 
-    rerender(<EnrollmentActions key="two" enrollmentId="enrollment-2" />);
+    rerender(<EnrollmentActions key="two" courseId="course-1" enrollmentId="enrollment-2" canCreatePlan />);
     expect(await screen.findByText('Second assignment only')).toBeVisible();
     expect(screen.queryByText('Reviewed this assignment only')).not.toBeInTheDocument();
     expect(apiMock.get).toHaveBeenLastCalledWith('/v1/admin/learning-actions/enrollments/enrollment-2/open', expect.any(Object));

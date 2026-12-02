@@ -111,6 +111,63 @@ async def test_completed_history_denies_an_enrollment_outside_reporting_scope(mo
 
 
 @pytest.mark.asyncio
+async def test_plan_preview_uses_exact_assignment_scope_and_server_issue(monkeypatch):
+    tenant, enrollment, employee = uuid4(), uuid4(), uuid4()
+    scope = frozenset({employee})
+    row = SimpleNamespace(
+        computed_status="in_progress", deadline_status="overdue", failed_required_quiz=True, progress_percent=40
+    )
+    lookup = AsyncMock(return_value=row)
+    monkeypatch.setattr(service, "_get_enrollment_row", lookup)
+    db = SimpleNamespace(scalars=AsyncMock(return_value=["manual_review"]))
+
+    result = await service.get_enrollment_learning_plan(
+        db, tenant_id=tenant, enrollment_id=enrollment, responsible_user_ids=scope
+    )
+
+    assert result.model_dump() == {"issue_type": "overdue", "active_action_types": ["manual_review"]}
+    lookup.assert_awaited_once_with(db, tenant_id=tenant, enrollment_id=enrollment, history=True, responsible_user_ids=scope)
+    stmt = db.scalars.await_args.args[0].compile(dialect=postgresql.dialect())
+    assert {tenant, enrollment, "enrollment", "open", "overdue"} <= set(stmt.params.values())
+
+    row.computed_status = "completed"
+    db.scalars.reset_mock()
+    result = await service.get_enrollment_learning_plan(
+        db, tenant_id=tenant, enrollment_id=enrollment, responsible_user_ids=scope
+    )
+    assert result.model_dump() == {"issue_type": None, "active_action_types": []}
+    db.scalars.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("found", [False, True])
+async def test_plan_cannot_be_created_for_foreign_or_stale_assignment(monkeypatch, found):
+    tenant_id, actor_id, enrollment_id, employee_id = (uuid4() for _ in range(4))
+    scope = frozenset({employee_id})
+    db = SimpleNamespace(scalar=AsyncMock(return_value=actor_id), add=MagicMock(), flush=AsyncMock())
+    lookup = AsyncMock(return_value=SimpleNamespace(computed_status="completed") if found else None)
+    monkeypatch.setattr(service, "_get_enrollment_row", lookup)
+    capture = AsyncMock()
+    monkeypatch.setattr(service, "_capture_enrollment_snapshot", capture)
+    body = LearningActionCreate(
+        target_type="enrollment", enrollment_id=enrollment_id, issue_type="overdue", action_type="reminder"
+    )
+    error = service.LearningActionConflictError if found else service.LearningActionNotFoundError
+    with pytest.raises(error) as failure:
+        await service.create_learning_action(
+            db, tenant_id=tenant_id, actor_id=actor_id, body=body, responsible_user_ids=scope
+        )
+    if found:
+        assert failure.value.code == "learning_action_issue_changed"
+    lookup.assert_awaited_once_with(
+        db, tenant_id=tenant_id, enrollment_id=enrollment_id, history=False, responsible_user_ids=scope
+    )
+    capture.assert_not_awaited()
+    db.add.assert_not_called()
+    db.flush.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_create_persists_intent_and_baseline_without_delivery_side_effects(monkeypatch):
     tenant_id, actor_id, course_id, enrollment_id = (uuid4() for _ in range(4))
     owner_id = actor_id

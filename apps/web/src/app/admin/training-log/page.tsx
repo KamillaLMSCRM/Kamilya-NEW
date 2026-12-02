@@ -1043,7 +1043,7 @@ export default function AdminTrainingLogPage() {
             employeeId={employeeCard.userId}
             enrollmentId={employeeCard.enrollmentId}
             showIdentity
-            onActionClosed={() => setActionRevision((current) => current + 1)}
+            onActionChanged={() => setActionRevision((current) => current + 1)}
           />
         </div>
       </Modal>}

@@ -21,6 +21,7 @@ from app.modules.learning_actions.schemas import (
     ActionType,
     CompletedEnrollmentAction,
     CompletedEnrollmentActionsPage,
+    EnrollmentLearningPlan,
     LearningActionCreate,
     LearningActionList,
     LearningActionRecord,
@@ -150,13 +151,15 @@ async def _get_enrollment_row(
 
 
 async def _require_enrollment_action_scope(
-    db: AsyncSession, tenant_id: UUID, enrollment_id: UUID, responsible_user_ids: frozenset[UUID] | None
-) -> None:
+    db: AsyncSession, tenant_id: UUID, enrollment_id: UUID, responsible_user_ids: frozenset[UUID] | None,
+    *, history: bool = True,
+) -> TrainingLogRow:
     row = await _get_enrollment_row(
-        db, tenant_id=tenant_id, enrollment_id=enrollment_id, history=True, responsible_user_ids=responsible_user_ids
+        db, tenant_id=tenant_id, enrollment_id=enrollment_id, history=history, responsible_user_ids=responsible_user_ids
     )
     if row is None:
         raise LearningActionNotFoundError("Enrollment occurrence not found")
+    return row
 
 
 def _enrollment_action_conditions(tenant_id: UUID, enrollment_id: UUID) -> tuple[ColumnElement[bool], ...]:
@@ -186,6 +189,27 @@ async def list_open_enrollment_actions(
         .order_by(LearningAction.due_at.asc().nulls_last(), LearningAction.created_at.desc(), LearningAction.id)
     )
     return [OpenEnrollmentAction.model_validate(row) for row in (await db.execute(statement)).mappings()]
+
+
+async def get_enrollment_learning_plan(
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    enrollment_id: UUID,
+    responsible_user_ids: frozenset[UUID] | None,
+) -> EnrollmentLearningPlan:
+    row = await _require_enrollment_action_scope(db, tenant_id, enrollment_id, responsible_user_ids)
+    issue_type = classify_training_issue(row)
+    if issue_type is None:
+        return EnrollmentLearningPlan(issue_type=None)
+    active_types = await db.scalars(
+        select(LearningAction.action_type).where(
+            *_enrollment_action_conditions(tenant_id, enrollment_id),
+            LearningAction.issue_type == issue_type,
+            LearningAction.status == "open",
+        ).distinct()
+    )
+    return EnrollmentLearningPlan(issue_type=issue_type, active_action_types=list(active_types))
 
 
 async def list_completed_enrollment_actions(
@@ -404,7 +428,12 @@ async def list_learning_actions(
 
 
 async def create_learning_action(
-    db: AsyncSession, *, tenant_id: UUID, actor_id: UUID | None, body: LearningActionCreate
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    actor_id: UUID | None,
+    body: LearningActionCreate,
+    responsible_user_ids: frozenset[UUID] | None = None,
 ) -> LearningActionRecord:
     owner_id = body.owner_id or actor_id
     if owner_id is None:
@@ -417,14 +446,18 @@ async def create_learning_action(
 
     if body.target_type == "enrollment":
         assert body.enrollment_id is not None
+        row = await _require_enrollment_action_scope(
+            db, tenant_id, body.enrollment_id, responsible_user_ids, history=False
+        )
+        if classify_training_issue(row) != body.issue_type:
+            raise LearningActionConflictError(
+                "The enrollment no longer has the requested training issue", code="learning_action_issue_changed"
+            )
         course_id, snapshot = await _capture_enrollment_snapshot(
             db, tenant_id=tenant_id, enrollment_id=body.enrollment_id, require_current=True
         )
         if body.course_id is not None and body.course_id != course_id:
             raise LearningActionNotFoundError("Enrollment does not belong to the selected course")
-        row = await _get_enrollment_row(db, tenant_id=tenant_id, enrollment_id=body.enrollment_id, history=False)
-        if row is None or classify_training_issue(row) != body.issue_type:
-            raise LearningActionConflictError("The enrollment no longer has the requested training issue")
         target_key = enrollment_target_key(body.enrollment_id)
         enrollment_id = body.enrollment_id
         quiz_id = content_release_id = question_id = question_key = None
@@ -468,7 +501,9 @@ async def create_learning_action(
         )
     )
     if duplicate_id is not None:
-        raise LearningActionConflictError("An active action already exists for this target, issue and action")
+        raise LearningActionConflictError(
+            "An active action already exists for this target, issue and action", code="learning_action_duplicate"
+        )
     action = LearningAction(
         id=uuid4(),
         tenant_id=tenant_id,
@@ -498,7 +533,9 @@ async def create_learning_action(
         # A concurrent create can win after the pre-check. The request
         # transaction is rolled back by the session boundary after this error;
         # never issue another query from the failed transaction here.
-        raise LearningActionConflictError("An active action already exists for this target, issue and action") from exc
+        raise LearningActionConflictError(
+            "An active action already exists for this target, issue and action", code="learning_action_duplicate"
+        ) from exc
     db.add(
         LearningActionEvent(
             tenant_id=tenant_id,

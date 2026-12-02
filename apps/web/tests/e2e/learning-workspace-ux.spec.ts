@@ -634,6 +634,65 @@ for (const viewport of [
       await expect(attention.getByRole('link', { name: 'Employee record' })).toBeFocused();
     });
 
+    if (viewport.width === 1440 || viewport.width === 390) test('employee card creates a plan only for the chosen current assignment', async ({ page, workspace }) => {
+      workspace.trainingLog();
+      const first = trainingRows[0];
+      const other = { ...first, enrollment_id: trainingRows[1].enrollment_id, course_title: 'Second assignment' };
+      const planPath = '/v1/admin/learning-actions/enrollments/' + first.enrollment_id + '/plan';
+      const action = { id: ids.evidence, action_type: 'reminder', issue_type: 'not_started', due_at: null,
+        comment: 'Discuss the schedule', owner_name: 'Synthetic Author' };
+      let issue = 'overdue';
+      let saved = false;
+      workspace.onGet('/v1/admin/training-log', ({ url }) => {
+        const exact = url.searchParams.get('enrollment_id');
+        const rows = [first, other].filter((row) => !exact || row.enrollment_id === exact);
+        return { json: { items: rows, total: rows.length, limit: 100, offset: 0, reporting_scope: 'restricted' } };
+      });
+      workspace.onGet(planPath, () => ({ json: { issue_type: issue, active_action_types: ['manual_review'] } }));
+      workspace.onGet('/v1/admin/learning-actions/enrollments/' + first.enrollment_id + '/open',
+        () => ({ json: saved ? [action] : [] }));
+      workspace.get('/v1/admin/learning-actions/enrollments/' + other.enrollment_id + '/open', []);
+
+      await page.goto('/training-log?user_id=' + first.user_id + '&employee_card=' + first.user_id
+        + '&card_enrollment=' + first.enrollment_id);
+      const card = page.getByRole('dialog', { name: 'Employee record' });
+      const create = card.getByRole('button', { name: 'Create plan' });
+      const form = card.getByRole('form', { name: 'Create plan' });
+      await create.click();
+      await expect(form.getByText('Overdue', { exact: true })).toBeVisible();
+      await expect(form.locator('option[value="manual_review"]:disabled')).toHaveCount(1);
+      await expect(form.getByText('Saving a plan does not send email or execute reassignment.')).toBeVisible();
+      workspace.command('POST', planPath, ({ body }) => {
+        expect(body).toMatchObject({ expected_issue_type: 'overdue', action_type: 'reminder' });
+        issue = 'not_started';
+        return { status: 409, json: { details: { code: 'learning_action_issue_changed' } } };
+      });
+      await form.getByRole('button', { name: 'Save plan' }).click();
+      await expect(form.getByRole('alert')).toContainText('The reason for this assignment has changed.');
+      await form.getByRole('button', { name: 'Cancel' }).click();
+      await expect(create).toBeFocused();
+      await create.click();
+      await expect(form.getByText('Not started', { exact: true })).toBeVisible();
+
+      workspace.command('POST', planPath, ({ body }) => {
+        expect(body).toEqual({ expected_issue_type: 'not_started', action_type: 'reminder',
+          due_at: null, comment: action.comment });
+        saved = true;
+        return { status: 201, json: { id: action.id } };
+      });
+      await form.getByLabel('Comment').fill(action.comment);
+      await form.getByRole('button', { name: 'Save plan' }).click();
+      await expect(card.getByRole('status').filter({ hasText: 'Plan saved.' })).toBeVisible();
+      await expect(card.getByText(action.comment, { exact: true })).toBeVisible();
+      await page.reload();
+      await expect(card.getByText(action.comment, { exact: true })).toBeVisible();
+      await card.getByRole('button', { name: 'All employee assignments' }).click();
+      await card.getByRole('button', { name: /Second assignment/ }).click();
+      await expect(card.getByText('There are no open actions for this assignment.')).toBeVisible();
+      await expect(card.getByText(action.comment, { exact: true })).toHaveCount(0);
+      await noPageOverflow(page);
+    });
+
     if (viewport.width === 1440 || viewport.width === 390) test('employee card restores an exact historical enrollment, answers, PDF and journal context', async ({ page, workspace }, info) => {
       workspace.trainingLog();
       const original = trainingRows[101];

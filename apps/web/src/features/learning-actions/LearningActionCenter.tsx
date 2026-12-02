@@ -1,20 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type MouseEventHandler } from 'react';
-import { AlertTriangle, CheckCircle2, ClipboardList, RotateCcw } from 'lucide-react';
+import { CheckCircle2, ClipboardList, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuthStore } from '@/store/authStore';
 import { useLanguageStore } from '@/store/languageStore';
 import { CloseLearningActionForm } from './CloseLearningActionForm';
+import { LearningActionPlanForm } from './LearningActionPlanForm';
+import { LEARNING_ACTION_TYPES } from './types';
 import { formatDueDate, getLearningActionCopy, type MessageLanguage } from './copy';
 import { closeLearningAction, createLearningAction, getLearningActionCenter } from './api';
 import { buildActionAssignmentHref, type ActionFocus, type ActionIssueType } from './focus';
 import Link from 'next/link';
 import type {
-  CreateLearningAction,
+  LearningActionDraft,
   LearningActionCenterPayload,
-  LearningActionType,
   TrainingAttentionItem,
   WeakQuestionItem,
 } from './types';
@@ -57,11 +58,6 @@ export function LearningActionCenter({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
-  const [actionType, setActionType] = useState<LearningActionType>('manual_review');
-  const [dueAt, setDueAt] = useState('');
-  const [comment, setComment] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [mutationError, setMutationError] = useState(false);
   const [closingActionId, setClosingActionId] = useState<string | null>(null);
   const generation = useRef(0);
   const allowed = Boolean(user?.tenant_id && user.role === 'methodologist');
@@ -102,52 +98,26 @@ export function LearningActionCenter({
   if (!data) return null;
 
   const startAction = (next: Target) => {
-    const available = (['reminder', 'reassignment', 'supplemental_material', 'manual_review'] as const)
-      .filter((value) => !next.item.active_action_types.includes(value));
-    if (available.length === 0) return;
+    if (LEARNING_ACTION_TYPES.every((type) => next.item.active_action_types.includes(type))) return;
+    if (next.kind === 'question' && !courseId) return;
     setClosingActionId(null);
     setTarget(next);
-    setActionType(available[0]);
-    setDueAt('');
-    setComment('');
-    setMutationError(false);
   };
-  const save = async () => {
-    if (!target) return;
-    if (target.kind === 'question' && !courseId) return;
-    const payload: CreateLearningAction = target.kind === 'enrollment'
-      ? {
-        target_type: 'enrollment',
-        enrollment_id: target.item.enrollment_id,
-        issue_type: target.item.issue_type,
-        action_type: actionType,
-        due_at: dueAt ? new Date(`${dueAt}T23:59:59`).toISOString() : null,
-        comment: comment.trim() || null,
-      }
-      : {
-        target_type: 'question',
-        course_id: courseId,
-        quiz_id: target.item.quiz_id,
-        content_release_id: target.item.content_release_id,
-        question_id: target.item.question_id,
-        question_key: target.item.question_key,
-        issue_type: 'weak_question',
-        action_type: actionType,
-        due_at: dueAt ? new Date(`${dueAt}T23:59:59`).toISOString() : null,
-        comment: comment.trim() || null,
-      };
-    setSaving(true);
-    setMutationError(false);
-    try {
-      await createLearningAction(payload);
-      setTarget(null);
-      await load();
-    } catch {
-      setMutationError(true);
-    } finally {
-      setSaving(false);
-    }
-  };
+  const save = (next: Target, draft: LearningActionDraft) => createLearningAction(next.kind === 'enrollment' ? {
+    ...draft,
+    target_type: 'enrollment',
+    enrollment_id: next.item.enrollment_id,
+    issue_type: next.item.issue_type,
+  } : {
+    ...draft,
+    target_type: 'question',
+    course_id: courseId,
+    quiz_id: next.item.quiz_id,
+    content_release_id: next.item.content_release_id,
+    question_id: next.item.question_id,
+    question_key: next.item.question_key,
+    issue_type: 'weak_question',
+  });
   const startClosing = (id: string) => {
     setTarget(null);
     setClosingActionId(id);
@@ -268,18 +238,14 @@ export function LearningActionCenter({
           onCancel={() => setClosingActionId(null)}
           onClosed={() => { setClosingActionId(null); void load(); }}
         />}
-        {target && <section className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
-          <div className="flex items-center gap-2 font-medium"><AlertTriangle className="h-4 w-4" />{m.create}</div>
-          <p className="text-sm text-muted-foreground">{m.ownerSelf}</p>
-          <p className="text-xs text-muted-foreground">{m.planOnly}</p>
-          <label className="grid gap-1 text-sm"><span>{m.actionType}</span><select aria-label={m.actionType} className="h-10 rounded-md border bg-background px-3" value={actionType} onChange={(event) => setActionType(event.target.value as LearningActionType)}>
-            {(['reminder', 'reassignment', 'supplemental_material', 'manual_review'] as const).map((value) => <option key={value} value={value} disabled={target.item.active_action_types.includes(value)}>{m[value]}</option>)}
-          </select></label>
-          <label className="grid gap-1 text-sm"><span>{m.dueAt}</span><input type="date" className="h-10 rounded-md border bg-background px-3" value={dueAt} onChange={(event) => setDueAt(event.target.value)} /></label>
-          <label className="grid gap-1 text-sm"><span>{m.comment}</span><textarea aria-label={m.comment} className="min-h-20 rounded-md border bg-background p-3" placeholder={m.commentPlaceholder} value={comment} onChange={(event) => setComment(event.target.value)} /></label>
-          {mutationError && <p role="alert" className="text-sm text-destructive">{m.mutationError}</p>}
-          <div className="flex gap-2"><Button disabled={saving} onClick={() => void save()}>{m.save}</Button><Button variant="outline" disabled={saving} onClick={() => setTarget(null)}>{m.cancel}</Button></div>
-        </section>}
+        {target && <LearningActionPlanForm
+          key={target.kind === 'enrollment' ? target.item.enrollment_id : target.item.question_key}
+          issueType={target.kind === 'enrollment' ? target.item.issue_type : 'weak_question'}
+          activeTypes={target.item.active_action_types}
+          submit={(draft) => save(target, draft)}
+          onCancel={() => setTarget(null)}
+          onSaved={() => { setTarget(null); void load(); }}
+        />}
       </CardContent>
     </Card>
   );

@@ -2,6 +2,9 @@ import { api } from '@/lib/api';
 import type {
   CompletedEnrollmentActionsPage,
   CreateLearningAction,
+  EnrollmentIssueType,
+  EnrollmentLearningPlan,
+  LearningActionDraft,
   LearningAction,
   LearningActionCenterPayload,
   LearningActionResolution,
@@ -15,6 +18,21 @@ export async function getOpenEnrollmentActions(enrollmentId: string, signal: Abo
     `${BASE}/enrollments/${encodeURIComponent(enrollmentId)}/open`, { signal },
   );
   return response.data;
+}
+
+export async function getEnrollmentLearningPlan(enrollmentId: string, signal: AbortSignal) {
+  const response = await api.get<EnrollmentLearningPlan>(
+    BASE + '/enrollments/' + encodeURIComponent(enrollmentId) + '/plan', { signal },
+  );
+  return response.data;
+}
+
+export async function createEnrollmentLearningPlan(
+  enrollmentId: string, expectedIssue: EnrollmentIssueType, draft: LearningActionDraft,
+) {
+  await api.post(BASE + '/enrollments/' + encodeURIComponent(enrollmentId) + '/plan', {
+    ...draft, expected_issue_type: expectedIssue,
+  });
 }
 
 export async function closeEnrollmentAction(

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from app.modules.learning_insights.schemas import QuestionStats
 from app.modules.training_log.schemas import TrainingLogRow, TrainingLogSummary
@@ -14,6 +14,23 @@ IssueType = Literal["not_started", "stalled", "overdue", "failed_required_quiz",
 ActionType = Literal["reminder", "reassignment", "supplemental_material", "manual_review"]
 ActionStatus = Literal["open", "completed", "cancelled"]
 Resolution = Literal["observed", "manual", "cancelled"]
+
+
+EnrollmentIssueType = Literal["not_started", "stalled", "overdue", "failed_required_quiz"]
+
+
+class EnrollmentLearningPlan(BaseModel):
+    issue_type: EnrollmentIssueType | None
+    active_action_types: list[ActionType] = Field(default_factory=list)
+
+
+class EnrollmentLearningPlanCreate(BaseModel):
+    expected_issue_type: EnrollmentIssueType
+    action_type: ActionType
+    due_at: AwareDatetime | None = None
+    comment: str | None = Field(default=None, max_length=4000)
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class LearningActionCreate(BaseModel):

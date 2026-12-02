@@ -68,11 +68,11 @@ export function useEmployeeLearningCopy() {
   return labels[lang];
 }
 
-export function EmployeeLearning({ employeeId, enrollmentId, showIdentity = false, onActionClosed }: {
+export function EmployeeLearning({ employeeId, enrollmentId, showIdentity = false, onActionChanged }: {
   employeeId: string;
   enrollmentId?: string;
   showIdentity?: boolean;
-  onActionClosed?: () => void;
+  onActionChanged?: () => void;
 }) {
   const { t, lang } = useT();
   const copy = useEmployeeLearningCopy();
@@ -157,7 +157,7 @@ export function EmployeeLearning({ employeeId, enrollmentId, showIdentity = fals
           }}>{t('common.retry')}</Button>
         </div>
       ) : selection ? (
-        current.items[0] ? <AssignmentLearning key={selection} row={current.items[0]} onActionClosed={onActionClosed} />
+        current.items[0] ? <AssignmentLearning key={selection} row={current.items[0]} onActionChanged={onActionChanged} />
           : <p role="status" className="text-sm text-muted-foreground">{copy.unavailable}</p>
       ) : (
         <div className="space-y-2">
@@ -200,11 +200,14 @@ function AssignmentStatus({ row }: { row: EmployeeEnrollment }) {
   return <Badge variant="secondary">{row.computed_status === 'in_progress' ? t('trainingLog.badge.inProgress') : t('trainingLog.badge.assigned')}</Badge>;
 }
 
-function AssignmentLearning({ row, onActionClosed }: { row: EmployeeEnrollment; onActionClosed?: () => void }) {
+function AssignmentLearning({ row, onActionChanged }: { row: EmployeeEnrollment; onActionChanged?: () => void }) {
   const { t, lang } = useT();
   const copy = useEmployeeLearningCopy();
   const knowledgeCopy = useEmployeeKnowledgeCopy();
   const canManageLearningActions = useAuthStore((state) => state.user?.role === 'methodologist');
+  const ordinaryMethodologist = useAuthStore((state) => state.user?.role === 'methodologist' && !state.user.impersonated_by);
+  const canCreatePlan = ordinaryMethodologist && !['cancelled', 'superseded'].includes(row.enrollment_status)
+    && (row.computed_status === 'assigned' || row.computed_status === 'in_progress');
   const { text } = useLearningInsightsT();
   const answersId = useId();
   const [answersOpen, setAnswersOpen] = useState(false);
@@ -289,7 +292,8 @@ function AssignmentLearning({ row, onActionClosed }: { row: EmployeeEnrollment; 
         {answersOpen && <LearnerAnswers inline enrollmentId={row.enrollment_id} />}
       </div>
     </div>
-    {canManageLearningActions && <EnrollmentActions courseId={row.course_id} enrollmentId={row.enrollment_id} onActionClosed={onActionClosed} />}
+    {canManageLearningActions && <EnrollmentActions courseId={row.course_id} enrollmentId={row.enrollment_id}
+      canCreatePlan={canCreatePlan} onActionChanged={onActionChanged} />}
     {row.evidence_events?.length ? (
       <section className="space-y-2 border-t border-border pt-3 text-sm">
         <h5 className="font-semibold">{t('trainingLog.table.evidence')}</h5>

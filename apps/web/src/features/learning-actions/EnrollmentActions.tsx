@@ -7,19 +7,24 @@ import { useT } from '@/i18n/useT';
 import { closeEnrollmentAction, getOpenEnrollmentActions } from './api';
 import { CloseLearningActionForm } from './CloseLearningActionForm';
 import { CompletedEnrollmentActions } from './CompletedEnrollmentActions';
+import { EnrollmentLearningPlan } from './EnrollmentLearningPlan';
 import { getLearningActionCopy } from './copy';
 import { buildActionAssignmentHref } from './focus';
 import type { OpenEnrollmentAction } from './types';
 
-export function EnrollmentActions({ courseId, enrollmentId, onActionClosed }: {
+export function EnrollmentActions({ courseId, enrollmentId, canCreatePlan, onActionChanged }: {
   courseId: string;
   enrollmentId: string;
-  onActionClosed?: () => void;
+  canCreatePlan: boolean;
+  onActionChanged?: () => void;
 }) {
   const { t, lang } = useT();
   const m = getLearningActionCopy(lang);
   const titleId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const planTrigger = useRef<HTMLButtonElement>(null);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [planSaved, setPlanSaved] = useState(false);
   const [actions, setActions] = useState<OpenEnrollmentAction[]>();
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState(false);
@@ -38,16 +43,37 @@ export function EnrollmentActions({ courseId, enrollmentId, onActionClosed }: {
   const onClosed = (id: string) => {
     setActions((items) => items?.filter((item) => item.id !== id));
     setClosingId(undefined);
-    onActionClosed?.();
+    onActionChanged?.();
     setCompletedRefresh((revision) => revision + 1);
+  };
+
+  const dismissPlan = () => {
+    setPlanOpen(false);
+    planTrigger.current?.focus();
+  };
+
+  const onPlanSaved = () => {
+    dismissPlan();
+    setError(false);
+    setRetry((attempt) => attempt + 1);
+    setPlanSaved(true);
+    onActionChanged?.();
   };
 
   return <>
     <section className="space-y-2 border-t border-border pt-3 text-sm" aria-labelledby={titleId}>
-      <h5 id={titleId} className="font-semibold">
-        {t('trainingLog.openActions.title')}
-        {actions && actions.length > 0 && <span className="ml-1 font-normal text-muted-foreground"> ({actions.length})</span>}
-      </h5>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h5 id={titleId} className="font-semibold">
+          {t('trainingLog.openActions.title')}
+          {actions && actions.length > 0 && <span className="ml-1 font-normal text-muted-foreground"> ({actions.length})</span>}
+        </h5>
+        {canCreatePlan && <Button type="button" size="sm" variant="outline" ref={planTrigger}
+          aria-expanded={planOpen} disabled={Boolean(closingId)}
+          onClick={() => { setPlanSaved(false); setPlanOpen(true); }}>{m.create}</Button>}
+      </div>
+      {canCreatePlan && planOpen && <EnrollmentLearningPlan enrollmentId={enrollmentId}
+        onCancel={dismissPlan} onSaved={onPlanSaved} />}
+      {planSaved && <p role="status">{m.planSaved}</p>}
       {error ? <div className="flex flex-wrap items-center gap-2">
         <p role="alert">{t('trainingLog.openActions.error')}</p>
         <Button type="button" variant="outline" onClick={() => {
@@ -73,7 +99,7 @@ export function EnrollmentActions({ courseId, enrollmentId, onActionClosed }: {
             {action.comment && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{action.comment}</p>}
             <div className="flex flex-wrap items-center gap-3">
               <Button ref={closingId === action.id ? trigger : undefined} type="button" size="sm" variant="outline"
-                aria-expanded={closingId === action.id} disabled={Boolean(closingId && closingId !== action.id)}
+                aria-expanded={closingId === action.id} disabled={planOpen || Boolean(closingId && closingId !== action.id)}
                 onClick={() => setClosingId(action.id)}>{m.close}</Button>
               {courseId && (action.action_type === 'reminder' || action.action_type === 'reassignment') && (
                 <Link className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
