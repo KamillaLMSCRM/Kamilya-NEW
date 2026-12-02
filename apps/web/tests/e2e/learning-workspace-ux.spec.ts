@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import type { SourceReview } from '@/features/source-editorial-review/contract';
+import type { LearningAction } from '@/features/learning-actions/types';
 import {
   appOrigin, audience, course, existingEnrollment, ids, lessons, newEnrollment,
   quiz, quizAttempt, quizResult, reviewAttempt, reviewSummary, snapshotHash,
@@ -505,27 +506,51 @@ for (const viewport of [
       await expect(page.getByRole('heading', { name: 'Methodologist action center' })).toBeVisible();
     });
 
-    if (viewport.width === 1440 || viewport.width === 390) test('action center opens the exact employee card and restores the journal filters', async ({ page, workspace }) => {
+    if (viewport.width === 1440 || viewport.width === 390) test('action center reviews a failed attempt and records the result for the exact enrollment', async ({ page, workspace }, info) => {
       workspace.trainingLog();
-      const employee = trainingRows[101];
+      const employee = { ...trainingRows[101], best_score: 40, quiz_attempts_count: 1 };
       const dueAt = '2026-11-25T10:00:00Z';
-      workspace.get('/v1/admin/learning-actions', {
+      const actionId = '71000000-0000-4000-8000-000000000807';
+      const comment = 'Discuss the missed safety procedure with the employee';
+      const note = 'Reviewed the missed procedure with the employee';
+      let action: LearningAction | undefined;
+      workspace.onGet('/v1/admin/learning-actions', ({ url }) => ({ json: {
         summary: {
-          training_issue_count: 1, training_issue_counts: { overdue: 1 },
-          open_action_count: 0, overdue_action_count: 0,
+          training_issue_count: 1, training_issue_counts: { failed_required_quiz: 1 },
+          open_action_count: action?.status === 'open' ? 1 : 0, overdue_action_count: 0,
         },
         training_items: [{
           user_id: employee.user_id, enrollment_id: employee.enrollment_id,
           full_name: employee.full_name, course_id: employee.course_id, course_title: employee.course_title,
-          issue_type: 'overdue', progress_percent: 50, quiz_attempts_count: 1,
-          assignment_due_at: dueAt, active_action_types: [],
+          issue_type: 'failed_required_quiz', progress_percent: 50, quiz_attempts_count: 1,
+          assignment_due_at: dueAt, active_action_types: action?.status === 'open' ? ['manual_review'] : [],
         }],
-        actions: [], weak_questions: [],
+        actions: action && action.status === (url.searchParams.get('status') ?? 'open') ? [action] : [], weak_questions: [],
+      } }));
+      workspace.onGet('/v1/admin/training-log', ({ url }) => {
+        const scoped = url.searchParams.get('user_id') === employee.user_id;
+        const rows = scoped ? [employee] : [...trainingRows.slice(0, 101), employee];
+        const limit = Number(url.searchParams.get('limit'));
+        const offset = Number(url.searchParams.get('offset'));
+        return { json: { items: rows.slice(offset, offset + limit), total: rows.length, limit, offset, reporting_scope: 'restricted' } };
+      });
+      workspace.get(`/v1/admin/learning-insights/enrollments/${employee.enrollment_id}`, {
+        enrollment_id: employee.enrollment_id, user_name: employee.full_name, course_id: employee.course_id, course_title: employee.course_title,
+        attempts: [{
+          id: ids.attempt, quiz_id: ids.quiz, quiz_title: quiz.title, content_release_id: ids.revision,
+          completed_at: timestamp, attempt_number: 1, score_percent: 40, passed: false, evidence_status: 'verified', lesson_id: ids.lesson,
+          questions: [{ question_id: ids.question, question_key: ids.question, text: 'When must work stop?', type: 'single_choice',
+            explanation: 'Stop immediately when a hazard is found.', is_correct: false, points_earned: 0, points_possible: 1,
+            choices: [{ id: ids.safeChoice, text: 'When a hazard is found', correct: true, selected: false },
+              { id: ids.unsafeChoice, text: 'At the end of the shift', correct: false, selected: true }],
+            review: { status: 'unreviewed', updated_at: null } }],
+        }],
       });
       const journal = '/training-log?history=true&journal_page=2';
       await page.goto(journal);
       const attention = page.locator('#learning-action-center').getByRole('article')
         .filter({ hasText: employee.full_name });
+      await expect(attention).toContainText('Required quiz not passed');
       await expect(attention).toContainText(/Due.*11\/25\/2026/);
       await expect(attention.getByRole('link', { name: 'Open assignment operations' })).toHaveAttribute(
         'href', `/assignments?course_id=${employee.course_id}&enrollment_id=${employee.enrollment_id}`,
@@ -539,11 +564,54 @@ for (const viewport of [
       expect(workspace.matching('GET', '/v1/admin/training-log').some(({ url }) =>
         url.searchParams.get('user_id') === employee.user_id &&
         url.searchParams.get('enrollment_id') === employee.enrollment_id)).toBe(true);
+      await card.getByRole('button', { name: /Review answers|Learner answers|Answer review/i }).click();
+      const attempt = card.getByRole('button', { name: /Not passed/ });
+      await expect(attempt).toContainText('40%');
+      await attempt.click();
+      await expect(card.getByText('When must work stop?', { exact: true })).toBeVisible();
       await noPageOverflow(page);
       await card.getByRole('button', { name: 'Back to training log' }).click();
       await expect(page).toHaveURL(appOrigin + journal);
-      await expect(attention.getByRole('link', { name: 'Employee record' })).toBeVisible();
+      await expect(attention.getByRole('link', { name: 'Employee record' })).toBeFocused();
       expect(workspace.calls.filter(({ method, path }) => method === 'POST' && path !== '/v1/auth/refresh')).toEqual([]);
+
+      const endpoint = '/v1/admin/learning-actions';
+      workspace.command('POST', endpoint, ({ body }) => {
+        expect(body).toMatchObject({ enrollment_id: employee.enrollment_id, target_type: 'enrollment',
+          issue_type: 'failed_required_quiz', action_type: 'manual_review', comment });
+        action = {
+          id: actionId, tenant_id: ids.tenant, target_type: 'enrollment', target_key: `enrollment:${employee.enrollment_id}`,
+          enrollment_id: employee.enrollment_id, course_id: employee.course_id, quiz_id: null, content_release_id: null,
+          question_id: null, question_key: null, issue_type: 'failed_required_quiz', action_type: 'manual_review',
+          status: 'open', owner_id: ids.author, created_by: ids.author, due_at: null, comment,
+          baseline_snapshot: { best_score: 40 }, outcome_snapshot: null, resolution: null, resolution_note: null,
+          created_at: timestamp, updated_at: timestamp, closed_at: null,
+        };
+        return { status: 201, json: action };
+      });
+      await attention.getByRole('button', { name: 'Create plan' }).click();
+      await page.getByLabel('Action type').selectOption('manual_review');
+      await page.getByLabel('Comment').fill(comment);
+      await page.getByRole('button', { name: 'Save plan' }).click();
+      const center = page.locator('#learning-action-center');
+      await expect(center.getByText('Open: 1', { exact: true })).toBeVisible();
+      await expect(center.getByText(comment, { exact: true })).toBeVisible();
+
+      workspace.command('POST', `${endpoint}/${actionId}/close`, ({ body }) => {
+        expect(body).toEqual({ resolution: 'manual', note });
+        action = { ...action!, status: 'completed', closed_at: timestamp, outcome_snapshot: { best_score: 40 }, resolution: 'manual', resolution_note: note };
+        return { json: action };
+      });
+      await center.getByRole('button', { name: 'Record outcome' }).click();
+      await center.getByLabel('How it ended').selectOption('manual');
+      await center.getByLabel('Outcome explanation').fill(note);
+      await center.getByRole('button', { name: 'Close action' }).click();
+      await expect(center.getByText('Open: 0', { exact: true })).toBeVisible();
+      await page.reload();
+      await expect(attention).toContainText('Required quiz not passed');
+      await expect(center.getByText('Open: 0', { exact: true })).toBeVisible();
+      await expect(center.getByRole('button', { name: 'Record outcome' })).toHaveCount(0);
+      info.annotations.push({ type: 'closed-action-outcome', description: `Resolution note visible: ${await center.getByText(note, { exact: true }).isVisible()}` });
     });
 
     if (viewport.width === 1440 || viewport.width === 390) test('employee card restores an exact historical enrollment, answers, PDF and journal context', async ({ page, workspace }, info) => {
@@ -555,7 +623,12 @@ for (const viewport of [
         certificate_id: certificateId, certificate_number: 'QA-ARCHIVED', certificate_status: 'expired',
       };
       const active = { ...selected, content_release_version: 3, enrollment_id: trainingRows[100].enrollment_id, certificate_number: 'QA-CURRENT' };
-      const journalRows = [...trainingRows.slice(0, 101), selected];
+      const following = {
+        ...trainingRows[100], full_name: 'Synthetic employee 103',
+        user_id: '71000000-0000-4000-8000-000000000303',
+        enrollment_id: '71000000-0000-4000-8000-000000000403',
+      };
+      const journalRows = [...trainingRows.slice(0, 101), selected, following];
       workspace.onGet('/v1/admin/training-log', ({ url }) => {
         const scoped = url.searchParams.get('user_id') === selected.user_id;
         const enrollmentId = url.searchParams.get('enrollment_id');
@@ -597,11 +670,30 @@ for (const viewport of [
       });
       const journal = '/training-log?history=true&journal_page=2';
       await page.goto(journal);
-      await page.getByRole('button', { name: /Synthetic employee 102 Synthetic workplace safety/ }).click();
-      await page.getByRole('link', { name: selected.full_name, exact: true }).click();
-      await expect(page).toHaveURL(/journal_page=2.*employee_card=.*card_enrollment=/);
-      await page.reload();
+      const row = page.getByRole('button', { name: /Synthetic employee 102 Synthetic workplace safety/ });
+      const employeeLink = page.getByRole('link', { name: selected.full_name, exact: true });
       const card = page.getByRole('dialog', { name: 'Employee record' });
+      await row.click();
+      await employeeLink.scrollIntoViewIfNeeded();
+      const scrollPosition = await page.evaluate(() => window.scrollY);
+      await employeeLink.press('Enter');
+      await expect(page).toHaveURL(/journal_page=2.*employee_card=.*card_enrollment=/);
+      await card.getByRole('button', { name: 'Back to training log' }).click();
+      await expect(page).toHaveURL(appOrigin + journal);
+      await expect(row).toBeFocused();
+      await expect.poll(() => page.evaluate((top) => Math.abs(window.scrollY - top), scrollPosition)).toBeLessThanOrEqual(2);
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: /Synthetic employee 103 Synthetic workplace safety/ })).toBeFocused();
+
+      await employeeLink.click();
+      await expect(card).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(appOrigin + journal);
+      await expect(row).toBeFocused();
+
+      await employeeLink.click();
+      await expect(card).toBeVisible();
+      await page.reload();
       await expect(card.getByText('QA-ARCHIVED', { exact: true })).toBeVisible();
       await expect(card.getByText('Revision 2', { exact: true })).toBeVisible();
       await expect(card.getByText('Revision 3', { exact: true })).toHaveCount(0);
@@ -637,7 +729,8 @@ for (const viewport of [
       await noPageOverflow(page);
       await card.getByRole('button', { name: 'Back to training log' }).click();
       await expect(page).toHaveURL(appOrigin + journal);
-      await expect(page.getByRole('button', { name: /Synthetic employee 102 Synthetic workplace safety/ })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByRole('region', { name: 'Training records', exact: true })).toBeFocused();
+      await expect(row).toHaveAttribute('aria-pressed', 'true');
       await page.locator('#lang-select').selectOption('ru');
       await page.getByRole('link', { name: selected.full_name, exact: true }).click();
       const russianCard = page.getByRole('dialog', { name: 'Карточка сотрудника' });
@@ -646,8 +739,18 @@ for (const viewport of [
       await russianCard.getByRole('button', { name: 'Назад в журнал' }).click();
       await page.locator('#lang-select').selectOption('kk');
       await page.getByRole('link', { name: selected.full_name, exact: true }).click();
-      await expect(page.getByRole('dialog', { name: 'Қызметкер карточкасы' })
-        .getByRole('button', { name: 'Сертификаттың PDF файлын жүктеу' })).toBeVisible();
+      const kazakhCard = page.getByRole('dialog', { name: 'Қызметкер карточкасы' });
+      await expect(kazakhCard.getByRole('button', { name: 'Сертификаттың PDF файлын жүктеу' })).toBeVisible();
+      await kazakhCard.getByRole('button', { name: 'Журналға қайту' }).click();
+
+      await page.locator('#lang-select').selectOption('en');
+      await page.getByRole('button', { name: 'Full table', exact: true }).click();
+      const table = viewport.width < 1024 ? page.getByTestId('training-log-mobile-list') : page.locator('.training-log-table-scroll');
+      const tableLink = table.getByRole('link', { name: selected.full_name, exact: true });
+      await tableLink.click();
+      await card.getByRole('button', { name: 'Back to training log' }).click();
+      await expect(tableLink).toBeFocused();
+      await expect(page).toHaveURL(appOrigin + journal);
     });
 
     test('training log keeps restricted scope, current/history filters and whole-filter CSV at both sizes', async ({ page, workspace }, info) => {

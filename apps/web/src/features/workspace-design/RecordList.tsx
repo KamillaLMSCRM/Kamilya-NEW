@@ -42,7 +42,7 @@ export function RecordList<T>({ records, getId, title, description, status, deta
         const active = getId(selected) === id;
         return <li key={id} className="flex min-w-0 items-center">
           {selection?.(record)}
-          <button type="button" aria-pressed={active} aria-controls={detailId}
+          <button type="button" data-record-id={id} aria-pressed={active} aria-controls={detailId}
             className={`flex min-h-14 w-full min-w-0 items-center gap-3 border-l-[3px] px-3 py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-ring ${active ? 'border-primary bg-primary/5' : 'border-transparent hover:bg-muted/50'}`}
             onClick={(event) => {
               setSelectedId(id);

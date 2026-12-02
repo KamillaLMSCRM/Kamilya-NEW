@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEventHandler } from 'react';
 import { AlertTriangle, CheckCircle2, ClipboardList, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -217,6 +217,7 @@ export function LearningActionCenter({
   courseCatalogTruncated = false,
   onSelectCourse,
   employeeCardHref,
+  onEmployeeCardOpen,
 }: {
   courseId?: string;
   focus?: ActionFocus;
@@ -228,6 +229,7 @@ export function LearningActionCenter({
   courseCatalogTruncated?: boolean;
   onSelectCourse?: (courseId: string) => void;
   employeeCardHref?: (userId: string, enrollmentId: string) => string;
+  onEmployeeCardOpen?: MouseEventHandler<HTMLAnchorElement>;
 }) {
   const user = useAuthStore((state) => state.user);
   const lang = useLanguageStore((state) => state.lang);
@@ -423,6 +425,7 @@ export function LearningActionCenter({
             </div>
             <div className="mt-2 flex flex-wrap gap-x-4 text-sm">
               <Link className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline" scroll={!employeeCardHref}
+                onClick={employeeCardHref ? onEmployeeCardOpen : undefined}
                 href={employeeCardHref?.(item.user_id, item.enrollment_id) ?? `/training-log?enrollment_id=${encodeURIComponent(item.enrollment_id)}&course_id=${encodeURIComponent(item.course_id)}`}>
                 {employeeCardHref ? m.employeeCard : m.journal}
               </Link>

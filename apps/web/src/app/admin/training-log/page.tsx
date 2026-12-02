@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -370,15 +370,6 @@ export default function AdminTrainingLogPage() {
   ), [isMethodologist, page?.items]);
   const signedScanLedgers = useSignedScanLedgers(signedScanEventIds, Boolean(isMethodologist && accessToken));
 
-  // Auth gate: training-log is admin/HR work, not student work.
-  if (user && !canAccessRoute(user.role, '/admin/training-log')) {
-    return (
-      <div className="p-8 text-center text-muted-foreground">
-        {t('trainingLog.forbidden')}
-      </div>
-    );
-  }
-
   const total = page?.total ?? 0;
   const items = page?.items ?? [];
   const visibleCourseCatalog = courseCatalogScopeKey === courseCatalogIdentityKey
@@ -402,13 +393,73 @@ export default function AdminTrainingLogPage() {
     }), { scroll: false });
   };
   const employeeCard = canInspectLearning ? browserState.employeeCard : undefined;
+  const journalRecords = useRef<HTMLDivElement>(null);
+  const cardOrigin = useRef<{
+    href: string;
+    link: HTMLAnchorElement;
+    inRecords: boolean;
+    scroll: { top: number; left: number };
+  } | null>(null);
+  const previousCard = useRef<{ href: string; journalHref: string; enrollmentId: string; actor: string } | null>(null);
+  const journalHref = buildTrainingLogBrowserHref({ ...browserState, employeeCard: undefined });
+  const cardHref = employeeCard ? buildTrainingLogBrowserHref(browserState) : null;
+  const cardEnrollmentId = employeeCard?.enrollmentId;
   const employeeCardHref = (userId: string, enrollmentId: string) => buildTrainingLogBrowserHref({
     ...browserState,
     employeeCard: { userId, enrollmentId },
   });
-  const closeEmployeeCard = () => {
-    router.replace(buildTrainingLogBrowserHref({ ...browserState, employeeCard: undefined }), { scroll: false });
+  const rememberEmployeeCardOrigin = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.currentTarget;
+    cardOrigin.current = {
+      href: link.pathname + link.search,
+      link,
+      inRecords: journalRecords.current?.contains(link) ?? false,
+      scroll: { top: window.scrollY, left: window.scrollX },
+    };
   };
+  const closeEmployeeCard = () => {
+    router.replace(journalHref, { scroll: false });
+  };
+
+  useEffect(() => {
+    const closed = previousCard.current;
+    previousCard.current = cardHref && cardEnrollmentId
+      ? { href: cardHref, journalHref, enrollmentId: cardEnrollmentId, actor: courseCatalogIdentityKey }
+      : null;
+    if (cardHref || !closed) return;
+    const origin = cardOrigin.current?.href === closed.href ? cardOrigin.current : null;
+    cardOrigin.current = null;
+    if (closed.journalHref !== journalHref || closed.actor !== courseCatalogIdentityKey) return;
+
+    // Restore after the dialog's own focus and body-scroll cleanup has run.
+    const frame = window.requestAnimationFrame(() => {
+      const records = journalRecords.current;
+      if (!records) return;
+      let target: HTMLElement = records;
+      if (origin) {
+        const rowButton = records.querySelector<HTMLButtonElement>(`[data-record-id="${closed.enrollmentId}"]`);
+        const rowLinks = records.querySelectorAll<HTMLAnchorElement>(`[data-journal-employee-link="${closed.enrollmentId}"]`);
+        const visibleRowLink = Array.from(rowLinks).find((link) => link.getClientRects().length > 0);
+        const visibleActionLink = !origin.inRecords && origin.link.isConnected && origin.link.getClientRects().length > 0;
+        target = visibleActionLink ? origin.link : (rowButton || visibleRowLink || records);
+        if (target !== records) window.scrollTo({ ...origin.scroll, behavior: 'instant' });
+      }
+      target.focus({ preventScroll: true });
+      const bounds = target.getBoundingClientRect();
+      if (bounds.top < 0 || bounds.top >= window.innerHeight) target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [cardEnrollmentId, cardHref, courseCatalogIdentityKey, journalHref]);
+
+  // Auth gate: training-log is admin/HR work, not student work.
+  if (user && !canAccessRoute(user.role, '/admin/training-log')) {
+    return (
+      <div className="p-8 text-center text-muted-foreground">
+        {t('trainingLog.forbidden')}
+      </div>
+    );
+  }
 
   const exportableRows = items.filter((row) => canExportEvidence(row));
   const allExportableSelected = exportableRows.length > 0
@@ -466,7 +517,8 @@ export default function AdminTrainingLogPage() {
         <div>
           <h2 className="font-medium text-foreground">
             {canInspectLearning ? (
-              <Link href={employeeCardHref(row.user_id, row.enrollment_id)} scroll={false} className="inline-flex min-h-11 items-center text-primary hover:underline">
+              <Link href={employeeCardHref(row.user_id, row.enrollment_id)} scroll={false} onClick={rememberEmployeeCardOrigin}
+                data-journal-employee-link={row.enrollment_id} className="inline-flex min-h-11 items-center text-primary hover:underline">
                 {row.full_name}
               </Link>
             ) : row.full_name}
@@ -686,6 +738,7 @@ export default function AdminTrainingLogPage() {
               issueType={browserState.issue_type}
               onClearFocus={clearActionFocus}
               employeeCardHref={employeeCardHref}
+              onEmployeeCardOpen={rememberEmployeeCardOrigin}
               courseCatalog={visibleCourseCatalog}
               courseCatalogLoading={courseCatalogLoading}
               courseCatalogError={courseCatalogError}
@@ -731,6 +784,8 @@ export default function AdminTrainingLogPage() {
         </div>
       </div>
 
+      <div ref={journalRecords} role="region" aria-label={t('trainingLog.recordsLabel')} tabIndex={-1}
+        className="space-y-4 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
       {isMethodologist && !error && items.length > 0 && (
         <Button type="button" variant="outline" aria-pressed={useTable} onClick={() => setUseTable((current) => !current)}>
           {useTable ? (lang === 'kk' ? 'Карточкалар' : lang === 'en' ? 'Record cards' : 'Карточки записей')
@@ -832,7 +887,8 @@ export default function AdminTrainingLogPage() {
                       <td className={`${columnClass.fullName} ${isMethodologist ? 'workspace-ledger-name' : ''}`}>
                         <div className="font-medium text-foreground">
                           {canInspectLearning ? (
-                            <Link href={employeeCardHref(row.user_id, row.enrollment_id)} scroll={false} className="inline-flex min-h-11 items-center text-primary hover:underline">
+                            <Link href={employeeCardHref(row.user_id, row.enrollment_id)} scroll={false} onClick={rememberEmployeeCardOrigin}
+                              data-journal-employee-link={row.enrollment_id} className="inline-flex min-h-11 items-center text-primary hover:underline">
                               {row.full_name}
                             </Link>
                           ) : row.full_name}
@@ -968,6 +1024,7 @@ export default function AdminTrainingLogPage() {
         </CardContent>
       </Card>
       </div>}
+      </div>
       <EvidenceShareDialog
         open={shareEventIds !== null}
         eventIds={shareEventIds || []}

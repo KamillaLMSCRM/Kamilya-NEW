@@ -1953,6 +1953,7 @@
     "accessDenied": "Evidence retention is unavailable"
   },
   "trainingLog": {
+    "recordsLabel": "Training records",
     "history": {"include": "Include historical assignments", "cancelled": "Cancelled history", "superseded": "Superseded history"},
     "title": "Training log",
     "subtitle": "All assignments, progress and certificates in one place — including SCORM.",
