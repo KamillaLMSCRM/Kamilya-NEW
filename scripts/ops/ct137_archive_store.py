@@ -14,8 +14,8 @@ from pathlib import Path
 
 ARCHIVE_HOST = "173.249.51.164"
 ARCHIVE_IDENTITY = "vmi3311535"
+ARCHIVE_SSH_ALIAS = "kamilya-dev-vps"
 ARCHIVE_ROOT = "/opt/kamilya-release-archives"
-CREDENTIALS = Path(r"C:\Kamilya New\Kamilya-NEW\.env")
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 
@@ -38,14 +38,14 @@ def read_settings(path: Path) -> dict[str, str]:
     }
 
 
-def ssh_client(host: str, user: str, password: str):
+def ssh_client(host: str, user: str, password: str | None = None, *, key_filename: str | None = None):
     import paramiko
 
     client = paramiko.SSHClient()
     client.load_host_keys(str(Path.home() / ".ssh" / "known_hosts"))
     client.set_missing_host_key_policy(paramiko.RejectPolicy())
     try:
-        client.connect(host, username=user, password=password, allow_agent=False,
+        client.connect(host, username=user, password=password, key_filename=key_filename, allow_agent=False,
                        look_for_keys=False, timeout=15, banner_timeout=15, auth_timeout=15)
     except Exception:
         client.close()
@@ -184,7 +184,25 @@ sha256sum -- {path}
 
 
 def connect_archive():
-    return ssh_client(ARCHIVE_HOST, "root", read_settings(CREDENTIALS)["vps_root_password"])
+    import paramiko
+
+    ssh_dir = (Path.home() / ".ssh").resolve(strict=True)
+    archive = paramiko.SSHConfig.from_path(str(ssh_dir / "config")).lookup(ARCHIVE_SSH_ALIAS)
+    if (
+        archive.get("hostname") != ARCHIVE_HOST
+        or archive.get("user") != "root"
+        or archive.get("port", "22") != "22"
+        or archive.get("identitiesonly") != "yes"
+        or archive.get("stricthostkeychecking") != "yes"
+    ):
+        raise ArchiveError("archive_ssh_alias_mismatch")
+    identity_files = archive.get("identityfile", [])
+    if len(identity_files) != 1:
+        raise ArchiveError("archive_identity_file_ambiguous")
+    identity = Path(identity_files[0]).expanduser().resolve(strict=True)
+    if identity.parent != ssh_dir or not identity.is_file():
+        raise ArchiveError("archive_identity_path_invalid")
+    return ssh_client(ARCHIVE_HOST, "root", key_filename=str(identity))
 
 
 def publish_package(kind: str, sha: str, files: dict[str, tuple[Path, str]]) -> dict:

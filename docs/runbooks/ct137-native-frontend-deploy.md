@@ -94,6 +94,8 @@ packages. Archives live in
 The controller uses the pinned SSH host key, checks host identity, and verifies
 the size and SHA-256 of every file on the archive VPS. Existing identical files
 can be reused. A different file at the same path stops the release.
+The archive VPS uses the key configured for the `kamilya-dev-vps` SSH alias.
+The controller validates the alias host, account and key path before connecting.
 `receipt.json` is published last. The release readback preserves the receipt as
 `offhost_archive`. An unavailable VPS or failed verification blocks staging.
 
