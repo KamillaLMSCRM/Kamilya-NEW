@@ -6,7 +6,7 @@ import { toast } from '@/components/ui/Toast';
 import { buildTrainingLogBrowserHref, buildTrainingLogPageQuery } from '@/app/admin/training-log/query';
 import { LearnerAnswers, canUseLearningInsights } from '@/features/learning-insights/LearningInsights';
 import { useLearningInsightsT } from '@/features/learning-insights/i18n';
-import { CompletedEnrollmentActions } from '@/features/learning-actions/CompletedEnrollmentActions';
+import { EnrollmentActions } from '@/features/learning-actions/EnrollmentActions';
 import { EmployeeKnowledgeChecks, useEmployeeKnowledgeCopy } from './EmployeeKnowledgeChecks';
 import Link from 'next/link';
 import { useT } from '@/i18n/useT';
@@ -202,7 +202,7 @@ function AssignmentLearning({ row }: { row: EmployeeEnrollment }) {
   const { t, lang } = useT();
   const copy = useEmployeeLearningCopy();
   const knowledgeCopy = useEmployeeKnowledgeCopy();
-  const canReadActionHistory = useAuthStore((state) => state.user?.role === 'methodologist');
+  const canManageLearningActions = useAuthStore((state) => state.user?.role === 'methodologist');
   const { text } = useLearningInsightsT();
   const answersId = useId();
   const [answersOpen, setAnswersOpen] = useState(false);
@@ -287,7 +287,7 @@ function AssignmentLearning({ row }: { row: EmployeeEnrollment }) {
         {answersOpen && <LearnerAnswers inline enrollmentId={row.enrollment_id} />}
       </div>
     </div>
-    {canReadActionHistory && <CompletedEnrollmentActions enrollmentId={row.enrollment_id} />}
+    {canManageLearningActions && <EnrollmentActions enrollmentId={row.enrollment_id} />}
     {row.evidence_events?.length ? (
       <section className="space-y-2 border-t border-border pt-3 text-sm">
         <h5 className="font-semibold">{t('trainingLog.table.evidence')}</h5>

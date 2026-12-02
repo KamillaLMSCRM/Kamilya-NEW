@@ -24,6 +24,7 @@ from app.modules.learning_actions.schemas import (
     LearningActionList,
     LearningActionRecord,
     LearningActionSummary,
+    OpenEnrollmentAction,
     TrainingActionSuggestion,
     WeakQuestionSuggestion,
 )
@@ -143,6 +144,45 @@ async def _get_enrollment_row(
     return page.items[0] if page.items else None
 
 
+async def _require_enrollment_action_scope(
+    db: AsyncSession, tenant_id: UUID, enrollment_id: UUID, responsible_user_ids: frozenset[UUID] | None
+) -> None:
+    row = await _get_enrollment_row(
+        db, tenant_id=tenant_id, enrollment_id=enrollment_id, history=True, responsible_user_ids=responsible_user_ids
+    )
+    if row is None:
+        raise LearningActionNotFoundError("Enrollment occurrence not found")
+
+
+def _enrollment_action_conditions(tenant_id: UUID, enrollment_id: UUID):
+    return (
+        LearningAction.tenant_id == tenant_id,
+        LearningAction.target_type == "enrollment",
+        LearningAction.enrollment_id == enrollment_id,
+    )
+
+
+async def list_open_enrollment_actions(
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    enrollment_id: UUID,
+    responsible_user_ids: frozenset[UUID] | None,
+) -> list[OpenEnrollmentAction]:
+    await _require_enrollment_action_scope(db, tenant_id, enrollment_id, responsible_user_ids)
+    statement = (
+        select(
+            LearningAction.id, LearningAction.action_type, LearningAction.issue_type,
+            LearningAction.due_at, LearningAction.comment,
+            func.nullif(func.btrim(func.concat_ws(" ", User.first_name, User.last_name)), "").label("owner_name"),
+        )
+        .outerjoin(User, (User.id == LearningAction.owner_id) & (User.tenant_id == tenant_id))
+        .where(*_enrollment_action_conditions(tenant_id, enrollment_id), LearningAction.status == "open")
+        .order_by(LearningAction.due_at.asc().nulls_last(), LearningAction.created_at.desc(), LearningAction.id)
+    )
+    return [OpenEnrollmentAction.model_validate(row) for row in (await db.execute(statement)).mappings()]
+
+
 async def list_completed_enrollment_actions(
     db: AsyncSession,
     *,
@@ -152,19 +192,10 @@ async def list_completed_enrollment_actions(
     cursor: UUID | None,
     limit: int,
 ) -> CompletedEnrollmentActionsPage:
-    row = await _get_enrollment_row(
-        db, tenant_id=tenant_id, enrollment_id=enrollment_id, history=True, responsible_user_ids=responsible_user_ids
+    await _require_enrollment_action_scope(db, tenant_id, enrollment_id, responsible_user_ids)
+    query = select(LearningAction).where(
+        *_enrollment_action_conditions(tenant_id, enrollment_id), LearningAction.status == "completed"
     )
-    if row is None:
-        raise LearningActionNotFoundError("Enrollment occurrence not found")
-
-    scope = (
-        LearningAction.tenant_id == tenant_id,
-        LearningAction.target_type == "enrollment",
-        LearningAction.enrollment_id == enrollment_id,
-        LearningAction.status == "completed",
-    )
-    query = select(LearningAction).where(*scope)
     if cursor is not None:
         boundary = await db.scalar(query.where(LearningAction.id == cursor))
         if boundary is None:
@@ -506,16 +537,19 @@ async def close_learning_action(
     action_id: UUID,
     resolution: str,
     note: str | None,
+    enrollment_id: UUID | None = None,
+    responsible_user_ids: frozenset[UUID] | None = None,
 ) -> LearningActionRecord:
+    statement = select(LearningAction).where(LearningAction.id == action_id, LearningAction.tenant_id == tenant_id)
+    if enrollment_id is not None:
+        await _require_enrollment_action_scope(db, tenant_id, enrollment_id, responsible_user_ids)
+        statement = statement.where(*_enrollment_action_conditions(tenant_id, enrollment_id))
+
     try:
         validate_close_request(resolution=resolution, note=note)  # type: ignore[arg-type]
     except LearningActionValidationError as exc:
         raise LearningActionConflictError(str(exc)) from exc
-    action = await db.scalar(
-        select(LearningAction)
-        .where(LearningAction.id == action_id, LearningAction.tenant_id == tenant_id)
-        .with_for_update()
-    )
+    action = await db.scalar(statement.with_for_update())
     if action is None:
         raise LearningActionNotFoundError("Action not found")
     if action.status != "open":

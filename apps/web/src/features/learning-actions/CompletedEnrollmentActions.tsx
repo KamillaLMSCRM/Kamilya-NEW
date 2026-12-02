@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui';
 import { useT } from '@/i18n/useT';
 import { getCompletedEnrollmentActions } from './api';
-import { getLearningActionCopy } from './LearningActionCenter';
+import { getLearningActionCopy } from './copy';
 import type { CompletedEnrollmentActionsPage } from './types';
 
-export function CompletedEnrollmentActions({ enrollmentId }: { enrollmentId: string }) {
+export function CompletedEnrollmentActions({ enrollmentId, refresh }: { enrollmentId: string; refresh: number }) {
   const { t, lang } = useT();
   const actionCopy = getLearningActionCopy(lang);
+  const details = useRef<HTMLDetailsElement>(null);
+  const summary = useRef<HTMLElement>(null);
   const [page, setPage] = useState<CompletedEnrollmentActionsPage>();
   const [request, setRequest] = useState<{ cursor: string | null }>();
   const [loading, setLoading] = useState(false);
@@ -20,6 +22,16 @@ export function CompletedEnrollmentActions({ enrollmentId }: { enrollmentId: str
     setError(false);
     setRequest({ cursor });
   };
+
+  useEffect(() => {
+    if (!refresh || !details.current) return;
+    setLoading(true);
+    setError(false);
+    setPage(undefined);
+    setRequest({ cursor: null });
+    details.current.open = true;
+    summary.current?.focus();
+  }, [refresh]);
 
   useEffect(() => {
     if (!request) return;
@@ -36,10 +48,10 @@ export function CompletedEnrollmentActions({ enrollmentId }: { enrollmentId: str
     return () => controller.abort();
   }, [enrollmentId, request]);
 
-  return <details className="space-y-2 border-t border-border pt-3" onToggle={(event) => {
+  return <details ref={details} className="space-y-2 border-t border-border pt-3" onToggle={(event) => {
     if (event.currentTarget.open && !request) load(null);
   }}>
-    <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">
+    <summary ref={summary} className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">
       {t('trainingLog.completedActions.title')}
     </summary>
     {page?.items.length ? <ul className="space-y-2">

@@ -5,9 +5,23 @@ import type {
   LearningAction,
   LearningActionCenterPayload,
   LearningActionResolution,
+  OpenEnrollmentAction,
 } from './types';
 
 const BASE = '/v1/admin/learning-actions';
+
+export async function getOpenEnrollmentActions(enrollmentId: string, signal: AbortSignal) {
+  const response = await api.get<OpenEnrollmentAction[]>(
+    `${BASE}/enrollments/${encodeURIComponent(enrollmentId)}/open`, { signal },
+  );
+  return response.data;
+}
+
+export async function closeEnrollmentAction(
+  enrollmentId: string, id: string, resolution: LearningActionResolution, note: string | null,
+) {
+  await api.post(`${BASE}/enrollments/${encodeURIComponent(enrollmentId)}/${encodeURIComponent(id)}/close`, { resolution, note });
+}
 
 export async function getCompletedEnrollmentActions(enrollmentId: string, cursor: string | null, signal: AbortSignal) {
   const response = await api.get<CompletedEnrollmentActionsPage>(

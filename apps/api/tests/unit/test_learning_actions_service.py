@@ -14,6 +14,51 @@ from app.modules.learning_actions.schemas import LearningActionCreate
 
 
 @pytest.mark.asyncio
+async def test_open_actions_return_only_the_exact_assignment(monkeypatch):
+    tenant, enrollment, employee, action = (uuid4() for _ in range(4))
+    scope = frozenset({employee})
+    row = dict(id=action, action_type="manual_review", issue_type="overdue", owner_name="Test Owner",
+               due_at=None, comment="Check the procedure")
+    db = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(mappings=lambda: [row])))
+    load = AsyncMock(return_value=SimpleNamespace(enrollment_id=enrollment))
+    monkeypatch.setattr(service, "_get_enrollment_row", load)
+
+    results = await service.list_open_enrollment_actions(
+        db, tenant_id=tenant, enrollment_id=enrollment, responsible_user_ids=scope
+    )
+
+    assert [x.model_dump() for x in results] == [row]
+    load.assert_awaited_once_with(db, tenant_id=tenant, enrollment_id=enrollment, history=True, responsible_user_ids=scope)
+    stmt = db.execute.await_args.args[0].compile(dialect=postgresql.dialect())
+    assert {tenant, enrollment, "enrollment", "open"} <= set(stmt.params.values())
+    assert "learning_actions.enrollment_id =" in str(stmt) and "users.tenant_id =" in str(stmt)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("can_see_assignment", [True, False])
+async def test_close_from_card_refuses_out_of_scope_or_other_assignment(monkeypatch, can_see_assignment):
+    tenant, enrollment, actor, action = (uuid4() for _ in range(4))
+    load = AsyncMock(return_value=SimpleNamespace(enrollment_id=enrollment) if can_see_assignment else None)
+    monkeypatch.setattr(service, "_get_enrollment_row", load)
+    db = SimpleNamespace(scalar=AsyncMock(return_value=None), add=MagicMock(), flush=AsyncMock())
+
+    with pytest.raises(service.LearningActionNotFoundError):
+        await service.close_learning_action(
+            db, tenant_id=tenant, actor_id=actor, action_id=action, resolution="manual", note="Confirmed",
+            enrollment_id=enrollment, responsible_user_ids=frozenset({actor}),
+        )
+
+    if can_see_assignment:
+        statement = db.scalar.await_args.args[0].compile(dialect=postgresql.dialect())
+        assert {tenant, enrollment, action, "enrollment"} <= set(statement.params.values())
+        assert "FOR UPDATE" in str(statement) and "learning_actions.enrollment_id =" in str(statement)
+    else:
+        db.scalar.assert_not_awaited()
+    db.add.assert_not_called()
+    db.flush.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_completed_history_keeps_occurrence_scope_and_stable_cursor(monkeypatch):
     tenant_id, enrollment_id, employee_id, cursor, first_id, extra_id = (uuid4() for _ in range(6))
     now = datetime.now(UTC)

@@ -36,6 +36,10 @@ export interface LearningAction {
   closed_at: string | null;
 }
 
+export type OpenEnrollmentAction = Pick<LearningAction, 'id' | 'action_type' | 'issue_type' | 'due_at' | 'comment'> & {
+  owner_name: string | null;
+};
+
 export interface CompletedEnrollmentActionsPage {
   items: Array<Pick<LearningAction, 'id' | 'action_type' | 'resolution_note'> & {
     closed_at: string;

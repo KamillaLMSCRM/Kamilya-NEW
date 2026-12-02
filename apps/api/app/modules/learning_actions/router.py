@@ -15,6 +15,7 @@ from app.modules.learning_actions.schemas import (
     LearningActionCreate,
     LearningActionList,
     LearningActionRecord,
+    OpenEnrollmentAction,
 )
 from app.modules.learning_actions.service import (
     LearningActionConflictError,
@@ -23,6 +24,7 @@ from app.modules.learning_actions.service import (
     create_learning_action,
     list_completed_enrollment_actions,
     list_learning_actions,
+    list_open_enrollment_actions,
 )
 from app.modules.training_responsibility import resolve_reporting_scope
 from app.modules.training_responsibility.policy import ReportingScopeMode
@@ -36,6 +38,11 @@ def _tenant_id_or_403(user: User) -> UUID:
     if user.tenant_id is None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Learning actions requires a tenant context")
     return UUID(str(user.tenant_id))
+
+
+async def _responsible_user_ids(db: AsyncSession, tenant_id: UUID, user: User) -> frozenset[UUID] | None:
+    scope = await resolve_reporting_scope(db, tenant_id, user_id=cast(UUID, user.id), role=cast(str, user.role))
+    return scope.user_ids if scope.mode is ReportingScopeMode.RESTRICTED else None
 
 
 def _service_error(exc: Exception) -> HTTPException:
@@ -63,6 +70,42 @@ async def get_learning_actions(
         raise _service_error(exc) from exc
 
 
+@router.get("/enrollments/{enrollment_id}/open", response_model=list[OpenEnrollmentAction])
+async def get_open_enrollment_actions(
+    response: Response, db: DbSession, user: Methodologist, enrollment_id: UUID
+) -> list[OpenEnrollmentAction]:
+    response.headers["Cache-Control"] = "no-store"
+    tenant_id = _tenant_id_or_403(user)
+    try:
+        return await list_open_enrollment_actions(
+            db, tenant_id=tenant_id, enrollment_id=enrollment_id,
+            responsible_user_ids=await _responsible_user_ids(db, tenant_id, user),
+        )
+    except LearningActionNotFoundError as exc:
+        raise _service_error(exc) from exc
+
+
+@router.post("/enrollments/{enrollment_id}/{action_id}/close", status_code=status.HTTP_204_NO_CONTENT)
+async def post_close_enrollment_action(
+    body: LearningActionClose, db: DbSession, user: Methodologist, enrollment_id: UUID, action_id: UUID
+) -> Response:
+    tenant_id = _tenant_id_or_403(user)
+    try:
+        await close_learning_action(
+            db,
+            tenant_id=tenant_id,
+            actor_id=None if getattr(user, "is_impersonating", False) else UUID(str(user.id)),
+            action_id=action_id,
+            resolution=body.resolution,
+            note=body.note,
+            enrollment_id=enrollment_id,
+            responsible_user_ids=await _responsible_user_ids(db, tenant_id, user),
+        )
+    except (LearningActionNotFoundError, LearningActionConflictError) as exc:
+        raise _service_error(exc) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/enrollments/{enrollment_id}/completed", response_model=CompletedEnrollmentActionsPage)
 async def get_completed_enrollment_actions(
     response: Response,
@@ -74,13 +117,12 @@ async def get_completed_enrollment_actions(
 ) -> CompletedEnrollmentActionsPage:
     response.headers["Cache-Control"] = "no-store"
     tenant_id = _tenant_id_or_403(user)
-    scope = await resolve_reporting_scope(db, tenant_id, user_id=cast(UUID, user.id), role=cast(str, user.role))
     try:
         return await list_completed_enrollment_actions(
             db,
             tenant_id=tenant_id,
             enrollment_id=enrollment_id,
-            responsible_user_ids=scope.user_ids if scope.mode is ReportingScopeMode.RESTRICTED else None,
+            responsible_user_ids=await _responsible_user_ids(db, tenant_id, user),
             cursor=cursor,
             limit=limit,
         )

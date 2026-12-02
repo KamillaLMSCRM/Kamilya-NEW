@@ -97,6 +97,15 @@ class LearningActionRecord(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class OpenEnrollmentAction(BaseModel):
+    id: UUID
+    action_type: ActionType
+    issue_type: IssueType
+    owner_name: str | None
+    due_at: datetime | None
+    comment: str | None
+
+
 class CompletedEnrollmentAction(BaseModel):
     id: UUID
     action_type: ActionType

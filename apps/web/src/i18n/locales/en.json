@@ -1953,6 +1953,7 @@
     "accessDenied": "Evidence retention is unavailable"
   },
   "trainingLog": {
+    "openActions": {"title": "Actions in progress", "owner": "Owner", "unknownOwner": "Unspecified", "error": "Could not load open actions.", "empty": "There are no open actions for this assignment."},
     "completedActions": {"title": "Completed actions", "closedOn": "Completed on {date}", "empty": "This assignment has no completed actions yet.", "error": "Could not load completed actions.", "more": "Show more"},
     "recordsLabel": "Training records",
     "history": {"include": "Include historical assignments", "cancelled": "Cancelled history", "superseded": "Superseded history"},

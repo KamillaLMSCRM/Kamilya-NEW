@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
 
+import { EnrollmentActions } from '@/features/learning-actions/EnrollmentActions';
 import { LearningActionCenter } from '@/features/learning-actions/LearningActionCenter';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
@@ -262,5 +263,40 @@ describe('learning action center', () => {
       question_key: questionKey,
       issue_type: 'weak_question',
     })));
+  });
+});
+
+describe('assignment actions in the employee record', () => {
+  it('closes the exact action, refreshes its history and isolates another assignment', async () => {
+    apiMock.get.mockResolvedValueOnce({ data: [{
+      id: 'action-1', action_type: 'manual_review', issue_type: 'overdue',
+      owner_name: 'Synthetic owner', due_at: '2026-12-02T12:00:00Z', comment: 'First assignment only',
+    }] }).mockResolvedValueOnce({ data: { items: [{
+      id: 'action-1', action_type: 'manual_review', closed_at: '2026-12-02T11:00:00Z',
+      resolution: 'manual', resolution_note: 'Reviewed this assignment only',
+    }], next_cursor: null } }).mockResolvedValueOnce({ data: [{
+      id: 'action-2', action_type: 'reminder', issue_type: 'overdue',
+      owner_name: 'Synthetic owner', due_at: null, comment: 'Second assignment only',
+    }] });
+    const { rerender } = render(<EnrollmentActions key="one" enrollmentId="enrollment-1" />);
+    expect(await screen.findByText('First assignment only')).toBeVisible();
+    expect(screen.getByText('Synthetic owner')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Record outcome|Зафиксировать результат|Нәтижені тіркеу/ }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'manual' } });
+    const confirm = screen.getByRole('button', { name: /Close action|Закрыть действие|Әрекетті жабу/ });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Reviewed this assignment only' } });
+    fireEvent.click(confirm);
+
+    expect(await screen.findByText('Reviewed this assignment only', { selector: 'p' })).toBeVisible();
+    expect(screen.queryByText('First assignment only')).not.toBeInTheDocument();
+    expect(apiMock.post).toHaveBeenCalledWith('/v1/admin/learning-actions/enrollments/enrollment-1/action-1/close', {
+      resolution: 'manual', note: 'Reviewed this assignment only',
+    });
+
+    rerender(<EnrollmentActions key="two" enrollmentId="enrollment-2" />);
+    expect(await screen.findByText('Second assignment only')).toBeVisible();
+    expect(screen.queryByText('Reviewed this assignment only')).not.toBeInTheDocument();
+    expect(apiMock.get).toHaveBeenLastCalledWith('/v1/admin/learning-actions/enrollments/enrollment-2/open', expect.any(Object));
   });
 });
