@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Button, Badge } from '@/components/ui';
+import { buttonVariants } from '@/components/ui/button';
 import { useAuthStore } from '@/store/authStore';
 import { useT } from '@/i18n/useT';
 import { CheckCircle2 } from 'lucide-react';
@@ -100,7 +101,7 @@ function ScopedMyCourses() {
                   : 'bg-muted text-muted-foreground hover:bg-muted/70'
               }`}
             >
-              {f === 'all' ? t('common.all') : f === 'active' ? t('student.inProgress') : t('student.completed')}
+              {f === 'all' ? t('common.all') : f === 'active' ? t('student.unfinished') : t('student.completed')}
             </button>
           ))}
         </div>
@@ -111,7 +112,7 @@ function ScopedMyCourses() {
         <WorkspaceEmpty title={filter === 'all'
               ? t('student.noCourses')
               : filter === 'active'
-              ? t('student.inProgress') + ' — ' + t('common.none')
+              ? t('student.unfinished') + ' — ' + t('common.none')
                : t('student.completed') + ' — ' + t('common.none')} />
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -144,15 +145,15 @@ function ScopedMyCourses() {
                   </div>
                 </div>
 
-                <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-4 [&_button]:h-auto [&_button]:min-h-11 [&_button]:py-2 [&_button]:whitespace-normal">
-                  {course.can_resume === false ? <p role="status" className="text-sm text-muted-foreground">{copy.assignmentAccessRequired}</p> : <Link href={safeResumeHref(course)} className="flex-1">
-                    <Button variant="outline" className="w-full" size="sm">
+                <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                  {course.can_resume === false ? <p role="status" className="text-sm text-muted-foreground">{copy.assignmentAccessRequired}</p> : (
+                    <Link href={safeResumeHref(course)} className={buttonVariants({ variant: 'outline', size: 'sm', className: '!h-auto min-h-11 min-w-0 flex-1 whitespace-normal py-2 text-center' })}>
                       {course.enrollment_status === 'completed' ? t('courses.viewResult') : course.progress_percent === 0 ? t('courses.startCourse') : t('courses.continueCourse')}
-                    </Button>
-                  </Link>}
+                    </Link>
+                  )}
                   {course.enrollment_status === 'completed' && (
-                    <Link href="/certificates">
-                      <Button size="sm">{t('courses.viewCertificate')}</Button>
+                    <Link href="/certificates" className={buttonVariants({ size: 'sm', className: '!h-auto min-h-11 whitespace-normal py-2 text-center' })}>
+                      {t('courses.viewCertificate')}
                     </Link>
                   )}
                 </div>

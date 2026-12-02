@@ -26,31 +26,43 @@ describe('superadmin landing onboarding state', () => {
 
   it('does not flash first-tenant onboarding while loading or after tenants load', async () => {
     let resolve: () => void = () => {};
-    apiMock.get.mockImplementation(() => new Promise<{ data: { tenants: typeof tenant[] } }>((done) => {
-      resolve = () => done({ data: { tenants: [tenant] } });
+    apiMock.get.mockImplementation(() => new Promise<{ data: { tenants: typeof tenant[]; total: number } }>((done) => {
+      resolve = () => done({ data: { tenants: [tenant], total: 29 } });
     }));
 
     render(<SuperAdminLanding />);
     expect(screen.queryByText('Запуск первого тенанта')).not.toBeInTheDocument();
 
     resolve();
-    await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('29')).toBeInTheDocument());
+    expect(screen.getByText('Тенанты в списке: 1')).toBeInTheDocument();
     expect(screen.queryByText('Запуск первого тенанта')).not.toBeInTheDocument();
   });
 
   it('shows first-tenant onboarding only after a successful empty response', async () => {
-    apiMock.get.mockResolvedValue({ data: { tenants: [] } });
+    apiMock.get.mockResolvedValue({ data: { tenants: [], total: 0 } });
 
     render(<SuperAdminLanding />);
     expect(await screen.findByText('Запуск первого тенанта')).toBeInTheDocument();
+    expect(screen.getByText('0')).toBeInTheDocument();
   });
 
   it('does not present a failed request as an empty platform', async () => {
     apiMock.get.mockRejectedValue(new Error('HTTP 503'));
 
     render(<SuperAdminLanding />);
-    await screen.findByText('0');
+    await screen.findByRole('alert');
+    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
     expect(screen.queryByText('Запуск первого тенанта')).not.toBeInTheDocument();
+  });
+
+  it('labels a preview when the total is unavailable', async () => {
+    apiMock.get.mockResolvedValue({ data: { tenants: [tenant] } });
+    render(<SuperAdminLanding />);
+
+    expect(await screen.findByText('Тенанты в списке: 1')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
   });
 
   it('keeps tenant detail controls associated with their visible labels', () => {

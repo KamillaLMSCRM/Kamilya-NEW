@@ -18,7 +18,7 @@ vi.mock('@/i18n/useT', () => ({
       'common.loadFailed': 'Could not load courses',
       'common.retry': 'Retry',
       'student.enrolledCourses': 'My courses',
-      'student.inProgress': 'In progress',
+      'student.unfinished': 'Not completed',
       'student.completed': 'Completed',
       'student.noCourses': 'No assigned courses',
       'courses.startCourse': 'Start course',
@@ -60,10 +60,12 @@ describe('my courses student role contract', () => {
     expect(await screen.findByRole('link', { name: 'View result' })).toHaveAttribute('href', `/courses/${assignedCourse.course_id}`);
     expect(screen.getByRole('link', { name: 'View certificate' })).toHaveAttribute('href', '/certificates');
     expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'In progress' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Not completed' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Completed' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'View all courses' })).not.toBeInTheDocument();
     expect(screen.queryByText('Available courses')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View result' }).querySelector('button')).toBeNull();
+    expect(screen.getByRole('link', { name: 'View certificate' }).querySelector('button')).toBeNull();
   });
 
   it('wraps the mobile header filters instead of allowing horizontal overflow', async () => {
@@ -133,8 +135,22 @@ describe('my courses student role contract', () => {
     expect(screen.getByText('Срок прошёл')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Continue course' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Continue course' })).toHaveAttribute('href', `/courses/${assignedCourse.course_id}?lessonId=123e4567-e89b-42d3-a456-426614174001`);
-    fireEvent.click(screen.getByRole('button', { name: 'In progress' }));
-    expect(screen.getByRole('button', { name: 'In progress' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Not completed' }));
+    expect(screen.getByRole('button', { name: 'Not completed' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('includes new and started assignments in the unfinished filter', async () => {
+    apiMock.get.mockResolvedValue({ data: { enrolled_courses: [
+      assignedCourse,
+      { ...assignedCourse, enrollment_id: 'new', title: 'New assignment', enrollment_status: 'not_started', progress_percent: 0 },
+      { ...assignedCourse, enrollment_id: 'started', title: 'Started assignment', enrollment_status: 'in_progress', progress_percent: 50 },
+    ] } });
+    render(<MyCoursesPage />);
+    await screen.findByText('New assignment');
+    fireEvent.click(screen.getByRole('button', { name: 'Not completed' }));
+    expect(screen.getByText('New assignment')).toBeInTheDocument();
+    expect(screen.getByText('Started assignment')).toBeInTheDocument();
+    expect(screen.queryByText(assignedCourse.title)).not.toBeInTheDocument();
   });
 
   it('clears visible courses immediately when the actor or tenant scope changes', async () => {

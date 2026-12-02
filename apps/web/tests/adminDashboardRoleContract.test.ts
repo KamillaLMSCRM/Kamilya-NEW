@@ -1,11 +1,34 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import AdminDashboardPage from '@/app/admin/page';
 import { getNavigationRoutes } from '@/lib/routeRegistry';
+import { useAuthStore } from '@/store/authStore';
+
+vi.mock('@/components/admin/OnboardingChecklist', () => ({ OnboardingChecklist: () => null }));
 
 const source = readFileSync(resolve(process.cwd(), 'src/app/admin/page.tsx'), 'utf8');
 
 describe('tenant admin dashboard role contract', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('distinguishes a failed preview from an empty team and can retry', async () => {
+    const request = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ users: [] }) });
+    vi.stubGlobal('fetch', request);
+    useAuthStore.setState({ accessToken: 'team-preview-token' });
+    render(createElement(AdminDashboardPage));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить системную команду.');
+    expect(screen.queryByText('В системной команде пока нет пользователей.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(await screen.findByText('В системной команде пока нет пользователей.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
   it('does not request or render learning-management dashboard data', () => {
     expect(source).not.toContain('/v1/admin/stats');
     expect(source).toContain('OnboardingChecklist');

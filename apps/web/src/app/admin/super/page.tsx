@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, Button, Badge } from '@/components/ui';
+import { LoadError } from '@/components/ui/LoadError';
 import { useAuthStore } from '@/store/authStore';
 import { useT } from '@/i18n/useT';
-import { toast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 
 interface TenantSummary {
@@ -21,8 +21,10 @@ export default function SuperAdminLanding() {
   const { t } = useT();
   const token = useAuthStore((s) => s.accessToken);
   const [tenants, setTenants] = useState<TenantSummary[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const planLabel = (plan: string) => {
     const translated = t(`superadmin.plans.${plan}` as any);
     return translated === `superadmin.plans.${plan}` ? plan : translated;
@@ -30,24 +32,28 @@ export default function SuperAdminLanding() {
 
   useEffect(() => {
     if (!token) return;
-    let cancelled = false;
+    const controller = new AbortController();
+    setTenants([]);
+    setTotal(null);
     setLoading(true);
     setLoadError(false);
     (async () => {
       try {
-        const response = await api.get<{ tenants?: TenantSummary[] }>('/v1/admin/super/tenants?limit=10');
-        if (!cancelled) setTenants(response.data.tenants || []);
-      } catch (e) {
-        if (!cancelled) {
-          setLoadError(true);
-          toast.error(t('superadmin.tenants.loadError'));
-        }
+        const { data } = await api.get<{ tenants: TenantSummary[]; total?: number }>(
+          '/v1/admin/super/tenants?limit=10', { signal: controller.signal },
+        );
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(data.tenants)) throw new Error('Invalid tenants response');
+        setTenants(data.tenants);
+        setTotal(typeof data.total === 'number' && Number.isSafeInteger(data.total) && data.total >= data.tenants.length ? data.total : null);
+      } catch {
+        if (!controller.signal.aborted) setLoadError(true);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     })();
-    return () => { cancelled = true; };
-  }, [token, t]);
+    return () => controller.abort();
+  }, [token, retry]);
 
   return (
     <div className="p-6 space-y-6">
@@ -66,12 +72,18 @@ export default function SuperAdminLanding() {
             <CardTitle>{t('superadmin.tenants.title')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-semibold">
-              {loading ? '…' : tenants.length}
+            <p className="text-3xl font-semibold" aria-busy={loading}>
+              {loading ? '…' : (total ?? '—')}
             </p>
             <p className="text-sm text-text-tertiary mt-2">
               {t('superadmin.tenants.description')}
             </p>
+            {loadError && <div className="mt-3"><LoadError title={t('superadmin.tenants.loadError')}
+              retryLabel={t('common.retry')} onRetry={() => {
+                setLoading(true);
+                setLoadError(false);
+                setRetry((n) => n + 1);
+              }} /></div>}
             <Link href="/admin/super/tenants">
               <Button variant="default" className="mt-4">
                 {t('superadmin.tenants.title')} →
@@ -96,7 +108,7 @@ export default function SuperAdminLanding() {
           </CardContent>
         </Card>
 
-        {!loading && !loadError && tenants.length === 0 && <Card>
+        {!loading && !loadError && tenants.length === 0 && (total === null || total === 0) && <Card>
           <CardHeader>
             <CardTitle>{t('superadmin.launch.title')}</CardTitle>
           </CardHeader>
@@ -130,7 +142,7 @@ export default function SuperAdminLanding() {
       {tenants.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>{t('superadmin.tenants.title')} (top 10)</CardTitle>
+            <CardTitle>{t('superadmin.tenants.previewCount', { count: tenants.length })}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">

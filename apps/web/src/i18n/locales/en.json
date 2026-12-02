@@ -597,6 +597,7 @@
     "enrolledCourses": "My Courses",
     "noCourses": "You are not enrolled in any course yet",
     "completed": "Completed",
+    "unfinished": "Not completed",
     "inProgress": "In Progress",
     "notStarted": "Not Started",
     "dashboard": "Dashboard",
@@ -761,6 +762,7 @@
     "systemTeam": "System team",
     "systemTeamDescription": "Administrators and methodologists with assigned working roles in the system.",
     "emptySystemTeam": "There are no users in the system team yet.",
+    "systemTeamLoadFailed": "Could not load the system team.",
     "viewSystemTeam": "Open system team",
     "stats": {
       "totalUsers": "Users",
@@ -1507,6 +1509,7 @@
     },
     "tenants": {
       "title": "Tenants",
+      "previewCount": "Tenants shown: {count}",
       "description": "Manage organizations, subscriptions and their admins.",
       "create": "New tenant",
       "createTitle": "Create tenant",

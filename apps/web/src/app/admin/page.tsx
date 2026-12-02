@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Award,
@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Badge, Card, CardContent, CardHeader, CardTitle, Table } from '@/components/ui';
+import { LoadError } from '@/components/ui/LoadError';
 import { useAuthStore } from '@/store/authStore';
 import { useT, type TranslationKey } from '@/i18n/useT';
 import { getNavigationRoutes } from '@/lib/routeRegistry';
@@ -50,36 +51,35 @@ export default function AdminDashboardPage() {
   const { t } = useT();
   const token = useAuthStore((state) => state.accessToken);
   const role = useAuthStore((state) => state.user?.role);
-  const [users, setUsers] = useState<UserItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [team, setTeam] = useState<{ token: string; users: UserItem[] | null } | null>(null);
+  const [retry, setRetry] = useState(0);
   const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-
-  const fetchData = useCallback(async () => {
-    if (!token) return;
-    try {
-      const usersResponse = await fetch(`${apiUrl}/v1/users?per_page=5`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (usersResponse.ok) {
-        const data = await usersResponse.json();
-        setUsers(data.users || []);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [apiUrl, token]);
+  const result = team?.token === token ? team : null;
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (!token) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(`${apiUrl}/v1/users?per_page=5`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error('Could not load system team');
+        const { users } = await response.json();
+        if (!Array.isArray(users)) throw new Error('Invalid system team response');
+        if (!controller.signal.aborted) setTeam({ token, users });
+      } catch {
+        if (!controller.signal.aborted) setTeam({ token, users: null });
+      }
+    })();
+    return () => controller.abort();
+  }, [apiUrl, token, retry]);
 
   const quickActions = useMemo(
     () => getNavigationRoutes(role, 'sidebar').filter(({ id }) => ADMIN_ACTION_IDS.has(id)),
     [role],
   );
-
-  if (loading) return <div className="py-8 text-center text-sm text-muted-foreground">{t('common.loading')}</div>;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -124,7 +124,14 @@ export default function AdminDashboardPage() {
           <p className="text-sm text-muted-foreground">{t('admin.systemTeamDescription')}</p>
         </CardHeader>
         <CardContent className="space-y-4">
-          {users.length > 0 ? (
+          {!result ? (
+            <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>
+          ) : result.users === null ? (
+            <LoadError title={t('admin.systemTeamLoadFailed')} retryLabel={t('common.retry')} onRetry={() => {
+              setTeam(null);
+              setRetry((n) => n + 1);
+            }} />
+          ) : result.users.length > 0 ? (
             <div className="overflow-x-auto rounded-xl border border-border">
               <Table>
                 <thead>
@@ -135,7 +142,7 @@ export default function AdminDashboardPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map((user) => (
+                  {result.users.map((user) => (
                     <tr key={user.id} className="border-t border-border">
                       <td className="p-3">{user.first_name} {user.last_name}</td>
                       <td className="p-3 text-muted-foreground">{user.email}</td>
