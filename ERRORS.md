@@ -11802,3 +11802,11 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: if all parts have the administrative role, run one source-bound recheck using retained blocks and the existing partition. Any revised classification keeps exact source blocks, ranges and asset custody.
 - Verification: replay of the original warehouse classification and a fresh Luna 6 review both retained the same two extracted blocks and classified them as learning. No repeat OCR or manual selection was involved in the replay.
 - Prevention: keep the excluded work-rule fixture alongside genuine administrative and mixed-source cases. A second checkpoint prevents repeating the recheck after a completed response.
+
+## RELEASE-CHECKS-003 - Application tests missed protected release checks
+
+- Date: 2026-12-03.
+- Symptom: application suites and browser DEV passed, but CI rejected new FastAPI dependency declarations, import ordering, and a release note missing its required identity fields.
+- Fix: new routes use annotated dependencies. Imports follow the pinned Ruff version. The release note includes the canonical version and tag markers.
+- Prevention: run the Python quality baseline and `scripts/validate_version.py --release --expected-version VERSION` before pushing a release candidate.
+- DEV runtime observation: the browser health endpoint stayed green while the previous API was still running and holding PostgreSQL connections. Sign-in returned HTTP 500. Park the exact previous DEV API after switching the browser route, preserve it for rollback, and exercise ordinary sign-in as well as health.

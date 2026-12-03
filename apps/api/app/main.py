@@ -64,7 +64,6 @@ from app.modules.enrollments.router import router as enrollments_router
 from app.modules.enrollments.router import stats_router as enrollments_stats_router
 from app.modules.integrations.router import router as integrations_router
 from app.modules.knowledge_checks.router import router as knowledge_checks_router
-from app.modules.practice_observations.router import router as practice_observations_router
 from app.modules.learner_assistant.router import router as learner_assistant_router
 from app.modules.learning_actions.router import router as learning_actions_router
 from app.modules.learning_cycles.router import router as learning_cycles_router
@@ -84,6 +83,7 @@ from app.modules.positions.qualification_models import PositionQualificationVers
 from app.modules.positions.qualification_router import router as positions_qualification_router
 from app.modules.positions.recommendations_router import router as positions_recommendations_router
 from app.modules.positions.router import router as positions_router
+from app.modules.practice_observations.router import router as practice_observations_router
 from app.modules.progress.router import router as progress_router
 from app.modules.quizzes.assignment_router import router as quiz_assignments_router
 from app.modules.quizzes.router import router as quizzes_router

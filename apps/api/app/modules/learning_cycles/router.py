@@ -30,11 +30,11 @@ from app.modules.learning_cycles.schemas import (
     LearningPathSyncResponse,
     OccurrenceResponse,
     ParticipantEventResponse,
+    RepeatBeforeExpiryTemplateRequest,
+    RepeatBeforeExpiryTemplateResponse,
     RuleCreate,
     RuleResponse,
     RuleUpdate,
-    RepeatBeforeExpiryTemplateRequest,
-    RepeatBeforeExpiryTemplateResponse,
 )
 from app.modules.learning_paths.models import LearningPath
 

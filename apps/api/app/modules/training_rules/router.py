@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -193,8 +193,8 @@ async def preview_training_rule_change(
 @router.post("/templates/position/preview", response_model=PositionAssignmentTemplateResponse)
 async def preview_position_assignment_template(
     body: PositionAssignmentTemplateRequest,
-    db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_role("methodologist")),
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[User, Depends(require_role("methodologist"))],
 ):
     await _published_tenant_course(db, user.tenant_id, body.course_id)
     await _owned_position(db, user.tenant_id, body.position_id)
@@ -226,8 +226,8 @@ async def preview_position_assignment_template(
 @router.post("/templates/position/apply", response_model=PositionAssignmentTemplateResponse)
 async def apply_position_assignment_template(
     body: PositionAssignmentTemplateRequest,
-    db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_role("methodologist")),
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[User, Depends(require_role("methodologist"))],
 ):
     await _published_tenant_course(db, user.tenant_id, body.course_id)
     await _owned_position(db, user.tenant_id, body.position_id)

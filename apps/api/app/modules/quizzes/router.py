@@ -1,7 +1,7 @@
 """Quiz API router"""
 
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Annotated, Any, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -563,7 +563,9 @@ async def _variant_view(
 
 @router.post('/{quiz_id}/variant-attempts/start', response_model=QuizResponse)
 async def start_quiz_variant(
-    quiz_id: UUID, db: AsyncSession = Depends(get_db), user=Depends(require_role('student')),
+    quiz_id: UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[User, Depends(require_role('student'))],
     language: Language | None = None,
 ):
     quiz = await _require_quiz_access(db, quiz_id, user, active_only=True)

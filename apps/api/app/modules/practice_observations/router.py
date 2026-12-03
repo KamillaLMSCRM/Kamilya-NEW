@@ -5,16 +5,28 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import and_, select, text
-from sqlalchemy.orm import aliased
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.core.auth import require_role
 from app.core.db import get_db
 from app.models.users import User
 from app.modules.audit.service import log_action
 from app.modules.practice_observations.models import PracticeObservation
-from app.modules.practice_observations.schemas import EnrollmentObservations, ObservationCreate, ObservationResponse, ObservationSubmit
-from app.modules.practice_observations.service import create_observation, enrollment_for_methodologist, observer_options, serialize, submit_observation, suggestions_for_enrollment
+from app.modules.practice_observations.schemas import (
+    EnrollmentObservations,
+    ObservationCreate,
+    ObservationResponse,
+    ObservationSubmit,
+)
+from app.modules.practice_observations.service import (
+    create_observation,
+    enrollment_for_methodologist,
+    observer_options,
+    serialize,
+    submit_observation,
+    suggestions_for_enrollment,
+)
 
 router = APIRouter(prefix="/practice-observations", tags=["practice observations"])
 Db = Annotated[AsyncSession, Depends(get_db)]

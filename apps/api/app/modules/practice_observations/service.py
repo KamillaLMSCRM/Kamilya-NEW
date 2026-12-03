@@ -12,7 +12,13 @@ from app.models.enrollment import Enrollment
 from app.models.users import User
 from app.modules.courses.release_models import ContentRelease
 from app.modules.practice_observations.models import PracticeObservation
-from app.modules.practice_observations.schemas import ChecklistResult, ObservationCreate, ObservationResponse, ObservationSubmit, ObserverOption
+from app.modules.practice_observations.schemas import (
+    ChecklistResult,
+    ObservationCreate,
+    ObservationResponse,
+    ObservationSubmit,
+    ObserverOption,
+)
 
 _NUMBERED_STEP = re.compile(r"^\s*\d{1,3}[.)]\s+(.{1,500}?)\s*$")
 
