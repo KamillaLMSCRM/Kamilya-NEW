@@ -27,6 +27,7 @@ from app.modules.courses.release_models import ContentRelease
 from app.modules.courses.release_service import canonical_json_sha256
 from app.modules.enrollments.occurrences import is_current_occurrence
 from app.modules.learning_insights.schemas import (
+    AnswerDistributionChoice,
     AttemptDetail,
     ChoiceDetail,
     CourseInsights,
@@ -43,6 +44,7 @@ from app.modules.quizzes.models import QuizAttempt
 
 MAX_ENROLLMENT_ATTEMPTS = 500
 MAX_CANDIDATE_ATTEMPTS = 5_000
+_DISTRIBUTION_QUESTION_TYPES = frozenset({"single", "multiple", "single_choice", "multiple_choice", "MCQ"})
 
 
 class LearningInsightsNotFoundError(LookupError):
@@ -333,13 +335,13 @@ def _attempt_status(
     return ("verified", verified) if verified is not None else ("unavailable", None)
 
 
-def _release_quiz_metadata(release: ContentRelease | None, quiz_id: UUID) -> tuple[str | None, UUID | None]:
+def _release_quiz_metadata(release: ContentRelease | None, quiz_id: UUID) -> tuple[str | None, UUID | None, str | None]:
     """Find navigation metadata only in the immutable release snapshot."""
     if release is None or not isinstance(release.snapshot, dict):
-        return None, None
+        return None, None, None
     modules = release.snapshot.get("modules")
     if not isinstance(modules, list):
-        return None, None
+        return None, None, None
     for module in modules:
         if not isinstance(module, dict):
             continue
@@ -358,8 +360,12 @@ def _release_quiz_metadata(release: ContentRelease | None, quiz_id: UUID) -> tup
                         lesson_id = UUID(str(lesson["id"]))
                     except (KeyError, TypeError, ValueError):
                         lesson_id = None
-                    return (quiz.get("title") if isinstance(quiz.get("title"), str) else None, lesson_id)
-    return None, None
+                    return (
+                        quiz.get("title") if isinstance(quiz.get("title"), str) else None,
+                        lesson_id,
+                        lesson.get("title") if isinstance(lesson.get("title"), str) else None,
+                    )
+    return None, None, None
 
 
 async def _load_reviews(
@@ -495,6 +501,8 @@ class _QuestionOccurrence:
     key: str
     quiz_title: str
     lesson_id: UUID | None
+    lesson_title: str | None = None
+    release_version: int | None = None
 
 
 def _in_first_period(completed_at: datetime, *, date_from: datetime | None, date_to: datetime | None) -> bool:
@@ -562,7 +570,23 @@ def _aggregate_question_occurrences(
             if latest is not None
         )
         wrong_choices: dict[tuple[str, str], int] = defaultdict(int)
+        distribution_supported = all(
+            isinstance(current.question.get("type"), str)
+            and current.question["type"] in _DISTRIBUTION_QUESTION_TYPES
+            for current, _latest in pairs
+        )
+        distribution_available = distribution_supported and first.attempt.content_release_id is not None
+        answer_distribution: dict[tuple[str, str, bool], int] = defaultdict(int)
+        if distribution_available:
+            for choice in first.question["choices"]:
+                answer_distribution[(str(choice.get("id", "")), str(choice.get("text", "")), bool(choice.get("is_correct")))] += 0
         for current, _latest in pairs:
+            if distribution_available:
+                selected_ids = {str(choice_id) for choice_id in current.answer["selected_choice_ids"]}
+                for choice in current.question["choices"]:
+                    choice_id = str(choice.get("id", ""))
+                    if choice_id in selected_ids:
+                        answer_distribution[(choice_id, str(choice.get("text", "")), bool(choice.get("is_correct")))] += 1
             if current.answer["is_correct"]:
                 continue
             selected_ids = {str(choice_id) for choice_id in current.answer["selected_choice_ids"]}
@@ -578,8 +602,10 @@ def _aggregate_question_occurrences(
                 quiz_id=str(first.attempt.quiz_id),
                 quiz_title=first.quiz_title,
                 content_release_id=_as_uuid_string(first.attempt.content_release_id),
+                release_version=first.release_version,
                 text=str(first.question.get("text", "")),
                 lesson_id=_as_uuid_string(first.lesson_id),
+                lesson_title=first.lesson_title,
                 respondents=respondents,
                 incorrect=incorrect,
                 incorrect_percent=round(incorrect * 100 / respondents, 2),
@@ -597,6 +623,19 @@ def _aggregate_question_occurrences(
                         wrong_choices.items(), key=lambda item: (-item[1], item[0][0])
                     )
                 ],
+                answer_distribution_status=(
+                    "available" if distribution_available else
+                    "unsupported_question_type" if not distribution_supported else "legacy_unavailable"
+                ),
+                answer_distribution=[
+                    AnswerDistributionChoice(id=choice_id, text=text, count=count, correct=correct)
+                    for (choice_id, text, correct), count in sorted(
+                        answer_distribution.items(), key=lambda item: (-item[1], item[0][0])
+                    )
+                ] if distribution_available else [],
+                # This comes from the same verified frozen snapshot as the question.
+                # Do not reconstruct a missing source quotation from live content.
+                source_quote=first.question.get("source_quote") if isinstance(first.question.get("source_quote"), str) else None,
                 review=reviews.get(key, _unreviewed()),
                 example_attempt_id=str(first.attempt.id),
             )
@@ -692,7 +731,7 @@ async def get_course_insights(
             if verified is None:
                 continue
             quiz_title = str(verified.snapshot["quiz"].get("title", ""))
-            _release_title, lesson_id = _release_quiz_metadata(release, attempt.quiz_id)
+            _release_title, lesson_id, lesson_title = _release_quiz_metadata(release, attempt.quiz_id)
             for question_id, question in verified.questions_by_id.items():
                 key = question_key(
                     quiz_id=attempt.quiz_id, content_release_id=attempt.content_release_id, question=question
@@ -707,6 +746,8 @@ async def get_course_insights(
                         key=key,
                         quiz_title=quiz_title,
                         lesson_id=lesson_id,
+                        lesson_title=lesson_title,
+                        release_version=release.version if release is not None else None,
                     )
                 )
 

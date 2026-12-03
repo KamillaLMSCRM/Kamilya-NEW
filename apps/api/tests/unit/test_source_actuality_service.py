@@ -345,6 +345,30 @@ async def test_course_level_impact_marks_every_reported_lesson_for_review(
     assert result.decision_snapshot["draft_course_ids"] == [str(draft_id)]
     assert result.decision_snapshot["draft_courses"][0]["course_id"] == str(draft_id)
     assert clone.await_args.kwargs["impacted_lesson_ids"] == lesson_ids
+    assert clone.await_args.kwargs["changed_material_only"] is False
+
+
+@pytest.mark.asyncio
+async def test_retraining_refuses_a_non_exact_subset_before_creating_a_draft():
+    tenant_id = uuid4()
+    review = SimpleNamespace(
+        status="ready",
+        impact_snapshot={"impacted_courses": [{
+            "course_id": str(uuid4()),
+            "impacted_lesson_ids": [str(uuid4())],
+            "impacted_subset_status": "course_level_fallback",
+        }]},
+        previous_document_id=uuid4(), new_document_id=uuid4(), source_family_id=uuid4(),
+    )
+    db = SimpleNamespace(scalar=AsyncMock(side_effect=[review, review.new_document_id, SimpleNamespace(delivery_type="native")]))
+    with pytest.raises(HTTPException) as exc_info:
+        await decide_review(
+            db, tenant_id=tenant_id, actor_id=uuid4(), review_id=uuid4(),
+            decision="update_and_retrain", reason="Changed material must remain an exact controlled draft.",
+            retraining_due_at=None, draft_scope="changed_material_only",
+        )
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail["code"] == "source_actuality_changed_subset_unavailable"
 
 
 def test_router_exposes_only_the_required_source_actuality_contract():

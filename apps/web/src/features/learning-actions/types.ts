@@ -27,6 +27,7 @@ export interface LearningAction {
   course_id: string;
   quiz_id: string | null;
   content_release_id: string | null;
+  release_version?: number | null;
   question_id: string | null;
   question_key: string | null;
   issue_type: LearningIssueType;
@@ -77,10 +78,17 @@ export interface WeakQuestionItem {
   question_id: string;
   quiz_id: string;
   content_release_id: string | null;
+  release_version?: number | null;
   text: string;
   quiz_title: string;
   respondents: number;
   incorrect_percent: number;
+  lesson_id?: string | null;
+  lesson_title?: string | null;
+  type?: string;
+  answer_distribution_status?: 'available' | 'unsupported_question_type' | 'legacy_unavailable';
+  answer_distribution?: Array<{ id: string; text: string; count: number; correct: boolean }>;
+  source_quote?: string | null;
   active_action_id: string | null;
   active_action_types: LearningActionType[];
 }

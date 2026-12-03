@@ -42,6 +42,7 @@ import { visualLessonCopy } from '@/features/course-authoring/visualLessonCopy';
 import { CourseReadiness } from '@/features/course-authoring/CourseReadiness';
 import { CourseLanguagesEditor } from '@/features/course-authoring/CourseLanguagesEditor';
 import { contentLanguages, isCourseLanguage, type CourseLanguage } from '@/features/course-authoring/courseLanguages';
+import { RevisionPublicationImpact } from '@/features/course-authoring/RevisionPublicationImpact';
 import { useCourseLanguage } from '@/features/course-authoring/useCourseLanguage';
 import { SourceReviewPanel } from '@/features/course-authoring/SourceReviewPanel';
 import { WorkspacePage, WorkspacePageHeader, WorkspaceToolbar } from '@/features/workspace-design';
@@ -911,6 +912,7 @@ export default function CourseEditPage() {
       } />
       {loadError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 p-4 text-sm"><p>{copy.loadFailed}</p><Button variant="outline" size="sm" onClick={() => void fetchData()}>{copy.retry}</Button></div>}
       {workspaceDirty && <p role="status" className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">{copy.unsaved}</p>}
+      {!published && !course.ai_generated && course.source_analysis?.source_actuality && <RevisionPublicationImpact courseId={course.id} />}
       {course.ai_generated && !published && <section id="course-release" aria-labelledby="course-release-heading"
         className="space-y-3 rounded-xl border border-primary/30 bg-card p-4 scroll-mt-24 sm:p-5">
         <h2 id="course-release-heading" className="font-semibold">{t('nextCourseAction.title')}</h2>
@@ -935,6 +937,7 @@ export default function CourseEditPage() {
           <p className="text-sm">{t('nextCourseAction.pendingQuizzes', { count: releaseChecks!.pending_quizzes })}</p>
           <Link className={workflowLinkClass} href={quizReviewHref}>{t('releaseSteps.quizzes')}</Link>
         </div>}
+        {releaseStep === 'publish' && course.source_analysis?.source_actuality && <RevisionPublicationImpact courseId={course.id} />}
         {releaseStep === 'approve' && approvalButton}
         {releaseStep === 'publish' && publicationButton}
       </section>}

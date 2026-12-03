@@ -78,14 +78,25 @@ class WrongChoice(BaseModel):
     count: int
 
 
+class AnswerDistributionChoice(BaseModel):
+    """Aggregate first-attempt selections for one immutable question revision."""
+
+    id: str
+    text: str
+    count: int
+    correct: bool
+
+
 class QuestionStats(BaseModel):
     question_key: str
     question_id: str
     quiz_id: str
     quiz_title: str
     content_release_id: str | None = None
+    release_version: int | None = None
     text: str
     lesson_id: str | None = None
+    lesson_title: str | None = None
     respondents: int
     incorrect: int
     incorrect_percent: float
@@ -96,6 +107,9 @@ class QuestionStats(BaseModel):
     improved: int
     regressed: int
     wrong_choices: list[WrongChoice] = Field(default_factory=list)
+    answer_distribution_status: Literal["available", "unsupported_question_type", "legacy_unavailable"] = "legacy_unavailable"
+    answer_distribution: list[AnswerDistributionChoice] = Field(default_factory=list)
+    source_quote: str | None = None
     review: Review
     example_attempt_id: str
 

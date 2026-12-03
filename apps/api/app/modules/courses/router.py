@@ -23,6 +23,9 @@ from app.modules.courses.publication_service import (
     activate_course_assignments,
     refresh_course_assignments,
 )
+from app.modules.courses.question_correction import (
+    QuestionCorrectionDraft, QuestionCorrectionRequest, prepare_question_correction,
+)
 from app.modules.courses.release_service import canonical_json_sha256
 from app.modules.courses.schemas import (
     CourseCompletionResponse,
@@ -42,6 +45,7 @@ from app.modules.courses.schemas import (
     SourceDocumentRevisionInfo,
 )
 from app.modules.enrollments.schemas import AssignmentAccessWindowResponse
+from app.modules.enrollments.occurrences import is_current_occurrence
 from app.modules.lessons.illustrations import upload_illustration
 
 router = APIRouter(
@@ -1285,6 +1289,44 @@ async def unpublish_course(
     response = CourseResponse.model_validate(course)
     await db.commit()
     return response
+
+
+@router.get("/{course_id}/revision-publication-impact")
+async def get_revision_publication_impact(
+    course_id: UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[User, Depends(require_role("methodologist", "superadmin"))],
+) -> dict[str, Any]:
+    course = await db.scalar(select(Course).where(Course.id == course_id, Course.tenant_id == user.tenant_id))
+    metadata = course.source_analysis.get('source_actuality') if course is not None and course.status == 'draft' else None
+    if not isinstance(metadata, dict) or not metadata.get('previous_course_id'):
+        raise HTTPException(404, detail='Source revision draft not found')
+    try:
+        previous_id = UUID(metadata['previous_course_id'])
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise HTTPException(404, detail='Source revision draft not found') from exc
+    title = await db.scalar(select(Course.title).where(Course.id == previous_id, Course.tenant_id == user.tenant_id))
+    if title is None:
+        raise HTTPException(404, detail='Previous course not found')
+    statuses = ('enrolled', 'in_progress', 'completed')
+    counts = dict((await db.execute(select(Enrollment.status, func.count(Enrollment.id)).where(
+        Enrollment.tenant_id == user.tenant_id,
+        Enrollment.course_id == previous_id,
+        Enrollment.status.in_(statuses),
+        is_current_occurrence(),
+    ).group_by(Enrollment.status))).all())
+    return {'course_title': title, 'draft_scope': metadata.get('draft_scope', 'full_course_revision'),
+            'progression': [{'status': status, 'count': counts.get(status, 0)} for status in statuses]}
+
+
+@router.post("/{course_id}/question-correction-drafts", response_model=QuestionCorrectionDraft)
+async def create_question_correction_draft(
+    course_id: UUID,
+    payload: QuestionCorrectionRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[User, Depends(require_role("methodologist", "superadmin"))],
+) -> QuestionCorrectionDraft:
+    return await prepare_question_correction(db, UUID(str(user.tenant_id)), UUID(str(user.id)), course_id, payload)
 
 
 @router.post("/{course_id}/duplicate", response_model=CourseResponse, status_code=201)

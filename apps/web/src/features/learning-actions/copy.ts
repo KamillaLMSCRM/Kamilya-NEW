@@ -63,6 +63,10 @@ const messages = {
     courseEmpty: 'Доступных курсов нет.',
     courseTruncated: 'Список ограничен первыми 100 курсами. Остальные курсы в этом списке недоступны.',
     chooseWeakCourse: 'Выберите курс, чтобы увидеть его слабые вопросы. Общая выборка вопросов здесь не загружена.',
+    publishedRevision: 'Опубликованная редакция', lesson: 'Урок', revisionUnavailable: 'недоступна',
+    answerDistribution: 'Распределение ответов', distributionUnavailable: 'нет агрегированных выборов', distributionUnsupported: 'Распределение недоступно для этого типа вопроса.', distributionLegacyUnavailable: 'Распределение недоступно: историческая редакция не содержит опубликованного снимка.',
+    sourceExcerpt: 'Подтверждённый фрагмент источника', sourceUnavailable: 'Подтверждённый фрагмент источника недоступен.',
+    editDraft: 'Создать черновик для правки', creatingDraft: 'Создаём черновик…', questionDraftError: 'Не удалось создать черновик для правки. История вопроса не изменилась.',
   },
   kk: {
     title: 'Әдіскердің әрекет орталығы',
@@ -128,6 +132,10 @@ const messages = {
     courseEmpty: 'Қолжетімді курстар жоқ.',
     courseTruncated: 'Тізім алғашқы 100 курспен шектелген. Қалған курстар бұл тізімде қолжетімсіз.',
     chooseWeakCourse: 'Әлсіз сұрақтарды көру үшін курсты таңдаңыз. Барлық курстардың сұрақтары мұнда жүктелмеген.',
+    publishedRevision: 'Жарияланған нұсқа', lesson: 'Сабақ', revisionUnavailable: 'қолжетімсіз',
+    answerDistribution: 'Жауаптардың үлестірімі', distributionUnavailable: 'жинақталған таңдаулар жоқ', distributionUnsupported: 'Бұл сұрақ түрі үшін үлестірім қолжетімсіз.', distributionLegacyUnavailable: 'Үлестірім қолжетімсіз: тарихи нұсқада жарияланған түсірілім жоқ.',
+    sourceExcerpt: 'Расталған дереккөз үзіндісі', sourceUnavailable: 'Расталған дереккөз үзіндісі қолжетімсіз.',
+    editDraft: 'Өңдеу үшін нобай жасау', creatingDraft: 'Нобай жасалуда…', questionDraftError: 'Өңдеу нобайын жасау мүмкін болмады. Сұрақ тарихы өзгерген жоқ.',
   },
   en: {
     title: 'Methodologist action center',
@@ -193,6 +201,10 @@ const messages = {
     courseEmpty: 'No courses are available.',
     courseTruncated: 'This list is limited to the first 100 courses. Other courses are not available in this list.',
     chooseWeakCourse: 'Select a course to see its weak questions. Questions across all courses are not loaded here.',
+    publishedRevision: 'Published revision', lesson: 'Lesson', revisionUnavailable: 'unavailable',
+    answerDistribution: 'Answer distribution', distributionUnavailable: 'no aggregate selections', distributionUnsupported: 'The distribution is unavailable for this question type.', distributionLegacyUnavailable: 'The distribution is unavailable because this historical revision has no published snapshot.',
+    sourceExcerpt: 'Verified source excerpt', sourceUnavailable: 'A verified source excerpt is unavailable.',
+    editDraft: 'Create edit draft', creatingDraft: 'Creating draft…', questionDraftError: 'Could not create an edit draft. Question history was not changed.',
   },
 } as const;
 

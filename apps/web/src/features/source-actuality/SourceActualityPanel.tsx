@@ -11,6 +11,7 @@ import { sourceReviewHref } from '@/features/source-editorial-review/contract';
 type State = 'unassigned' | 'current' | 'due_soon' | 'overdue';
 type ReviewStatus = 'pending' | 'processing' | 'ready' | 'resolved' | 'failed';
 type Decision = 'no_learning_impact' | 'update_future' | 'update_and_retrain' | 'suspend_old_assignments';
+type DraftScope = 'full_course_revision' | 'changed_material_only';
 type Owner = { id: string; first_name: string; last_name: string; email?: string | null; role: string; is_active: boolean };
 type FactChange = {
   subject: string;
@@ -52,9 +53,12 @@ interface Review {
     title: string;
     impacted_lesson_ids: string[];
     impacted_lessons?: Array<{ lesson_id: string; title: string }>;
+    impacted_assessments?: Array<{ quiz_id: string; title: string; question_count: number }>;
     assessment_questions_requiring_review: number;
     active_enrollments: number;
     completed_enrollments: number;
+    learner_progression?: Array<{ status: 'enrolled' | 'in_progress' | 'completed'; count: number }>;
+    impacted_subset_status?: 'exact' | 'course_level_fallback' | 'unmapped';
   }>;
   added_facts: FactChange[];
   removed_facts: FactChange[];
@@ -98,6 +102,7 @@ export function SourceActualityPanel({ userId, isImpersonating = false, catalogD
   const [reason, setReason] = useState('');
   const [decision, setDecision] = useState<Decision | ''>('');
   const [retrainingDueAt, setRetrainingDueAt] = useState('');
+  const [draftScope, setDraftScope] = useState<DraftScope>('full_course_revision');
   const dialogGeneration = useRef(0);
   const activeFamilyId = active?.source_family_id;
 
@@ -169,6 +174,7 @@ export function SourceActualityPanel({ userId, isImpersonating = false, catalogD
     setReason('');
     setDecision('');
     setRetrainingDueAt('');
+    setDraftScope('full_course_revision');
     if (!family.pending_review_id) return;
     setDialogBusy(true);
     try {
@@ -266,6 +272,7 @@ export function SourceActualityPanel({ userId, isImpersonating = false, catalogD
       const { data } = await api.post<Review>(`/v1/admin/source-actuality/reviews/${active.pending_review_id}/decision`, {
         decision,
         reason: reason.trim(),
+        ...(decision === 'update_and_retrain' ? { draft_scope: draftScope } : {}),
         ...(decision === 'update_and_retrain' && retrainingDueAt ? { retraining_due_at: toAwareIso(retrainingDueAt) } : {}),
       });
       if (dialogGeneration.current === generation) setReview(data);
@@ -370,8 +377,15 @@ export function SourceActualityPanel({ userId, isImpersonating = false, catalogD
                     <p className="mt-1 text-xs text-muted-foreground">
                       {t('documents.sourceActuality.lessonCount', { count: course.impacted_lesson_ids.length })} · {t('documents.sourceActuality.questionCount', { count: course.assessment_questions_requiring_review })} · {t('documents.sourceActuality.activeEnrollments', { count: course.active_enrollments })} · {t('documents.sourceActuality.completedEnrollments', { count: course.completed_enrollments })}
                     </p>
+                    {course.learner_progression && <p className="mt-1 text-xs text-muted-foreground">
+                      {course.learner_progression.map((item) => `${t(`documents.sourceActuality.progression.${item.status}`)}: ${item.count}`).join(' · ')}
+                    </p>}
+                    {course.impacted_subset_status && course.impacted_subset_status !== 'exact' && <p className="mt-1 text-xs text-warning">{t('documents.sourceActuality.changedOnlyUnavailable')}</p>}
                     {Boolean(course.impacted_lessons?.length) && <ul className="mt-2 list-disc space-y-1 ps-5">
                       {course.impacted_lessons?.map(lesson => <li key={lesson.lesson_id}>{lesson.title}</li>)}
+                    </ul>}
+                    {Boolean(course.impacted_assessments?.length) && <ul className="mt-2 list-disc space-y-1 ps-5 text-xs text-muted-foreground">
+                      {course.impacted_assessments?.map(assessment => <li key={assessment.quiz_id}>{assessment.title} · {t('documents.sourceActuality.questionCount', { count: assessment.question_count })}</li>)}
                     </ul>}
                   </li>)}
                 </ul> : <p className="mt-1 text-sm text-muted-foreground">{t('documents.sourceActuality.none')}</p>}
@@ -379,7 +393,7 @@ export function SourceActualityPanel({ userId, isImpersonating = false, catalogD
               <p className="mt-3 text-xs text-muted-foreground">{t('documents.sourceActuality.questionScope')}{review.analysis_truncated ? ` ${t('documents.sourceActuality.truncated')}` : ''}</p>
               {review.unmapped_working_text_changes && <p className="mt-2 text-sm text-warning">{t('documents.sourceActuality.unmappedChanges')}</p>}
               <div className="mt-4 space-y-3"><label className="block text-sm">{t('documents.sourceActuality.decision')}<select value={decision} onChange={(e) => setDecision(e.target.value as Decision | '')} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3"><option value="">{t('documents.sourceActuality.chooseDecision')}</option>{(['no_learning_impact', 'update_future', 'update_and_retrain', 'suspend_old_assignments'] as Decision[]).map((value) => <option key={value} value={value}>{t(`documents.sourceActuality.decisions.${value}`)}</option>)}</select></label>
-                {decision === 'update_and_retrain' && <label className="block text-sm">{t('documents.sourceActuality.retrainingDeadline')}<input type="datetime-local" value={retrainingDueAt} onChange={(e) => setRetrainingDueAt(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3" /></label>}
+                {decision === 'update_and_retrain' && <><label className="block text-sm">{t('documents.sourceActuality.retrainingDeadline')}<input type="datetime-local" value={retrainingDueAt} onChange={(e) => setRetrainingDueAt(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3" /></label><label className="block text-sm">{t('documents.sourceActuality.draftScope')}<select value={draftScope} onChange={(e) => setDraftScope(e.target.value as DraftScope)} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3"><option value="full_course_revision">{t('documents.sourceActuality.draftScopes.full_course_revision')}</option><option value="changed_material_only">{t('documents.sourceActuality.draftScopes.changed_material_only')}</option></select></label></>}
                 <label className="block text-sm">{t('documents.sourceActuality.reason')}<textarea value={reason} onChange={(e) => setReason(e.target.value)} minLength={20} maxLength={4000} rows={3} className="mt-1 w-full rounded-lg border border-border bg-background p-3" /></label>
                 <p className="text-sm text-warning">{t('documents.sourceActuality.noAutoPublish')}</p>
                 <button type="button" disabled={dialogBusy || !decision || reason.trim().length < 20} onClick={() => void submitDecision()} className="min-h-11 rounded-lg bg-primary px-4 font-medium text-primary-foreground disabled:opacity-50">{t('documents.sourceActuality.submitDecision')}</button>

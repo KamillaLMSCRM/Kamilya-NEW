@@ -1,4 +1,6 @@
 const en = {
+  publicationImpact: 'What happens to existing assignments',
+  revisionPublicationPolicy: 'Publishing this draft keeps previous assignments and results. Choose who needs the new material after publication.',
   publicationChecks: 'Review and publication details',
   creationFailure: 'The title is retained. Check the list before selecting Create again; a lost connection does not confirm whether the item was created.',
   unplacedIllustrations: 'Illustrations not placed during course creation: {count}. Check the source and add them where needed before publication.',
@@ -21,6 +23,7 @@ const en = {
   noQuestions: 'No saved questions yet. Add a question before reviewing this test.',
   loadFailed: 'Could not load the workspace. Retry to check saved content.', retry: 'Retry',
   questionNavigation: 'Saved questions', question: 'Question',
+  correctionUnavailable: 'This draft question is unavailable. Return to the training log to open it again.',
   draftNavigationHint: 'Unsaved edits are kept in this tab during in-app navigation. Return to tests to resume. Reloading or changing session discards this temporary draft.',
   draftRestored: 'Unsaved edits restored in this tab. Check them against the current saved question before saving.',
   draftRecoveryUnavailable: 'An unsaved question draft is retained, but its saved quiz or question is unavailable. Retry or explicitly discard the draft.',
@@ -29,6 +32,8 @@ const en = {
 
 type Copy = { [K in keyof typeof en]: string };
 const ru: Copy = {
+  publicationImpact: 'Что будет с действующими назначениями',
+  revisionPublicationPolicy: 'Публикация черновика сохраняет прежние назначения и результаты. После публикации выберите, кому нужно пройти новый материал.',
   publicationChecks: 'Проверка и публикация — подробности',
   creationFailure: 'Название сохранено в поле. Проверьте список перед повторным нажатием «Создать»: при обрыве связи результат создания может быть неизвестен.',
   unplacedIllustrations: 'При создании курса не добавлены иллюстрации: {count}. Проверьте источник и при необходимости добавьте их перед публикацией.',
@@ -51,12 +56,15 @@ const ru: Copy = {
   noQuestions: 'Сохранённых вопросов пока нет. Добавьте вопрос перед проверкой теста.',
   loadFailed: 'Не удалось загрузить рабочую область. Повторите запрос, чтобы проверить сохранённый материал.', retry: 'Повторить',
   questionNavigation: 'Сохранённые вопросы', question: 'Вопрос',
+  correctionUnavailable: 'Вопрос в черновике недоступен. Вернитесь в журнал обучения и откройте его снова.',
   draftNavigationHint: 'При переходах внутри приложения правки остаются в этой вкладке. Вернитесь к тестам, чтобы продолжить. Перезагрузка или смена сессии удаляет временный черновик.',
   draftRestored: 'Несохранённые правки восстановлены в этой вкладке. Перед сохранением сверьте их с текущим сохранённым вопросом.',
   draftRecoveryUnavailable: 'Несохранённый черновик вопроса сохранён в памяти, но его тест или вопрос недоступен. Повторите загрузку или явно отмените правки.',
   draftConflict: 'Сохранённый вопрос изменился после начала редактирования. Ваш черновик сохранён для сверки, но сохранение заблокировано. Повторите загрузку или отмените черновик и откройте текущий вопрос. Автоматической перезаписи не будет.',
 };
 const kk: Copy = {
+  publicationImpact: 'Қолданыстағы тағайындауларға әсері',
+  revisionPublicationPolicy: 'Нобайды жариялағанда бұрынғы тағайындаулар мен нәтижелер сақталады. Жариялағаннан кейін жаңа материалды кім өтуі керегін таңдаңыз.',
   publicationChecks: 'Тексеру және жариялау мәліметтері',
   creationFailure: 'Атау өрісте сақталды. «Жасау» түймесін қайта баспас бұрын тізімді тексеріңіз: байланыс үзілсе, жасау нәтижесі белгісіз болуы мүмкін.',
   unplacedIllustrations: 'Курс жасалғанда қосылмаған суреттер: {count}. Жарияламас бұрын дереккөзді тексеріп, қажет суреттерді қосыңыз.',
@@ -79,6 +87,7 @@ const kk: Copy = {
   noQuestions: 'Сақталған сұрақтар әлі жоқ. Тестті тексермес бұрын сұрақ қосыңыз.',
   loadFailed: 'Жұмыс аймағын жүктеу мүмкін болмады. Сақталған материалды тексеру үшін қайталаңыз.', retry: 'Қайталау',
   questionNavigation: 'Сақталған сұрақтар', question: 'Сұрақ',
+  correctionUnavailable: 'Нобайдағы сұрақ қолжетімсіз. Оқу журналына оралып, сұрақты қайта ашыңыз.',
   draftNavigationHint: 'Қолданба ішіндегі ауысулар кезінде өзгерістер осы қойындыда қалады. Жалғастыру үшін тесттерге оралыңыз. Қайта жүктеу немесе сессияны ауыстыру уақытша нобайды жояды.',
   draftRestored: 'Сақталмаған өзгерістер осы қойындыда қалпына келтірілді. Сақтамас бұрын оларды ағымдағы сақталған сұрақпен салыстырыңыз.',
   draftRecoveryUnavailable: 'Сұрақтың сақталмаған нобайы жадта қалды, бірақ оның тесті немесе сұрағы қолжетімсіз. Қайта жүктеңіз немесе өзгерістерді анық болдырмаңыз.',

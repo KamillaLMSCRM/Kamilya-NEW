@@ -36,12 +36,27 @@ def test_change_decision_is_explicit_and_retraining_deadline_is_scoped() -> None
         retraining_due_at=due_at,
     )
     assert value.retraining_due_at == due_at
+    assert value.draft_scope == "full_course_revision"
+
+    changed_only = SourceChangeDecisionRequest(
+        decision="update_and_retrain",
+        reason="Только затронутый материал требует отдельного обучения.",
+        draft_scope="changed_material_only",
+    )
+    assert changed_only.draft_scope == "changed_material_only"
 
     with pytest.raises(ValidationError):
         SourceChangeDecisionRequest(
             decision="no_learning_impact",
             reason="Недостаточно",
             retraining_due_at=due_at,
+        )
+
+    with pytest.raises(ValidationError):
+        SourceChangeDecisionRequest(
+            decision="update_future",
+            reason="Изменение применяется только к новым назначениям.",
+            draft_scope="changed_material_only",
         )
 
     with pytest.raises(ValidationError):

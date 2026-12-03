@@ -52,15 +52,31 @@ class ImpactedLesson(BaseModel):
     title: str
 
 
+class LearnerProgressionCount(BaseModel):
+    """Tenant-scoped counts only; this preview never exposes learner identities."""
+
+    status: Literal["enrolled", "in_progress", "completed"]
+    count: int = Field(ge=0)
+
+
+class ImpactedAssessment(BaseModel):
+    quiz_id: UUID
+    title: str
+    question_count: int = Field(ge=0)
+
+
 class ImpactedCourse(BaseModel):
     course_id: UUID
     title: str
     status: str
     impacted_lesson_ids: list[UUID] = Field(default_factory=list)
     impacted_lessons: list[ImpactedLesson] = Field(default_factory=list)
+    impacted_assessments: list[ImpactedAssessment] = Field(default_factory=list)
     assessment_questions_requiring_review: int = Field(ge=0)
     active_enrollments: int = Field(ge=0)
     completed_enrollments: int = Field(ge=0)
+    learner_progression: list[LearnerProgressionCount] = Field(default_factory=list)
+    impacted_subset_status: Literal["exact", "course_level_fallback", "unmapped"] = "exact"
     assessment_scope: Literal["impacted_lessons"] = "impacted_lessons"
 
 
@@ -113,6 +129,7 @@ class SourceChangeDecisionRequest(BaseModel):
     decision: ChangeDecision
     reason: str = Field(min_length=20, max_length=4000)
     retraining_due_at: datetime | None = None
+    draft_scope: Literal["full_course_revision", "changed_material_only"] = "full_course_revision"
 
     model_config = ConfigDict(extra="forbid")
 
@@ -122,6 +139,8 @@ class SourceChangeDecisionRequest(BaseModel):
             raise ValueError("retraining_due_at must include a timezone")
         if self.retraining_due_at is not None and self.decision != "update_and_retrain":
             raise ValueError("retraining_due_at is only valid for update_and_retrain")
+        if self.draft_scope == "changed_material_only" and self.decision != "update_and_retrain":
+            raise ValueError("changed_material_only is only valid for update_and_retrain")
         return self
 
 

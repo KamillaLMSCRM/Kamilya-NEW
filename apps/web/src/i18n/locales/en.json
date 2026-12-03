@@ -973,6 +973,10 @@
   },
   "documents": {
     "sourceActuality": {
+      "draftScope": "What to include in the draft",
+      "draftScopes": { "full_course_revision": "Full course revision", "changed_material_only": "Changed lessons only" },
+      "progression": { "enrolled": "Not started", "in_progress": "In progress", "completed": "Completed" },
+      "changedOnlyUnavailable": "The current impact analysis cannot isolate a draft containing just the changed material.",
       "unmappedChanges": "Some changes could not be linked to a specific lesson. Compare the changes with the course.",
       "openDraft": "Open course draft",
       "approvalRequired": "Review and approve the new source edition, then refresh the comparison.",

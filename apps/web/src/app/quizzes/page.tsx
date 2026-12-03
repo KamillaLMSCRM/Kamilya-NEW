@@ -178,6 +178,8 @@ export default function QuizzesAdminPage() {
   const [reviewQuery, setReviewQuery] = useState({ courseId: '', programGenerationJob: '' });
   const requestedCourseId = reviewQuery.courseId;
   const initialLessonRef = useRef<string | null>(null);
+  const openedCorrectionRef = useRef(false);
+  const [correctionUnavailable, setCorrectionUnavailable] = useState(false);
   const [selectedQuiz, setSelectedQuiz] = useState<Quiz | null>(null);
   const selectedQuizRef = useRef(selectedQuiz);
   selectedQuizRef.current = selectedQuiz;
@@ -255,6 +257,8 @@ export default function QuizzesAdminPage() {
       editorOwnerRef.current = draftScope; groupedScopeRef.current = null;
       recoveredDraftRef.current = readQuestionDraft(draftScope);
       editorGenerationRef.current += 1; initialLessonRef.current = null;
+      openedCorrectionRef.current = false;
+      setCorrectionUnavailable(false);
       setGrouped(null); setSelectedQuiz(null); setOpenCourses({});
       setNewQuestion(EMPTY_QUESTION); setNewChoices(EMPTY_CHOICES());
       setQuestionEditorMode(null); setEditingQuestionId(null); setSavedQuestionSnapshot(null);
@@ -304,7 +308,9 @@ export default function QuizzesAdminPage() {
   useEffect(() => {
     if (!grouped || groupedScopeRef.current !== draftScope) return;
     if (recoveredDraftRef.current) return;
-    const lessonId = new URLSearchParams(window.location.search).get('lessonId');
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('questionId') || params.has('quizId')) return;
+    const lessonId = params.get('lessonId');
     if (!lessonId || initialLessonRef.current === lessonId) return;
     initialLessonRef.current = lessonId;
     for (const course of grouped.courses) {
@@ -556,7 +562,7 @@ export default function QuizzesAdminPage() {
     setQuestionEditorMode('create');
   };
 
-  const openEditQuestionEditor = (question: Question) => {
+  const openEditQuestionEditor = useCallback((question: Question) => {
     if (recoveredDraftRef.current) return;
     editorGenerationRef.current += 1; setQuestionConflict(false);
     setDraftRestored(false);
@@ -581,7 +587,25 @@ export default function QuizzesAdminPage() {
     setEditingQuestionId(question.id);
     setSavedQuestionSnapshot(questionEditorSnapshot(question));
     setQuestionEditorMode('edit');
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!grouped || groupedScopeRef.current !== draftScope || openedCorrectionRef.current || recoveredDraftRef.current || questionEditorMode) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('questionId') && !params.has('quizId')) return;
+    openedCorrectionRef.current = true;
+    const course = grouped.courses.find((item) => item.id === params.get('courseId') && item.status === 'draft');
+    const quiz = course?.modules.flatMap((module) => module.lessons)
+      .find((lesson) => lesson.quiz?.id === params.get('quizId'))?.quiz;
+    const question = quiz?.questions.find((item) => item.id === params.get('questionId'));
+    if (!course || !quiz || !question) {
+      setCorrectionUnavailable(true);
+      return;
+    }
+    setOpenCourses((current) => ({ ...current, [course.id]: true }));
+    setSelectedQuiz(quiz);
+    openEditQuestionEditor(question);
+  }, [grouped, draftScope, questionEditorMode, openEditQuestionEditor]);
 
   const isQuestionEditorDirty = useMemo(
     () => questionEditorIsDirty(savedQuestionSnapshot, newQuestion, newChoices),
@@ -805,6 +829,8 @@ export default function QuizzesAdminPage() {
         </>}
         <a href="/quizzes" className="inline-flex min-h-10 items-center text-sm text-primary hover:underline">{t('releaseSteps.allQuizzes')}</a>
       </WorkspaceToolbar>}
+
+      {correctionUnavailable && <p role="alert" className="rounded-lg border border-border p-4 text-sm">{copy.correctionUnavailable}</p>}
 
       {recoveredDraftRef.current && (draftRecoveryUnavailable || questionConflict) && <div role="alert" className="space-y-3 rounded-lg border border-amber-300 p-4 text-sm">
         <p>{questionConflict ? copy.draftConflict : copy.draftRecoveryUnavailable}</p>

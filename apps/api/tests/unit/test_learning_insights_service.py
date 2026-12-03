@@ -228,6 +228,12 @@ def test_first_latest_statistics_handle_duplicate_retries_period_and_invalid_his
     assert included == 1
     assert (stats[0].respondents, stats[0].incorrect, stats[0].latest_incorrect, stats[0].improved) == (1, 1, 0, 1)
     assert stats[0].wrong_choices[0].id == question["choices"][1]["id"]
+    assert stats[0].answer_distribution_status == "available"
+    assert [(choice.text, choice.count, choice.correct) for choice in stats[0].answer_distribution] == [
+        ("Wrong B", 1, False),
+        ("Correct A", 0, True),
+    ]
+    assert stats[0].source_quote is None
 
     included, stats = _aggregate_question_occurrences(
         by_employee_question,
@@ -243,6 +249,20 @@ def test_first_latest_statistics_handle_duplicate_retries_period_and_invalid_his
         by_employee_question, invalid_attempts_by_version=invalid, date_from=None, date_to=None, reviews={}
     )
     assert included == 0 and stats == []
+
+
+def test_question_distribution_fails_closed_for_unsupported_question_type():
+    attempt, question = _attempt(), _question()
+    question["type"] = "ordering"
+    occurrence = _occurrence(attempt=attempt, question=question, answer=_wrong_answer(question))
+
+    _included, stats = _aggregate_question_occurrences(
+        {(attempt.user_id, occurrence.key): [occurrence]},
+        invalid_attempts_by_version={}, date_from=None, date_to=None, reviews={},
+    )
+
+    assert stats[0].answer_distribution_status == "unsupported_question_type"
+    assert stats[0].answer_distribution == []
 
 
 def test_router_declares_active_methodologist_role_and_tenant_filtered_service_queries():

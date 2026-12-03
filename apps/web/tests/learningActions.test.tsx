@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
+const routerPushMock = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: routerPushMock }) }));
 
 import { EnrollmentActions } from '@/features/learning-actions/EnrollmentActions';
 import { LearningActionCenter } from '@/features/learning-actions/LearningActionCenter';
@@ -32,10 +34,16 @@ const payload = {
     question_id: 'question-1',
     quiz_id: 'quiz-1',
     content_release_id: 'release-1',
+    release_version: 7,
     text: 'Which control is required?',
     quiz_title: 'Safety quiz',
     respondents: 8,
     incorrect_percent: 62.5,
+    lesson_id: 'lesson-1',
+    lesson_title: 'Control procedure',
+    answer_distribution_status: 'available',
+    answer_distribution: [{ id: 'choice-1', text: 'Skip it', count: 5, correct: false }, { id: 'choice-2', text: 'Use it', count: 0, correct: true }],
+    source_quote: 'The approved control must be used.',
     active_action_id: null,
     active_action_types: [],
   }],
@@ -69,6 +77,7 @@ const payload = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  routerPushMock.mockReset();
   useAuthStore.setState({
     accessToken: 'synthetic-token',
     initialized: true,
@@ -263,6 +272,45 @@ describe('learning action center', () => {
       question_key: questionKey,
       issue_type: 'weak_question',
     })));
+  });
+
+  it('shows revision-bound aggregate evidence and creates a separate edit draft only after an explicit click', async () => {
+    apiMock.post.mockResolvedValueOnce({ data: { course_id: 'draft-course', quiz_id: 'draft-quiz', question_id: 'draft-question' } });
+    render(<LearningActionCenter courseId="course-1" />);
+    await screen.findByText('Which control is required?');
+
+    expect(screen.getByText(/Published revision|Опубликованная редакция|Жарияланған нұсқа/i)).toBeInTheDocument();
+    expect(screen.getByText(/Skip it \(5\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Use it \(0\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/v7.*Control procedure/i)).toBeInTheDocument();
+    expect(screen.getByText('The approved control must be used.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Create edit draft|Создать черновик для правки|Өңдеу үшін нобай жасау/i }));
+
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith(
+      '/v1/courses/course-1/question-correction-drafts',
+      { quiz_id: 'quiz-1', question_id: 'question-1', content_release_id: 'release-1' },
+    ));
+    expect(routerPushMock).toHaveBeenCalledWith('/quizzes?courseId=draft-course&quizId=draft-quiz&questionId=draft-question');
+  });
+
+  it('disables edit-draft creation when the immutable published revision is unavailable', async () => {
+    apiMock.get.mockResolvedValueOnce({ data: { ...payload, weak_questions: [{ ...payload.weak_questions[0], content_release_id: null }] } });
+    render(<LearningActionCenter courseId="course-1" />);
+    expect(await screen.findByRole('button', { name: /Create edit draft|Создать черновик для правки|Өңдеу үшін нобай жасау/i })).toBeDisabled();
+    expect(apiMock.post).not.toHaveBeenCalled();
+  });
+
+  it('does not navigate when a correction-draft response arrives after the course scope changes', async () => {
+    let resolveDraft!: (value: { data: { course_id: string; quiz_id: string; question_id: string } }) => void;
+    apiMock.post.mockImplementationOnce(() => new Promise((resolve) => { resolveDraft = resolve; }));
+    const { rerender } = render(<LearningActionCenter courseId="course-1" />);
+    await screen.findByText('Which control is required?');
+    fireEvent.click(screen.getByRole('button', { name: /Create edit draft|Создать черновик для правки|Өңдеу үшін нобай жасау/i }));
+    rerender(<LearningActionCenter courseId="course-2" />);
+    resolveDraft({ data: { course_id: 'draft-course', quiz_id: 'draft-quiz', question_id: 'draft-question' } });
+
+    await waitFor(() => expect(apiMock.get).toHaveBeenCalledWith('/v1/admin/learning-actions?course_id=course-2'));
+    expect(routerPushMock).not.toHaveBeenCalled();
   });
 });
 

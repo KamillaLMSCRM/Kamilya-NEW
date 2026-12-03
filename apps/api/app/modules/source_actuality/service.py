@@ -28,6 +28,7 @@ from app.modules.ai.evidence_engine.models import SourceFact
 from app.modules.course_approval.models import CourseApprovalPolicy
 from app.modules.courses.localizations import POLICY_KEY, read_policy
 from app.modules.courses.models import Course
+from app.modules.enrollments.occurrences import is_current_occurrence
 from app.modules.lessons.illustrations import copy_lesson_illustrations
 from app.modules.lessons.models import ContentBlock, Lesson, Module
 from app.modules.positions.batch_service import recompute_tenant_members
@@ -429,11 +430,13 @@ async def _impact_snapshot(
             if _contains_document_id(lesson.source_document_ids, predecessor_id)
             or _contains_document_id(lesson.source_references, predecessor_id)
         ]
+        impacted_subset_status = "exact"
         if not impacted_lessons:
             # Older native courses may persist provenance only at course level.
             # In that case every lesson is reviewable; reporting zero would be
             # a false claim of precision.
             impacted_lessons = list(lessons)
+            impacted_subset_status = "course_level_fallback"
         rebased: dict[str, dict[str, Any]] = {}
         unchanged: set[UUID] = set()
         covered_references: list[dict[str, Any]] = []
@@ -466,10 +469,13 @@ async def _impact_snapshot(
             if not changed:
                 unchanged.add(lesson.id)
         unmatched_source_changes = not working_changes.edits_are_covered(covered_references)
+        if unmatched_source_changes:
+            impacted_subset_status = "unmapped"
         if not unmatched_source_changes:
             impacted_lessons = [lesson for lesson in impacted_lessons if lesson.id not in unchanged]
         lesson_ids = [lesson.id for lesson in impacted_lessons]
         questions = 0
+        assessments: list[dict[str, Any]] = []
         if lesson_ids:
             questions = int(
                 (
@@ -481,6 +487,19 @@ async def _impact_snapshot(
                 )
                 or 0
             )
+            assessment_rows = (
+                await db.execute(
+                    select(Quiz.id, Quiz.title, func.count(Question.id))
+                    .outerjoin(Question, Question.quiz_id == Quiz.id)
+                    .where(Quiz.tenant_id == tenant_id, Quiz.lesson_id.in_(lesson_ids))
+                    .group_by(Quiz.id, Quiz.title)
+                    .order_by(Quiz.id)
+                )
+            ).all()
+            assessments = [
+                {"quiz_id": str(quiz_id), "title": title, "question_count": int(question_count)}
+                for quiz_id, title, question_count in assessment_rows
+            ]
         active = int(
             (
                 await db.scalar(
@@ -505,6 +524,19 @@ async def _impact_snapshot(
             )
             or 0
         )
+        progression_rows = (
+            await db.execute(
+                select(Enrollment.status, func.count(Enrollment.id))
+                .where(
+                    Enrollment.tenant_id == tenant_id,
+                    Enrollment.course_id == course.id,
+                    Enrollment.status.in_(("enrolled", "in_progress", "completed")),
+                    is_current_occurrence(),
+                )
+                .group_by(Enrollment.status)
+            )
+        ).all()
+        progression = {str(status): int(count) for status, count in progression_rows}
         result.append(
             {
                 "course_id": str(course.id),
@@ -517,9 +549,15 @@ async def _impact_snapshot(
                 ],
                 "rebased_lesson_references": rebased,
                 "unmatched_source_changes": unmatched_source_changes,
+                "impacted_subset_status": impacted_subset_status,
                 "assessment_questions_requiring_review": questions,
+                "impacted_assessments": assessments,
                 "active_enrollments": active,
                 "completed_enrollments": completed,
+                "learner_progression": [
+                    {"status": status, "count": progression.get(status, 0)}
+                    for status in ("enrolled", "in_progress", "completed")
+                ],
                 "assessment_scope": "impacted_lessons",
             }
         )
@@ -651,6 +689,7 @@ async def process_review(db: AsyncSession, *, tenant_id: UUID, review_id: UUID) 
 class DerivedDraft:
     course_id: UUID
     lessons: list[dict[str, str]]
+    node_mapping: dict[str, str] | None = None
 
 
 async def _clone_course(
@@ -659,19 +698,28 @@ async def _clone_course(
     course: Course,
     tenant_id: UUID,
     actor_id: UUID | None,
-    predecessor_id: UUID,
-    replacement_id: UUID,
-    impacted_lesson_ids: set[UUID],
+    predecessor_id: UUID | None = None,
+    replacement_id: UUID | None = None,
+    impacted_lesson_ids: set[UUID] | None = None,
     rebased_references: dict[str, dict[str, Any]] | None = None,
     editorial_pins: list[dict[str, Any]] | None = None,
+    same_source_copy: bool = False,
+    changed_material_only: bool = False,
 ) -> DerivedDraft:
+    impacted_lesson_ids = impacted_lesson_ids or set()
+    if same_source_copy != (predecessor_id is None and replacement_id is None):
+        raise ValueError("same_source_copy requires both source document IDs to be None")
+    if not same_source_copy and (predecessor_id is None or replacement_id is None):
+        raise ValueError("revision cloning requires predecessor and replacement document IDs")
+    if changed_material_only and (same_source_copy or not impacted_lesson_ids):
+        raise HTTPException(409, detail={"code": "source_actuality_changed_subset_unavailable"})
     rebased_references = rebased_references or {}
     prior_analysis = getattr(course, "source_analysis", None) or {}
     policy = read_policy(course) if POLICY_KEY in prior_analysis else None
-    replacement = str(replacement_id)
-    predecessor = str(predecessor_id)
+    replacement = str(replacement_id) if replacement_id is not None else None
+    predecessor = str(predecessor_id) if predecessor_id is not None else None
     pins = prior_analysis.get(SOURCE_PINS)
-    if pins:
+    if pins and not same_source_copy:
         analyzed = {pin["document_id"]: pin for pin in (editorial_pins or [])}
         previous_pin = next((pin for pin in pins if pin["document_id"] == predecessor), None)
         replacement_pin = analyzed.get(replacement)
@@ -682,7 +730,7 @@ async def _clone_course(
         if previous_pin != analyzed.get(predecessor):
             rebased_references = {}
         pins = [replacement_pin if pin["document_id"] == predecessor else pin for pin in pins]
-    elif len(editorial_pins or []) == 2:
+    elif not same_source_copy and len(editorial_pins or []) == 2:
         # The hashes from approved working text must never be resolved against raw text.
         rebased_references = {}
     analysis: dict[str, Any] = {}
@@ -700,14 +748,14 @@ async def _clone_course(
         created_by=actor_id,
         ai_generated=course.ai_generated,
         source_instruction_id=replacement_id
-        if course.source_instruction_id == predecessor_id
+        if not same_source_copy and course.source_instruction_id == predecessor_id
         else course.source_instruction_id,
         source_instruction_version_at=(
-            None if course.source_instruction_id == predecessor_id
+            None if not same_source_copy and course.source_instruction_id == predecessor_id
             else getattr(course, "source_instruction_version_at", None)
         ),
         source_document_ids=[
-            str(replacement_id) if str(value) == str(predecessor_id) else str(value)
+            str(replacement_id) if not same_source_copy and str(value) == str(predecessor_id) else str(value)
             for value in _string_list(course.source_document_ids)
         ],
         source_strategy=course.source_strategy,
@@ -725,7 +773,7 @@ async def _clone_course(
             tenant_id=tenant_id, course_id=clone.id, requires_approval=approval.requires_approval,
             review_enabled=approval.review_enabled, updated_by=actor_id,
         ))
-    node_ids = {str(clone.id): str(course.id)}
+    node_ids = {str(course.id): str(clone.id)}
     affected: list[dict[str, str]] = []
     grounded: list[str] = []
     modules = (
@@ -740,17 +788,6 @@ async def _clone_course(
         .all()
     )
     for module in modules:
-        module_clone = Module(
-            tenant_id=tenant_id,
-            course_id=clone.id,
-            title=module.title,
-            description=module.description,
-            order_index=module.order_index,
-            ai_generated=module.ai_generated,
-        )
-        db.add(module_clone)
-        await db.flush()
-        node_ids[str(module_clone.id)] = str(module.id)
         lessons = (
             (
                 await db.execute(
@@ -762,15 +799,32 @@ async def _clone_course(
             .scalars()
             .all()
         )
+        if changed_material_only:
+            lessons = [lesson for lesson in lessons if lesson.id in impacted_lesson_ids]
+            if not lessons:
+                continue
+        module_clone = Module(
+            tenant_id=tenant_id,
+            course_id=clone.id,
+            title=module.title,
+            description=module.description,
+            order_index=module.order_index,
+            ai_generated=module.ai_generated,
+        )
+        db.add(module_clone)
+        await db.flush()
+        node_ids[str(module.id)] = str(module_clone.id)
         for lesson in lessons:
             rebased = rebased_references.get(str(lesson.id), {})
             references = rebased.get("replacement") if rebased.get("previous") == lesson.source_references else None
-            linked = _contains_document_id(lesson.source_document_ids, predecessor_id) or _contains_document_id(
-                lesson.source_references, predecessor_id)
+            linked = not same_source_copy and (_contains_document_id(lesson.source_document_ids, predecessor_id) or _contains_document_id(
+                lesson.source_references, predecessor_id))
             impacted = lesson.id in impacted_lesson_ids or (linked and references is None)
+            if changed_material_only and (not impacted or references is None):
+                raise HTTPException(409, detail={"code": "source_actuality_changed_links_unmappable"})
             source_ids = [replacement if value == predecessor else value
-                          for value in _string_list(lesson.source_document_ids)]
-            if impacted and not source_ids and replacement in (clone.source_document_ids or []):
+                          for value in _string_list(lesson.source_document_ids)] if not same_source_copy else _string_list(lesson.source_document_ids)
+            if impacted and not same_source_copy and not source_ids and replacement in (clone.source_document_ids or []):
                 source_ids = [replacement]
             lesson_clone = Lesson(
                 tenant_id=tenant_id,
@@ -796,7 +850,7 @@ async def _clone_course(
                 tenant_id, cast(str | None, lesson.content), cast(UUID, course.id),
                 cast(UUID, lesson.id), cast(UUID, clone.id), cast(UUID, lesson_clone.id),
             )
-            node_ids[str(lesson_clone.id)] = str(lesson.id)
+            node_ids[str(lesson.id)] = str(lesson_clone.id)
             if impacted:
                 affected.append({"lesson_id": str(lesson_clone.id), "title": str(lesson.title)})
                 if rebased.get("changed") and references and all(
@@ -825,9 +879,9 @@ async def _clone_course(
                 for block in blocks
             ]
             db.add_all(block_clones)
-            if block_clones and policy:
+            if block_clones:
                 await db.flush()
-                node_ids.update((str(new.id), str(old.id)) for new, old in zip(block_clones, blocks, strict=True))
+                node_ids.update((str(old.id), str(new.id)) for new, old in zip(block_clones, blocks, strict=True))
             quizzes = (
                 (await db.execute(select(Quiz).where(Quiz.lesson_id == lesson.id, Quiz.tenant_id == tenant_id)))
                 .scalars()
@@ -846,7 +900,7 @@ async def _clone_course(
                 )
                 db.add(quiz_clone)
                 await db.flush()
-                node_ids[str(quiz_clone.id)] = str(quiz.id)
+                node_ids[str(quiz.id)] = str(quiz_clone.id)
                 questions = (
                     (
                         await db.execute(
@@ -872,7 +926,7 @@ async def _clone_course(
                     )
                     db.add(question_clone)
                     await db.flush()
-                    node_ids[str(question_clone.id)] = str(question.id)
+                    node_ids[str(question.id)] = str(question_clone.id)
                     choices = (
                         (
                             await db.execute(
@@ -894,9 +948,9 @@ async def _clone_course(
                         for choice in choices
                     ]
                     db.add_all(choice_clones)
-                    if choice_clones and policy:
+                    if choice_clones:
                         await db.flush()
-                        node_ids.update((str(new.id), str(old.id)) for new, old in zip(choice_clones, choices, strict=True))
+                        node_ids.update((str(old.id), str(new.id)) for new, old in zip(choice_clones, choices, strict=True))
     previous_release = getattr(course, "current_release_id", None)
     cast(Any, clone).source_analysis = {
         **analysis,
@@ -904,13 +958,20 @@ async def _clone_course(
             "replacement_document_id": replacement,
             "previous_course_id": str(course.id),
             "previous_release_id": str(previous_release) if previous_release else None,
-            "language_field_owners": node_ids if policy and previous_release else {},
+            # Existing translation ownership resolves draft IDs back to their
+            # immutable predecessor IDs.  The returned `node_mapping` keeps
+            # the opposite direction for callers that need to open a draft.
+            "language_field_owners": (
+                {draft_id: original_id for original_id, draft_id in node_ids.items()}
+                if policy and previous_release else {}
+            ),
+            "draft_scope": "changed_material_only" if changed_material_only else "full_course_revision",
             "affected_lesson_ids": [item["lesson_id"] for item in affected],
             "grounded_lesson_ids": grounded,
             "review_status": "needs_review",
         },
     }
-    return DerivedDraft(cast(UUID, clone.id), affected)
+    return DerivedDraft(cast(UUID, clone.id), affected, node_ids)
 
 
 async def decide_review(
@@ -922,6 +983,7 @@ async def decide_review(
     decision: str,
     reason: str,
     retraining_due_at: datetime | None,
+    draft_scope: str = "full_course_revision",
 ) -> DocumentChangeReview:
     review = await db.scalar(
         select(DocumentChangeReview)
@@ -933,7 +995,9 @@ async def decide_review(
     if review.status == "resolved":
         prior_due_at = (review.decision_snapshot or {}).get("retraining_due_at")
         requested_due_at = retraining_due_at.isoformat() if retraining_due_at else None
-        if review.decision == decision and review.decision_reason == reason and prior_due_at == requested_due_at:
+        prior_scope = (review.decision_snapshot or {}).get("draft_scope", "full_course_revision")
+        if (review.decision == decision and review.decision_reason == reason
+                and prior_due_at == requested_due_at and prior_scope == draft_scope):
             return review
         raise HTTPException(status_code=409, detail="Review was already resolved with a different decision")
     if review.status != "ready":
@@ -943,6 +1007,7 @@ async def decide_review(
         "draft_courses": [],
         "archived_course_ids": [],
         "retraining_due_at": retraining_due_at.isoformat() if retraining_due_at else None,
+        "draft_scope": draft_scope,
         "automatic_reassignment": False,
     }
     impact_courses = (review.impact_snapshot or {}).get("impacted_courses", [])
@@ -966,6 +1031,16 @@ async def decide_review(
                     impacted_lesson_ids = {UUID(value) for value in item.get("impacted_lesson_ids", [])}
                 except (TypeError, ValueError, AttributeError):
                     raise HTTPException(status_code=409, detail="Review impact snapshot is invalid") from None
+                changed_material_only = draft_scope == "changed_material_only"
+                if changed_material_only and (
+                    item.get("impacted_subset_status") != "exact"
+                    or item.get("unmatched_source_changes")
+                    or not impacted_lesson_ids
+                ):
+                    raise HTTPException(
+                        409,
+                        detail={"code": "source_actuality_changed_subset_unavailable"},
+                    )
                 draft = await _clone_course(
                     db,
                     course=course,
@@ -976,6 +1051,7 @@ async def decide_review(
                     impacted_lesson_ids=impacted_lesson_ids,
                     rebased_references=item.get("rebased_lesson_references"),
                     editorial_pins=(review.impact_snapshot or {}).get("editorial_pins"),
+                    changed_material_only=changed_material_only,
                 )
                 snapshot["draft_course_ids"].append(str(draft.course_id))
                 snapshot["draft_courses"].append({

@@ -172,6 +172,22 @@ async function selectQuiz() {
 }
 
 describe('quiz question editor', () => {
+  it('opens only the exact question in the specified correction draft', async () => {
+    setupApi();
+    window.history.replaceState({}, '', `/quizzes?courseId=${ids.course}&quizId=${ids.quiz}&questionId=${ids.question}`);
+    render(<QuizzesAdminPage />);
+    expect(await screen.findByRole('textbox', { name: 'Текст вопроса' })).toHaveValue(initialQuestion.text);
+    expect(apiMock.put).not.toHaveBeenCalled();
+  });
+
+  it('does not open a question when it is outside the requested correction draft', async () => {
+    setupApi();
+    window.history.replaceState({}, '', `/quizzes?courseId=${ids.module}&quizId=${ids.quiz}&questionId=${ids.question}`);
+    render(<QuizzesAdminPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/draft question is unavailable|Вопрос в черновике недоступен/);
+    expect(screen.queryByRole('textbox', { name: 'Текст вопроса' })).not.toBeInTheDocument();
+  });
+
   it('preserves a dirty question and volatile recovery through same-actor token rotation', async () => {
     setupApi(); const view = render(<QuizzesAdminPage />); await selectQuiz();
     fireEvent.click(screen.getByRole('button', { name: 'Редактировать' }));

@@ -10,9 +10,10 @@ import { CloseLearningActionForm } from './CloseLearningActionForm';
 import { LearningActionPlanForm } from './LearningActionPlanForm';
 import { LEARNING_ACTION_TYPES } from './types';
 import { formatDueDate, getLearningActionCopy, type MessageLanguage } from './copy';
-import { closeEnrollmentAction, closeLearningAction, createEnrollmentLearningPlan, createLearningAction, getLearningActionCenter } from './api';
+import { closeEnrollmentAction, closeLearningAction, createEnrollmentLearningPlan, createLearningAction, createQuestionCorrectionDraft, getLearningActionCenter } from './api';
 import { buildActionAssignmentHref, type ActionFocus, type ActionIssueType } from './focus';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type {
   LearningActionDraft,
   LearningActionCenterPayload,
@@ -56,6 +57,7 @@ export function LearningActionCenter({
   actionRevision?: number;
 }) {
   const user = useAuthStore((state) => state.user);
+  const router = useRouter();
   const lang = useLanguageStore((state) => state.lang);
   const m = getLearningActionCopy(lang);
   const scoped = Boolean(userId || enrollmentId);
@@ -65,11 +67,23 @@ export function LearningActionCenter({
   const [error, setError] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
   const [closingActionId, setClosingActionId] = useState<string | null>(null);
+  const [draftingQuestionKey, setDraftingQuestionKey] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
   const generation = useRef(0);
+  const draftScopeRef = useRef<string | null>(null);
   const allowed = Boolean(user?.tenant_id && user.role === 'methodologist');
   const format = (text: string, values: Record<string, string | number>) => (
     text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? `{${key}}`))
   );
+  useEffect(() => {
+    const scope = `${user?.tenant_id ?? ''}:${user?.user_id ?? ''}:${courseId ?? ''}:${requestedFocus ?? ''}`;
+    draftScopeRef.current = scope;
+    setDraftingQuestionKey(null);
+    setDraftError(null);
+    return () => {
+      if (draftScopeRef.current === scope) draftScopeRef.current = null;
+    };
+  }, [user?.tenant_id, user?.user_id, courseId, requestedFocus]);
 
   const load = useCallback(async () => {
     if (!allowed) return;
@@ -134,6 +148,30 @@ export function LearningActionCenter({
     setClosingActionId(id);
   };
   const actionToClose = data.actions.find((action) => action.id === closingActionId);
+  const canDraftQuestion = (item: WeakQuestionItem): item is WeakQuestionItem & { content_release_id: string } => Boolean(
+    courseId && item.quiz_id && item.question_id && item.content_release_id,
+  );
+  const openCorrectionDraft = async (item: WeakQuestionItem) => {
+    if (!courseId || !canDraftQuestion(item) || draftingQuestionKey) return;
+    const requestScope = draftScopeRef.current;
+    setDraftError(null);
+    setDraftingQuestionKey(item.question_key);
+    try {
+      const draft = await createQuestionCorrectionDraft(courseId, {
+        quiz_id: item.quiz_id,
+        question_id: item.question_id,
+        content_release_id: item.content_release_id,
+      });
+      if (draftScopeRef.current !== requestScope) return;
+      if (!draft.course_id || !draft.quiz_id || !draft.question_id) throw new Error('invalid correction draft identity');
+      const params = new URLSearchParams({ courseId: draft.course_id, quizId: draft.quiz_id, questionId: draft.question_id });
+      router.push(`/quizzes?${params.toString()}`);
+    } catch {
+      if (draftScopeRef.current === requestScope) setDraftError(m.questionDraftError);
+    } finally {
+      if (draftScopeRef.current === requestScope) setDraftingQuestionKey(null);
+    }
+  };
   const visibleTraining = data.training_items.filter((item) =>
     (!focus || focus === 'training') && (!issueType || item.issue_type === issueType),
   );
@@ -222,10 +260,17 @@ export function LearningActionCenter({
         {visibleQuestions.length > 0 && <section className="space-y-2">
           <h3 className="font-medium">{m.questions}</h3>
           {visibleQuestions.map((item) => <article key={item.question_key} className="rounded-lg border p-3">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">{item.text}</p><p className="text-xs text-muted-foreground">{item.quiz_title} · {format(m.incorrect, { percent: item.incorrect_percent, count: item.respondents })}</p></div>
-              {item.active_action_types.length < 4 && <Button size="sm" variant="outline" onClick={() => startAction({ kind: 'question', item })}>{m.create}</Button>}
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-medium">{item.text}</p><p className="text-xs text-muted-foreground">{item.quiz_title} · {format(m.incorrect, { percent: item.incorrect_percent, count: item.respondents })}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{m.publishedRevision}: {item.release_version ? `v${item.release_version}` : m.revisionUnavailable}{item.lesson_title ? ` · ${m.lesson}: ${item.lesson_title}` : ''}</p>
+              {item.answer_distribution_status === 'available' ? <div className="mt-2 text-sm"><span className="font-medium">{m.answerDistribution}:</span>{' '}{(item.answer_distribution ?? []).map((choice) => `${choice.text} (${choice.count})`).join(', ') || m.distributionUnavailable}</div> : <p className="mt-2 text-sm text-muted-foreground">{item.answer_distribution_status === 'legacy_unavailable' ? m.distributionLegacyUnavailable : m.distributionUnsupported}</p>}
+              {item.source_quote ? <blockquote className="mt-2 border-l-2 border-muted-foreground/40 pl-3 text-sm text-muted-foreground"><span className="font-medium">{m.sourceExcerpt}: </span>{item.source_quote}</blockquote> : <p className="mt-2 text-sm text-muted-foreground">{m.sourceUnavailable}</p>}
+            </div>
+              <div className="flex flex-wrap gap-2">{item.active_action_types.length < 4 && <Button size="sm" variant="outline" onClick={() => startAction({ kind: 'question', item })}>{m.create}</Button>}
+                <Button size="sm" variant="outline" disabled={!canDraftQuestion(item) || draftingQuestionKey !== null} onClick={() => void openCorrectionDraft(item)}>{draftingQuestionKey === item.question_key ? m.creatingDraft : m.editDraft}</Button>
+              </div>
             </div>
           </article>)}
+          {draftError && <p role="alert" className="text-sm text-destructive">{draftError}</p>}
         </section>}
         {visibleActions.length > 0 && <section className="space-y-2">
           <h3 className="font-medium">{m.actions}</h3>

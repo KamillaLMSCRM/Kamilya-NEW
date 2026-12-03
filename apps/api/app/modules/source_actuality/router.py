@@ -231,6 +231,7 @@ async def decide_source_change(
         decision=payload.decision,
         reason=payload.reason,
         retraining_due_at=payload.retraining_due_at,
+        draft_scope=payload.draft_scope,
     )
     # The database trigger advances updated_at when the review is resolved.
     # Refresh explicitly before serializing so AsyncSession never attempts an
@@ -249,6 +250,7 @@ async def decide_source_change(
             "retraining_due_at": (
                 payload.retraining_due_at.isoformat() if payload.retraining_due_at else None
             ),
+            "draft_scope": payload.draft_scope,
         },
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),

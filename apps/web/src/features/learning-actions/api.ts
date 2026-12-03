@@ -106,3 +106,20 @@ export async function closeLearningAction(
   });
   return response.data;
 }
+
+export interface QuestionCorrectionDraft {
+  course_id: string;
+  quiz_id: string;
+  question_id: string;
+}
+
+export async function createQuestionCorrectionDraft(
+  courseId: string,
+  identity: { quiz_id: string; question_id: string; content_release_id: string },
+): Promise<QuestionCorrectionDraft> {
+  const response = await api.post<QuestionCorrectionDraft>(
+    `/v1/courses/${encodeURIComponent(courseId)}/question-correction-drafts`,
+    identity,
+  );
+  return response.data;
+}
