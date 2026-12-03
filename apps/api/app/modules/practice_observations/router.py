@@ -3,12 +3,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import and_, select, text
 from sqlalchemy.orm import aliased
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import get_current_user, require_role
+from app.core.auth import require_role
 from app.core.db import get_db
 from app.models.users import User
 from app.modules.audit.service import log_action
@@ -19,7 +19,17 @@ from app.modules.practice_observations.service import create_observation, enroll
 router = APIRouter(prefix="/practice-observations", tags=["practice observations"])
 Db = Annotated[AsyncSession, Depends(get_db)]
 Methodologist = Annotated[User, Depends(require_role("methodologist", "superadmin"))]
-Student = Annotated[User, Depends(require_role("student"))]
+
+
+async def _observer_account(user: Annotated[User, Depends(require_role("student"))]) -> User:
+    # A personal course link is scoped to its enrollment and cannot authorize
+    # reading or submitting observations about other employees.
+    if getattr(user, "assignment_access_enrollment_id", None) is not None:
+        raise HTTPException(status_code=403, detail="practice_observation_employee_account_required")
+    return user
+
+
+Student = Annotated[User, Depends(_observer_account)]
 
 
 async def _manager_context(db: Db) -> None:

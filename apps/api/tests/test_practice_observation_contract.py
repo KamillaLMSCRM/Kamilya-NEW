@@ -1,8 +1,12 @@
 from pathlib import Path
+from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 
+from app.modules.practice_observations.router import _observer_account
 from app.modules.practice_observations.schemas import ChecklistItem, ObservationCreate
 from app.modules.practice_observations.service import checklist_suggestions
 
@@ -43,3 +47,12 @@ def test_suggestions_keep_only_explicit_numbered_snapshot_steps_verbatim() -> No
 
 def test_suggestions_never_fall_back_to_unstructured_text_or_translate() -> None:
     assert checklist_suggestions({"modules": [{"lessons": [{"content": "Наденьте каску", "content_blocks": []}]}]}) == []
+
+
+@pytest.mark.asyncio
+async def test_observer_requires_employee_account():
+    account = SimpleNamespace(id=uuid4())
+    assert await _observer_account(account) is account
+    with pytest.raises(HTTPException) as error:
+        await _observer_account(SimpleNamespace(id=uuid4(), assignment_access_enrollment_id=uuid4()))
+    assert error.value.status_code == 403
