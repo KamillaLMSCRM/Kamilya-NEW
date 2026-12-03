@@ -32,7 +32,7 @@ async def test_passed_quiz_persists_lesson_before_returning_success(monkeypatch)
     )
     quiz = SimpleNamespace(id=quiz_id, lesson_id=lesson_id)
     evidence_event = SimpleNamespace(id=uuid4())
-    user = SimpleNamespace(id=user_id, tenant_id=tenant_id)
+    user = SimpleNamespace(id=user_id, tenant_id=tenant_id, role='student')
     db = SimpleNamespace()
     request = Request({"type": "http", "method": "POST", "path": "/", "headers": []})
 
@@ -44,6 +44,7 @@ async def test_passed_quiz_persists_lesson_before_returning_success(monkeypatch)
     audit = AsyncMock()
 
     monkeypatch.setattr(router, "_require_quiz_access", require_access)
+    monkeypatch.setattr(router, "_learner_variant", AsyncMock(return_value=None))
     monkeypatch.setattr(router, "grade_quiz", grade)
     monkeypatch.setattr(assignment_service, "update_assignment_status", update_assignment)
 

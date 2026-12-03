@@ -126,7 +126,7 @@ async def test_start_reuses_active_even_if_expired_and_locks_assignment(content,
     now = datetime.now(UTC)
     attempt = SimpleNamespace(id=uuid4(), assignment_id=uuid4(), number=1, status="started", started_at=now,
         deadline_at=now - timedelta(seconds=1), completed_at=None, score_percent=None, passed=None,
-        earned_points=None, total_points=None, answers=[], snapshot=content)
+        earned_points=None, total_points=None, answers=[], snapshot=content, snapshot_sha256=router.digest(content))
     assignment = SimpleNamespace(due_at=now - timedelta(seconds=1), snapshot=content)
     getter = AsyncMock(return_value=assignment)
     monkeypatch.setattr(router, "get_assignment", getter)

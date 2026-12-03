@@ -20,6 +20,9 @@ class Quiz(Base):
     time_limit = Column(Integer, nullable=True)
     attempt_limit = Column(Integer, nullable=False, default=3)
     deferral_days = Column(Integer, nullable=False, default=7)
+    # Null preserves the legacy "all questions" contract.  When enabled this
+    # holds the author-defined selection constraints, never learner state.
+    variant_config = Column(JSONB, nullable=True)
     review_status = Column(String, nullable=False, default="approved", server_default="approved")
     reviewed_by = Column(UUID(as_uuid=True), nullable=True)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
@@ -79,3 +82,20 @@ class QuizAttempt(Base):
     started_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     completed_at = Column(DateTime(timezone=True), nullable=True)
     time_spent_seconds = Column(Integer, nullable=True)
+
+
+class QuizVariantAttempt(Base):
+    """Immutable server-owned selection for an opted-in course quiz attempt."""
+
+    __tablename__ = "quiz_variant_attempts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    quiz_id = Column(UUID(as_uuid=True), ForeignKey("quizzes.id", ondelete="RESTRICT"), nullable=False, index=True)
+    enrollment_id = Column(UUID(as_uuid=True), ForeignKey("enrollments.id", ondelete="RESTRICT"), nullable=False, index=True)
+    content_release_id = Column(UUID(as_uuid=True), ForeignKey("content_releases.id", ondelete="RESTRICT"), nullable=False)
+    user_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    attempt_number = Column(Integer, nullable=False)
+    selection = Column(JSONB, nullable=False)
+    selection_sha256 = Column(String(64), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)

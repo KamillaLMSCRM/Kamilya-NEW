@@ -14,7 +14,7 @@ from app.core.db import get_db
 from app.models.users import User
 from app.modules.knowledge_checks.models import KnowledgeCheck, KnowledgeCheckAssignment, KnowledgeCheckAttempt
 from app.modules.knowledge_checks.schemas import Answer, Answers, Assign, Content, Create, Replace, Revision
-from app.modules.knowledge_checks.service import digest, grade, normalize_answers, public_snapshot
+from app.modules.knowledge_checks.service import digest, grade, normalize_answers, public_snapshot, select_variant
 from app.modules.training_responsibility.scope import resolve_reporting_scope
 
 router = APIRouter(prefix="/knowledge-checks", tags=["knowledge-checks"])
@@ -99,6 +99,8 @@ async def get_attempt(db: AsyncSession, user: Any, attempt_id: UUID, *, lock: bo
     item = await db.scalar(query)
     if item is None:
         raise HTTPException(404, "Not found")
+    if digest(item.snapshot) != item.snapshot_sha256:
+        conflict('Attempt snapshot is inconsistent')
     return item
 
 
@@ -219,6 +221,8 @@ async def start(assignment_id: UUID, user: Student, db: DB) -> dict[str, Any]:
     assignment = await get_assignment(db, user, assignment_id, lock=True)
     attempts = await assignment_attempts(db, assignment)
     if attempts and attempts[-1].completed_at is None:
+        if digest(attempts[-1].snapshot) != attempts[-1].snapshot_sha256:
+            conflict('Attempt snapshot is inconsistent')
         return attempt_response(attempts[-1], include_snapshot=True)
     now = datetime.now(UTC)
     if assignment.due_at is not None and now >= assignment.due_at:
@@ -229,8 +233,11 @@ async def start(assignment_id: UUID, user: Student, db: DB) -> dict[str, Any]:
     deadline = now + timedelta(minutes=duration) if duration is not None else None
     if assignment.due_at is not None and (deadline is None or assignment.due_at < deadline):
         deadline = assignment.due_at
+    if digest(assignment.snapshot) != assignment.snapshot_sha256:
+        conflict('Assignment snapshot is inconsistent')
+    snapshot = select_variant(assignment.snapshot, len(attempts) + 1, attempts[-1].snapshot if attempts else None)
     attempt = KnowledgeCheckAttempt(id=uuid4(), tenant_id=tenant(user), assignment_id=assignment.id,
-        number=len(attempts) + 1, snapshot=assignment.snapshot, snapshot_sha256=assignment.snapshot_sha256,
+        number=len(attempts) + 1, snapshot=snapshot, snapshot_sha256=digest(snapshot),
         started_at=now, deadline_at=deadline, answers=[], status="started")
     db.add(attempt)
     await db.flush()

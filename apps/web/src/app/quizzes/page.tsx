@@ -43,6 +43,7 @@ interface Question {
   points: number;
   explanation: string | null;
   order_index: number;
+  pool_group?: string | null;
   choices: QuizChoice[];
 }
 
@@ -55,6 +56,7 @@ interface Quiz {
   attempt_limit: number;
   deferral_days: number;
   review_status: 'approved' | 'needs_review';
+  variant_config?: { question_count: number; topic_quotas: Record<string, number>; mandatory_question_ids: string[] } | null;
   questions: Question[];
 }
 
@@ -92,7 +94,7 @@ interface QuizGroupedResponse {
   orphans: OrphanQuiz[];
 }
 
-const EMPTY_QUESTION = { text: '', type: 'MCQ', points: 1, explanation: '' };
+const EMPTY_QUESTION = { text: '', type: 'MCQ', points: 1, explanation: '', pool_group: '' };
 const EMPTY_CHOICES = () => [
   { text: '', is_correct: true },
   { text: '', is_correct: false },
@@ -226,7 +228,11 @@ export default function QuizzesAdminPage() {
     pass_score: number;
     time_limit: string; // empty string == unlimited, kept as string for the input
     attempt_limit: number;
-  }>({ pass_score: 80, time_limit: '', attempt_limit: 3 });
+    variant_enabled: boolean;
+    question_count: number;
+    topic_quotas: Record<string, number>;
+    mandatory_question_ids: string[];
+  }>({ pass_score: 80, time_limit: '', attempt_limit: 3, variant_enabled: false, question_count: 1, topic_quotas: {}, mandatory_question_ids: [] });
   const [savingSettings, setSavingSettings] = useState(false);
   // AI draft state. When the methodologist clicks "Generate with AI",
   // we POST /v1/quizzes/generate and stash the draft here so they can
@@ -265,7 +271,7 @@ export default function QuizzesAdminPage() {
       setSavingQuestion(false); setDiscardQuestionPrompt(false); setQuestionConflict(false);
       setDraftRestored(false); setDraftRecoveryUnavailable(false);
       setShowCreateQuiz(false); setNewQuiz({ course_id: '', module_id: '', lesson_id: '', title: '', pass_score: 80, time_limit: '', attempt_limit: 3 });
-      setEditingSettings(false); setSavingSettings(false); setSettingsDraft({ pass_score: 80, time_limit: '', attempt_limit: 3 });
+      setEditingSettings(false); setSavingSettings(false); setSettingsDraft({ pass_score: 80, time_limit: '', attempt_limit: 3, variant_enabled: false, question_count: 1, topic_quotas: {}, mandatory_question_ids: [] });
       setAiDraft(null); setAiGenerating(false); setAiGuidance(''); setAiDifficulty('medium');
       setLoading(true); setLoadError(false);
     }
@@ -345,7 +351,7 @@ export default function QuizzesAdminPage() {
     }
     recoveredDraftRef.current = null;
     editorGenerationRef.current += 1;
-    setSelectedQuiz(quiz); setNewQuestion(draft.question); setNewChoices(draft.choices);
+    setSelectedQuiz(quiz); setNewQuestion({ ...draft.question, pool_group: question?.pool_group || '' }); setNewChoices(draft.choices);
     setSavedQuestionSnapshot(draft.savedSnapshot); setEditingQuestionId(draft.questionId); setQuestionEditorMode(draft.mode);
     setDraftRestored(true); setDraftRecoveryUnavailable(false); setQuestionConflict(false);
   }, [grouped, draftScope]);
@@ -572,6 +578,7 @@ export default function QuizzesAdminPage() {
       type: question.type,
       points: question.points,
       explanation: question.explanation || '',
+      pool_group: question.pool_group || '',
     });
     setNewChoices(
       question.choices.length > 0
@@ -667,6 +674,7 @@ export default function QuizzesAdminPage() {
           type: newQuestion.type,
           points: Math.max(1, newQuestion.points),
           explanation: newQuestion.explanation.trim() || null,
+          pool_group: newQuestion.pool_group.trim() || null,
           order_index: isEditing
             ? selectedQuiz.questions.find((question) => question.id === editingQuestionId)
                 ?.order_index ?? 0
@@ -740,10 +748,15 @@ export default function QuizzesAdminPage() {
   // currently selected quiz. Pre-fills from the live quiz object so
   // the user sees current values in the inputs.
   const startEditSettings = (quiz: Quiz) => {
+    const variant = quiz.variant_config;
     setSettingsDraft({
       pass_score: quiz.pass_score,
       time_limit: quiz.time_limit != null ? String(quiz.time_limit) : '',
       attempt_limit: quiz.attempt_limit,
+      variant_enabled: Boolean(variant),
+      question_count: variant?.question_count ?? quiz.questions.length,
+      topic_quotas: variant?.topic_quotas ?? {},
+      mandatory_question_ids: variant?.mandatory_question_ids ?? [],
     });
     setEditingSettings(true);
   };
@@ -760,6 +773,11 @@ export default function QuizzesAdminPage() {
       const body: Record<string, unknown> = {
         pass_score: settingsDraft.pass_score,
         attempt_limit: settingsDraft.attempt_limit,
+        variant_config: settingsDraft.variant_enabled ? {
+          question_count: settingsDraft.question_count,
+          topic_quotas: settingsDraft.topic_quotas,
+          mandatory_question_ids: settingsDraft.mandatory_question_ids,
+        } : null,
       };
       const tl = settingsDraft.time_limit.trim();
       if (tl === '') {
@@ -1387,6 +1405,26 @@ export default function QuizzesAdminPage() {
                           }
                         />
                       </label>
+                      <label className="flex min-h-10 items-center gap-2 md:col-span-3">
+                        <input type="checkbox" checked={settingsDraft.variant_enabled}
+                          onChange={(event) => setSettingsDraft((draft) => ({ ...draft, variant_enabled: event.target.checked, question_count: draft.question_count || selectedQuiz.questions.length }))} />
+                        {lang === 'kk' ? 'Әрекетке нұсқа таңдау' : lang === 'en' ? 'Select a variant per attempt' : 'Выбирать вариант для попытки'}
+                      </label>
+                      {settingsDraft.variant_enabled && <>
+                        <label className="flex flex-col gap-1">
+                          <span className="text-muted-foreground">{lang === 'kk' ? 'Нұсқадағы сұрақтар' : lang === 'en' ? 'Questions per variant' : 'Вопросов в варианте'}</span>
+                          <Input type="number" min={1} max={selectedQuiz.questions.length} value={settingsDraft.question_count}
+                            onChange={(event) => setSettingsDraft((draft) => ({ ...draft, question_count: Math.max(1, Math.min(selectedQuiz.questions.length, parseInt(event.target.value, 10) || 1)) }))} />
+                        </label>
+                        <div className="space-y-1 md:col-span-2">
+                          <span className="text-muted-foreground">{lang === 'kk' ? 'Топтар бойынша квота' : lang === 'en' ? 'Quota by group' : 'Квота по группам'}</span>
+                          {[...new Set(selectedQuiz.questions.map((question) => question.pool_group?.trim()).filter(Boolean))].map((group) => <label key={group} className="flex items-center gap-2 text-sm"><span>{group}</span><Input aria-label={`${lang === 'en' ? 'Quota by group' : 'Квота по группам'}: ${group}`} type="number" min={0} value={settingsDraft.topic_quotas[group!] ?? 0} onChange={(event) => setSettingsDraft((draft) => ({ ...draft, topic_quotas: { ...draft.topic_quotas, [group!]: Number(event.target.value) } }))} /></label>)}
+                        </div>
+                        <fieldset className="space-y-2 md:col-span-3">
+                          <legend className="text-sm text-muted-foreground">{lang === 'kk' ? 'Нұсқаға міндетті түрде қосу' : lang === 'en' ? 'Always include in a variant' : 'Обязательно включать в вариант'}</legend>
+                          {selectedQuiz.questions.map((question, index) => <label key={question.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settingsDraft.mandatory_question_ids.includes(question.id)} onChange={(event) => setSettingsDraft((draft) => ({ ...draft, mandatory_question_ids: event.target.checked ? [...draft.mandatory_question_ids, question.id] : draft.mandatory_question_ids.filter((id) => id !== question.id) }))} />{index + 1}. {question.text}</label>)}
+                        </fieldset>
+                      </>}
                       <div className="flex justify-end gap-2 md:col-span-3">
                         <Button variant="outline" size="sm" onClick={() => setEditingSettings(false)} disabled={savingSettings}>
                           {t('common.cancel')}
@@ -1600,6 +1638,11 @@ export default function QuizzesAdminPage() {
                   }))
                 }
               />
+            </label>
+            <label className="block space-y-2">
+              <span className="text-sm font-medium text-foreground">{lang === 'kk' ? 'Сұрақтар тобы' : lang === 'en' ? 'Question pool group' : 'Группа пула вопросов'}</span>
+              <Input name="question-pool-group" autoComplete="off" value={newQuestion.pool_group}
+                onChange={(event) => setNewQuestion((current) => ({ ...current, pool_group: event.target.value }))} />
             </label>
           </div>
 

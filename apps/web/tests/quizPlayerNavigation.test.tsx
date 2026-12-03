@@ -45,6 +45,9 @@ function jsonResponse(body: unknown, status = 200) {
 const quiz = {
   id: 'quiz-1',
   attempt_enrollment_id: null as string | null,
+  variant_enabled: false,
+  variant_attempt_id: null as string | null,
+  variant_started_at: null as string | null,
   lesson_id: 'lesson-1',
   title: 'Проверка урока',
   pass_score: 50,
@@ -163,6 +166,56 @@ describe('learner quiz result navigation', () => {
     expect(JSON.parse(submitted?.[1].body).answers).toEqual([
       {question_id: 'question-1', selected_choice_ids: currentOrder},
     ]);
+  });
+
+  it('starts a variant only on learner action, preserves pinned choice order, and submits its exact attempt id', async () => {
+    const pendingVariant = { ...quiz, variant_enabled: true, questions: [] };
+    const pinnedVariant = {
+      ...quiz,
+      variant_enabled: true,
+      variant_attempt_id: 'variant-attempt-1',
+      variant_started_at: '2026-12-03T10:00:00Z',
+      questions: [{ ...quiz.questions[0], choices: [
+        { id: 'pinned-second', text: 'Второй', order_index: 1 },
+        { id: 'pinned-first', text: 'Первый', order_index: 0 },
+      ] }],
+    };
+    const original = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/v1/quizzes/quiz-1') && init?.method !== 'POST') return Promise.resolve(jsonResponse(pendingVariant));
+      if (url.includes('/v1/quizzes/quiz-1/variant-attempts/start?language=ru')) return Promise.resolve(jsonResponse(pinnedVariant));
+      return original(input, init);
+    });
+    render(<QuizPlayerPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Начать вариант' }));
+    await screen.findByText('Верный ответ?');
+    expect(screen.getAllByRole('radio').map((input) => input.parentElement?.textContent)).toEqual(['Второй', 'Первый']);
+    fireEvent.click(screen.getByRole('radio', { name: 'Второй' }));
+    fireEvent.click(screen.getByRole('button', { name: 'quiz.finish' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/submit'))).toBe(true));
+    const submitted = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/submit'));
+    expect(JSON.parse(submitted?.[1].body)).toMatchObject({
+      variant_attempt_id: 'variant-attempt-1',
+      answers: [{ question_id: 'question-1', selected_choice_ids: ['pinned-second'] }],
+    });
+  });
+
+  it('resumes an active variant returned by GET without starting or reshuffling it', async () => {
+    quizPayload = {
+      ...quiz,
+      variant_enabled: true,
+      variant_attempt_id: 'variant-attempt-1',
+      variant_started_at: '2026-12-03T10:00:00Z',
+      questions: [{ ...quiz.questions[0], choices: [
+        { id: 'pinned-second', text: 'Второй', order_index: 1 },
+        { id: 'pinned-first', text: 'Первый', order_index: 0 },
+      ] }],
+    };
+    render(<QuizPlayerPage />);
+    await screen.findByText('Верный ответ?');
+    expect(screen.getAllByRole('radio').map((input) => input.parentElement?.textContent)).toEqual(['Второй', 'Первый']);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/variant-attempts/start'))).toBe(false);
   });
 
   it('returns to the parent course and offers the next lesson after a passed quiz', async () => {

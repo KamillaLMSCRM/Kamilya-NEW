@@ -92,6 +92,7 @@ describe('training log deadline presentation', () => {
     apiMock.get.mockImplementation(async (url: string) => {
       if (url.startsWith('/v1/courses')) return { data: [] } as never;
       if (url.includes('/summary')) return { data: { total: 101 } } as never;
+      if (url.includes('/learning-actions/') && url.endsWith('/open')) return { data: [] } as never;
       return { data: { items: [previous, selected], total: 101, limit: 100, offset: 100 } } as never;
     });
     const view = render(<AdminTrainingLogPage />);

@@ -25,6 +25,7 @@ class Question(StrictModel):
     type: Literal["MCQ", "multiple_choice", "true_false", "ordering", "matching_pairs"]
     points: int = Field(gt=0, le=1000)
     explanation: str | None = Field(default=None, max_length=10000)
+    pool_group: str | None = Field(default=None, max_length=200)
     choices: list[Choice] = Field(min_length=2, max_length=50)
 
     @model_validator(mode="after")
@@ -55,6 +56,7 @@ class Content(StrictModel):
     pass_score: int = Field(ge=0, le=100)
     attempt_limit: int = Field(ge=1, le=100)
     time_limit_minutes: int | None = Field(default=None, ge=1, le=10080)
+    variant_config: "VariantConfig | None" = None
     questions: list[Question] = Field(min_length=1, max_length=200)
 
     @model_validator(mode="after")
@@ -64,6 +66,22 @@ class Content(StrictModel):
         all_choices = [c.id for q in self.questions for c in q.choices]
         if len(set(all_choices)) != len(all_choices):
             raise ValueError("duplicate choice id")
+        return self
+
+
+class VariantConfig(StrictModel):
+    question_count: int = Field(ge=1, le=200)
+    topic_quotas: dict[str, int] = Field(default_factory=dict)
+    mandatory_question_ids: list[UUID] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def feasible(self) -> Self:
+        if any(not topic or count < 1 for topic, count in self.topic_quotas.items()):
+            raise ValueError("topic quotas require non-empty topics and positive counts")
+        if len(set(self.mandatory_question_ids)) != len(self.mandatory_question_ids):
+            raise ValueError("mandatory question ids must be unique")
+        if len(self.mandatory_question_ids) > self.question_count or sum(self.topic_quotas.values()) > self.question_count:
+            raise ValueError("variant requirements exceed question count")
         return self
 
 

@@ -40,6 +40,9 @@ interface Question {
 interface Quiz {
   id: string;
   attempt_enrollment_id?: string | null;
+  variant_enabled?: boolean;
+  variant_attempt_id?: string | null;
+  variant_started_at?: string | null;
   lesson_id: string;
   title: string;
   pass_score: number;
@@ -128,6 +131,7 @@ function ScopedQuizPlayer() {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [startingVariant, setStartingVariant] = useState(false);
   const [result, setResult] = useState<QuizResult | null>(null);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
@@ -237,6 +241,10 @@ function ScopedQuizPlayer() {
         if (!isCurrent()) return;
         if (!data || data.id !== quizId || !Array.isArray(data.questions)) throw new Error('invalid_quiz');
         setQuiz(data);
+        if (data.variant_attempt_id && data.variant_started_at) {
+          const serverStartedAt = Date.parse(data.variant_started_at);
+          attemptStartedAtRef.current = Number.isFinite(serverStartedAt) ? serverStartedAt : Date.now();
+        }
         if (!parentCourseId && data.time_limit) {
           setTimeLeft((current) => current ?? data.time_limit * 60);
         }
@@ -386,6 +394,7 @@ function ScopedQuizPlayer() {
     const isCurrentAction = () => mountedRef.current && actionGeneration === actionGenerationRef.current;
     try {
       const submission = {
+        ...(quiz?.variant_attempt_id ? { variant_attempt_id: quiz.variant_attempt_id } : {}),
         answers: quiz?.questions.map((q) => ({
           question_id: q.id,
           selected_choice_ids: hasQuizAnswer(q, answers[q.id]) ? answers[q.id] : [],
@@ -441,6 +450,33 @@ function ScopedQuizPlayer() {
 
   handleSubmitRef.current = () => { void handleSubmit(true); };
 
+  const startVariant = async () => {
+    if (!quiz || !quiz.variant_enabled || quiz.variant_attempt_id || !token || startingVariant) return;
+    setStartingVariant(true);
+    const actionGeneration = actionGenerationRef.current;
+    const isCurrentAction = () => mountedRef.current && actionGeneration === actionGenerationRef.current;
+    const language = courseLanguage ?? (isCourseLanguage(lang) ? lang : 'ru');
+    try {
+      const response = await fetch(`${API_URL}/v1/quizzes/${quizId}/variant-attempts/start?language=${encodeURIComponent(language)}`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!isCurrentAction()) return;
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const started = await response.json();
+      if (!isCurrentAction() || !started || started.id !== quizId || !started.variant_attempt_id || !Array.isArray(started.questions)) throw new Error('invalid_variant_attempt');
+      const serverStartedAt = Date.parse(started.variant_started_at);
+      attemptStartedAtRef.current = Number.isFinite(serverStartedAt) ? serverStartedAt : Date.now();
+      setQuiz(started);
+      setAnswers({});
+      setCurrentIdx(0);
+      setTimeLeft(null);
+    } catch {
+      if (isCurrentAction()) toast.error(lang === 'kk' ? 'Нұсқаны бастау мүмкін болмады.' : lang === 'en' ? 'Unable to start the variant.' : 'Не удалось начать вариант.');
+    } finally {
+      if (isCurrentAction()) setStartingVariant(false);
+    }
+  };
+
   const handleRetry = () => {
     if (attemptBlocked) return;
     setQuiz(null);
@@ -462,6 +498,12 @@ function ScopedQuizPlayer() {
   if (loading && !result) return <WorkspacePage id="quiz-player"><WorkspacePanel aria-busy="true"><p role="status">{t('common.loading')}</p></WorkspacePanel></WorkspacePage>;
   if (!quiz || (loadError && !result)) return <WorkspacePage id="quiz-player"><WorkspacePanel bodyClassName="space-y-3" role="alert"><p>{t('common.loadFailed')}</p><Button onClick={() => void fetchQuiz()}>{t('common.retry')}</Button></WorkspacePanel></WorkspacePage>;
 
+  if (quiz.variant_enabled && !quiz.variant_attempt_id && quiz.questions.length === 0 && !result) {
+    const startLabel = lang === 'kk' ? 'Нұсқаны бастау' : lang === 'en' ? 'Start variant' : 'Начать вариант';
+    const startDescription = lang === 'kk' ? 'Сұрақтар басталғаннан кейін бекітіледі.' : lang === 'en' ? 'Your questions will be pinned when you start.' : 'Вопросы будут закреплены после начала.';
+    return <WorkspacePage id="quiz-player" className="mx-auto max-w-4xl"><WorkspacePanel bodyClassName="space-y-4"><h1 className="text-2xl font-semibold">{quiz.title}</h1><p className="text-muted-foreground">{startDescription}</p><Button onClick={() => void startVariant()} disabled={startingVariant || !canAttempt || assignmentBlocked}>{startingVariant ? t('quiz.submitting') : startLabel}</Button></WorkspacePanel></WorkspacePage>;
+  }
+
   const currentQ = quiz.questions[currentIdx];
   const totalQuestions = quiz.questions.length;
   const answeredCount = quiz.questions.filter((q) => hasQuizAnswer(q, answers[q.id])).length;
@@ -480,7 +522,7 @@ function ScopedQuizPlayer() {
     ? `${courseHref}#finish-course`
     : null;
   const displayedChoices = currentQ
-    ? attemptChoiceOrder(currentQ.choices, JSON.stringify([user?.tenant_id, user?.user_id, quizId]), currentQ.id, attemptsUsed)
+    ? quiz.variant_attempt_id ? currentQ.choices : attemptChoiceOrder(currentQ.choices, JSON.stringify([user?.tenant_id, user?.user_id, quizId]), currentQ.id, attemptsUsed)
     : [];
   const visibleRemainingSeconds = assignmentRemainingSeconds ?? timeLeft;
 

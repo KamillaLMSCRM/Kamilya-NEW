@@ -335,13 +335,12 @@ def _attempt_status(
     return ("verified", verified) if verified is not None else ("unavailable", None)
 
 
-def _release_quiz_metadata(release: ContentRelease | None, quiz_id: UUID) -> tuple[str | None, UUID | None, str | None]:
-    """Find navigation metadata only in the immutable release snapshot."""
+def _release_lesson_quiz(release: ContentRelease | None, quiz_id: UUID) -> tuple[dict[str, Any], dict[str, Any]]:
     if release is None or not isinstance(release.snapshot, dict):
-        return None, None, None
+        return {}, {}
     modules = release.snapshot.get("modules")
     if not isinstance(modules, list):
-        return None, None, None
+        return {}, {}
     for module in modules:
         if not isinstance(module, dict):
             continue
@@ -356,16 +355,12 @@ def _release_quiz_metadata(release: ContentRelease | None, quiz_id: UUID) -> tup
                 continue
             for quiz in quizzes:
                 if isinstance(quiz, dict) and quiz.get("id") == str(quiz_id):
-                    try:
-                        lesson_id = UUID(str(lesson["id"]))
-                    except (KeyError, TypeError, ValueError):
-                        lesson_id = None
-                    return (
-                        quiz.get("title") if isinstance(quiz.get("title"), str) else None,
-                        lesson_id,
-                        lesson.get("title") if isinstance(lesson.get("title"), str) else None,
-                    )
-    return None, None, None
+                    return lesson, quiz
+    return {}, {}
+
+
+def _release_lesson_id(lesson: dict[str, Any]) -> UUID | None:
+    return UUID(lesson['id']) if _is_uuid_string(lesson.get('id')) else None
 
 
 async def _load_reviews(
@@ -480,7 +475,7 @@ async def get_enrollment_insights(
                 score_percent=attempt.score_percent,
                 passed=attempt.passed,
                 evidence_status=status,
-                lesson_id=_release_quiz_metadata(release, attempt.quiz_id)[1],
+                lesson_id=_release_lesson_id(_release_lesson_quiz(release, attempt.quiz_id)[0]),
                 questions=questions,
             )
         )
@@ -503,6 +498,7 @@ class _QuestionOccurrence:
     lesson_id: UUID | None
     lesson_title: str | None = None
     release_version: int | None = None
+    source_quote: str | None = None
 
 
 def _in_first_period(completed_at: datetime, *, date_from: datetime | None, date_to: datetime | None) -> bool:
@@ -633,9 +629,7 @@ def _aggregate_question_occurrences(
                         answer_distribution.items(), key=lambda item: (-item[1], item[0][0])
                     )
                 ] if distribution_available else [],
-                # This comes from the same verified frozen snapshot as the question.
-                # Do not reconstruct a missing source quotation from live content.
-                source_quote=first.question.get("source_quote") if isinstance(first.question.get("source_quote"), str) else None,
+                source_quote=first.source_quote,
                 review=reviews.get(key, _unreviewed()),
                 example_attempt_id=str(first.attempt.id),
             )
@@ -731,13 +725,21 @@ async def get_course_insights(
             if verified is None:
                 continue
             quiz_title = str(verified.snapshot["quiz"].get("title", ""))
-            _release_title, lesson_id, lesson_title = _release_quiz_metadata(release, attempt.quiz_id)
+            release_lesson, release_quiz = _release_lesson_quiz(release, attempt.quiz_id)
+            lesson_id = _release_lesson_id(release_lesson)
+            lesson_title = release_lesson.get('title')
+            published_questions = {item.get('id'): item for item in release_quiz.get('questions', []) if isinstance(item, dict)}
             for question_id, question in verified.questions_by_id.items():
                 key = question_key(
                     quiz_id=attempt.quiz_id, content_release_id=attempt.content_release_id, question=question
                 )
                 if key not in baseline_keys:
                     continue
+                published_question = published_questions.get(question_id, {})
+                quote = published_question.get('source_quote')
+                published_definition = {key: value for key, value in published_question.items() if key not in ('source_quote', 'pool_group')}
+                if not isinstance(quote, str) or _canonical_question_definition(published_definition) != _canonical_question_definition(question):
+                    quote = None
                 by_employee_question[(employee_id, key)].append(
                     _QuestionOccurrence(
                         attempt=attempt,
@@ -746,8 +748,9 @@ async def get_course_insights(
                         key=key,
                         quiz_title=quiz_title,
                         lesson_id=lesson_id,
-                        lesson_title=lesson_title,
+                        lesson_title=lesson_title if isinstance(lesson_title, str) else None,
                         release_version=release.version if release is not None else None,
+                        source_quote=quote,
                     )
                 )
 

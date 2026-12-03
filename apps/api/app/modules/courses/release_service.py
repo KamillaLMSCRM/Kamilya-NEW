@@ -28,6 +28,10 @@ class CourseContentRequiredError(ValueError):
     """A native course snapshot has no learner-usable lesson content."""
 
 
+class QuizVariantConfigurationError(ValueError):
+    """A quiz's optional variant can no longer be built from its saved bank."""
+
+
 def canonical_json_sha256(payload: dict[str, Any]) -> str:
     encoded = json.dumps(
         payload,
@@ -130,6 +134,17 @@ def _require_native_snapshot_content(snapshot: dict[str, Any], course: Course) -
     delivery_type = course.delivery_type
     if isinstance(delivery_type, str) and delivery_type.strip().lower() == "native" and not _native_snapshot_has_usable_content(snapshot):
         raise CourseContentRequiredError("Native course requires at least one usable lesson")
+    from app.modules.quizzes.variant_selection import select_question_variant
+
+    for module in snapshot.get('modules', []):
+        for lesson in module.get('lessons', []):
+            for quiz in lesson.get('quizzes', []):
+                config = quiz.get('variant_config')
+                if config:
+                    try:
+                        select_question_variant(quiz['questions'], config, {'quiz': quiz['id']})
+                    except ValueError as exc:
+                        raise QuizVariantConfigurationError(str(quiz['id'])) from exc
 
 
 def _uuid_strings(values: object) -> list[str]:
@@ -313,7 +328,7 @@ async def build_course_release_snapshot(
         return _question_snapshot_payload(question, choices_by_question.get(question.id, []))
 
     def quiz_payload(quiz: Quiz) -> dict[str, Any]:
-        return {
+        payload = {
             "id": str(quiz.id),
             "title": quiz.title,
             "pass_score": quiz.pass_score,
@@ -323,6 +338,10 @@ async def build_course_release_snapshot(
             "review_status": quiz.review_status,
             "questions": [question_payload(question) for question in questions_by_quiz.get(quiz.id, [])],
         }
+        # Do not alter immutable legacy release payloads when variants are off.
+        if quiz.variant_config:
+            payload["variant_config"] = quiz.variant_config
+        return payload
 
     def lesson_payload(lesson: Lesson) -> dict[str, Any]:
         return {

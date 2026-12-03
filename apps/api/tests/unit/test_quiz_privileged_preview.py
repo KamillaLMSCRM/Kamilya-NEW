@@ -233,6 +233,7 @@ async def test_ordering_learner_gets_the_current_enrollment_without_a_link_token
     quiz = SimpleNamespace(id=quiz_id, lesson_id=uuid4())
     monkeypatch.setattr(router, "_require_quiz_access", AsyncMock(return_value=quiz))
     monkeypatch.setattr(router, "get_quiz_with_questions", AsyncMock(return_value={"questions": [{"type": "ordering"}]}))
+    monkeypatch.setattr(router, "resolve_released_variant", AsyncMock(return_value=None))
     current = AsyncMock(return_value=SimpleNamespace(id=enrollment_id))
     monkeypatch.setattr(router, "current_enrollment", current)
     db = SimpleNamespace(scalar=AsyncMock(return_value=SimpleNamespace(id=course_id)))

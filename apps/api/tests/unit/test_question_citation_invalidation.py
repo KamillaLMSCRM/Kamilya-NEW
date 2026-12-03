@@ -91,9 +91,9 @@ def test_learner_like_approval_snapshot_does_not_expose_answer_bearing_citation(
 async def test_quiz_source_quote_follows_explanation_visibility(authoring):
     tenant, quiz_id, question_id = uuid4(), uuid4(), uuid4()
     quiz = SimpleNamespace(id=quiz_id, lesson_id=uuid4(), title="q", pass_score=80, time_limit=None,
-                           attempt_limit=3, deferral_days=7, review_status="approved")
+                           attempt_limit=3, deferral_days=7, review_status="approved", variant_config=None)
     question = SimpleNamespace(id=question_id, quiz_id=quiz_id, text="q", type="MCQ", points=1,
-                               explanation="answer", source_quote="Answer-bearing source", order_index=0)
+                               explanation="answer", source_quote="Answer-bearing source", order_index=0, pool_group="core")
     choice = SimpleNamespace(id=uuid4(), question_id=question_id, text="answer", order_index=0, is_correct=True)
 
     class Result:
@@ -107,6 +107,7 @@ async def test_quiz_source_quote_follows_explanation_visibility(authoring):
 
     result = await get_quizzes_with_questions(Session(), [quiz_id], tenant,
                                               include_correct_answers=authoring, include_explanations=authoring)
+    assert result[0]["questions"][0]["pool_group"] == ("core" if authoring else None)
     assert result[0]["questions"][0]["source_quote"] == ("Answer-bearing source" if authoring else None)
 
 
@@ -114,7 +115,7 @@ async def test_quiz_source_quote_follows_explanation_visibility(authoring):
 @pytest.mark.parametrize("operation", ["question", "create", "update", "delete"])
 async def test_content_changes_invalidate_saved_citation(monkeypatch, operation):
     tenant, quiz_id, question_id, choice_id = (uuid4() for _ in range(4))
-    quiz = SimpleNamespace(tenant_id=tenant, lesson_id=uuid4())
+    quiz = SimpleNamespace(tenant_id=tenant, lesson_id=uuid4(), variant_config=None)
     question = SimpleNamespace(quiz_id=quiz_id, type="MCQ", source_quote="Исходная цитата")
     choice = SimpleNamespace(question_id=question_id, text="old", is_correct=False, order_index=0)
 

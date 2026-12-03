@@ -1,7 +1,7 @@
 # Backend monorepo config
 [tool.poetry]
 name = "api"
-version = "0.11.178"
+version = "0.11.179"
 description = "Kamilya LMS API"
 authors = ["Kamilya Team <dev@kml.kz>"]
 

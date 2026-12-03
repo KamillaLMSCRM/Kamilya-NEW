@@ -52,6 +52,7 @@ class RuleChangePreview:
     in_progress_to_remove: int = 0
     protected_completed: int = 0
     protected_other_sources: int = 0
+    affected_employee_ids: tuple[UUID, ...] = ()
 
     def to_dict(self) -> dict:
         return {
@@ -300,15 +301,26 @@ async def preview_rule_change(
                 ),
             )
         )
+    elif scope == "position" and department_id is not None:
+        user_query = select(User).where(
+            User.tenant_id == tenant_id,
+            User.role == "student",
+            User.is_active.is_(True),
+            User.position_id == department_id,
+        )
     else:
-        raise ValueError("Department rule preview requires department_id")
+        raise ValueError("Rule preview requires its scoped target id")
 
     users = list((await db.execute(user_query)).scalars().all())
     adds = removals = completed = protected = 0
 
     for user in users:
         position_courses, department_courses, organization_courses = await _rule_course_sets(db, user)
-        target_courses = organization_courses if scope == "organization" else department_courses
+        target_courses = (
+            organization_courses if scope == "organization"
+            else department_courses if scope == "department"
+            else position_courses
+        )
         if operation == "attach":
             target_courses.add(course_id)
         elif operation == "detach":
@@ -344,6 +356,7 @@ async def preview_rule_change(
 
     return RuleChangePreview(
         affected_employees=len(users),
+        affected_employee_ids=tuple(sorted(user.id for user in users)[:100]) if scope == "position" else (),
         enrollments_to_add=adds,
         in_progress_to_remove=removals,
         protected_completed=completed,

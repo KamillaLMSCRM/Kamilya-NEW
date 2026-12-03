@@ -24,7 +24,9 @@ from app.modules.courses.publication_service import (
     refresh_course_assignments,
 )
 from app.modules.courses.question_correction import (
-    QuestionCorrectionDraft, QuestionCorrectionRequest, prepare_question_correction,
+    QuestionCorrectionDraft,
+    QuestionCorrectionRequest,
+    prepare_question_correction,
 )
 from app.modules.courses.release_service import canonical_json_sha256
 from app.modules.courses.schemas import (
@@ -44,8 +46,8 @@ from app.modules.courses.schemas import (
     CourseUpdate,
     SourceDocumentRevisionInfo,
 )
-from app.modules.enrollments.schemas import AssignmentAccessWindowResponse
 from app.modules.enrollments.occurrences import is_current_occurrence
+from app.modules.enrollments.schemas import AssignmentAccessWindowResponse
 from app.modules.lessons.illustrations import upload_illustration
 
 router = APIRouter(
@@ -1153,6 +1155,7 @@ async def publish_course(
     from app.modules.courses.localizations import ensure_requested_languages
     from app.modules.courses.release_service import (
         CourseContentRequiredError,
+        QuizVariantConfigurationError,
         create_course_release,
         create_course_release_from_snapshot,
     )
@@ -1178,6 +1181,8 @@ async def publish_course(
         )
     except CourseContentRequiredError as error:
         raise HTTPException(status_code=409, detail={"code": "course_content_required"}) from error
+    except QuizVariantConfigurationError as error:
+        raise HTTPException(409, detail={'code': 'quiz_variant_configuration_invalid', 'quiz_id': str(error)}) from error
     course.status = "published"  # type: ignore[assignment]
     course.published_at = release.published_at or datetime.now(UTC)
     if approved_revision is not None:

@@ -9,6 +9,7 @@ import { CheckCircle2, PlayCircle } from 'lucide-react';
 import { useLanguageStore } from '@/store/languageStore';
 import { assignmentSourceLabel, formatAssignmentDueAt, safeResumeHref, selectNextAssignment, studentDailyLearningCopy } from '@/features/student-daily-learning/nextAssignment';
 import { AssignmentDetails } from '@/features/student-daily-learning/AssignmentDetails';
+import { AssignedPracticeObservations } from '@/features/practice-observations/PracticeObservationPanels';
 import { getLearnerWorkspaceCopy } from '@/features/learner-workspace/copy';
 import { WorkspaceEmpty, WorkspacePage, WorkspacePanel, WorkspaceStat } from '@/features/workspace-design';
 
@@ -109,6 +110,7 @@ function ScopedStudentDashboard() {
   return (
     <WorkspacePage id="student" title={t('student.title')} description={<>{t('dashboard.welcome')}, {dashboard.full_name || t('student.learnerFallback')}!</>} icon={<PlayCircle />}>
 
+      <AssignedPracticeObservations />
       {nextCourse && (
         <WorkspacePanel className="overflow-hidden border-primary/25" bodyClassName="flex flex-col gap-5 border-l-4 border-primary bg-primary/5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">

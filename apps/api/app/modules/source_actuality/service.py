@@ -951,6 +951,12 @@ async def _clone_course(
                     if choice_clones:
                         await db.flush()
                         node_ids.update((str(old.id), str(new.id)) for new, old in zip(choice_clones, choices, strict=True))
+                config = getattr(quiz, 'variant_config', None)
+                if config:
+                    mandatory = config.get('mandatory_question_ids', [])
+                    if any(id_ not in node_ids for id_ in mandatory):
+                        raise HTTPException(409, detail={'code': 'quiz_variant_configuration_invalid'})
+                    quiz_clone.variant_config = {**config, 'mandatory_question_ids': [node_ids[id_] for id_ in mandatory]}
     previous_release = getattr(course, "current_release_id", None)
     cast(Any, clone).source_analysis = {
         **analysis,

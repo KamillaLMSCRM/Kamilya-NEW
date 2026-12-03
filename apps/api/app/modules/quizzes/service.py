@@ -13,6 +13,7 @@ from app.modules.courses.release_service import canonical_json_sha256, ensure_co
 from app.modules.enrollments.context import current_enrollment, scoped_enrollment_id
 from app.modules.quizzes.matching import MATCHING_PAIRS, normalize_pair_answer, pair_key
 from app.modules.quizzes.models import Question, Quiz, QuizAttempt, QuizChoice
+from app.modules.quizzes.variant_attempts import ReleasedQuizVariant, load_variant_submission, selected_questions
 
 
 @dataclass(frozen=True)
@@ -130,6 +131,7 @@ async def get_quizzes_with_questions(
                 "attempt_limit": quiz.attempt_limit,
                 "deferral_days": quiz.deferral_days,
                 "review_status": quiz.review_status,
+                "variant_config": quiz.variant_config if include_correct_answers else None,
                 "questions": [
                     {
                         "id": q.id,
@@ -139,6 +141,7 @@ async def get_quizzes_with_questions(
                         "explanation": q.explanation if include_explanations else None,
                         "source_quote": q.source_quote if include_explanations else None,
                         "order_index": q.order_index,
+                        "pool_group": q.pool_group if include_correct_answers else None,
                         "choices": _serialize_choices(
                             choices_by_qid.get(q.id, []),
                             hide_order=q.type in {"ordering", MATCHING_PAIRS} and not include_correct_answers,
@@ -230,25 +233,7 @@ async def evaluate_quiz_submission(
         raise ValueError("Quiz has no questions")
 
     expected_question_ids = {cast(UUID, question.id) for question in questions}
-    submitted_question_ids: list[UUID] = []
-    normalized_answers: dict[UUID, list[UUID]] = {}
-    for answer in answers:
-        try:
-            question_id = UUID(str(answer.get("question_id")))
-            selected_ids = [UUID(str(choice_id)) for choice_id in answer.get("selected_choice_ids", [])]
-        except (TypeError, ValueError) as exc:
-            raise ValueError("Quiz submission contains an invalid identifier") from exc
-        if question_id in normalized_answers:
-            raise ValueError("Each quiz question must be answered exactly once")
-        if len(selected_ids) != len(set(selected_ids)):
-            raise ValueError("A choice cannot be selected more than once")
-        submitted_question_ids.append(question_id)
-        normalized_answers[question_id] = selected_ids
-
-    if set(submitted_question_ids) != expected_question_ids:
-        missing = len(expected_question_ids - set(submitted_question_ids))
-        unknown = len(set(submitted_question_ids) - expected_question_ids)
-        raise ValueError(f"Submit every quiz question exactly once (missing={missing}, unknown={unknown})")
+    normalized_answers = _normalize_quiz_answers(expected_question_ids, answers)
 
     all_choices = (
         (
@@ -271,6 +256,39 @@ async def evaluate_quiz_submission(
     for choice in all_choices:
         choices_by_question.setdefault(cast(UUID, choice.question_id), []).append(choice)
 
+    return _score_question_bank(quiz, questions, choices_by_question, normalized_answers)
+
+
+def _normalize_quiz_answers(
+    expected_question_ids: set[UUID], answers: list[dict[str, Any]],
+) -> dict[UUID, list[UUID]]:
+    submitted_question_ids: list[UUID] = []
+    normalized_answers: dict[UUID, list[UUID]] = {}
+    for answer in answers:
+        try:
+            question_id = UUID(str(answer.get("question_id")))
+            selected_ids = [UUID(str(choice_id)) for choice_id in answer.get("selected_choice_ids", [])]
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Quiz submission contains an invalid identifier") from exc
+        if question_id in normalized_answers:
+            raise ValueError("Each quiz question must be answered exactly once")
+        if len(selected_ids) != len(set(selected_ids)):
+            raise ValueError("A choice cannot be selected more than once")
+        submitted_question_ids.append(question_id)
+        normalized_answers[question_id] = selected_ids
+
+    if set(submitted_question_ids) != expected_question_ids:
+        missing = len(expected_question_ids - set(submitted_question_ids))
+        unknown = len(set(submitted_question_ids) - expected_question_ids)
+        raise ValueError(f"Submit every quiz question exactly once (missing={missing}, unknown={unknown})")
+
+    return normalized_answers
+
+
+def _score_question_bank(
+    quiz: Quiz, questions: list[Question], choices_by_question: dict[UUID, list[QuizChoice]],
+    normalized_answers: dict[UUID, list[UUID]],
+) -> QuizScoringResult:
     total_points = 0
     earned_points = 0
     graded_answers: list[dict[str, Any]] = []
@@ -334,6 +352,23 @@ async def evaluate_quiz_submission(
     )
 
 
+def score_released_variant(
+    bank: dict[str, Any], questions: list[dict[str, Any]], answers: list[dict[str, Any]],
+) -> QuizScoringResult:
+    quiz = Quiz(id=UUID(bank['id']), pass_score=bank['pass_score'], title=bank['title'],
+                time_limit=bank['time_limit'], attempt_limit=bank['attempt_limit'], deferral_days=bank['deferral_days'])
+    items = [Question(id=UUID(row['id']), text=row['text'], type=row['type'], points=row['points'],
+                      explanation=row.get('explanation'), order_index=row['order_index']) for row in questions]
+    choices = {
+        UUID(row['id']): [QuizChoice(id=UUID(choice['id']), text=choice['text'],
+                          is_correct=choice['is_correct'], order_index=choice['order_index'])
+                         for choice in row['choices']]
+        for row in questions
+    }
+    normalized = _normalize_quiz_answers(set(choices), answers)
+    return _score_question_bank(quiz, items, choices, normalized)
+
+
 async def grade_quiz(
     db: AsyncSession,
     quiz_id: UUID,
@@ -341,6 +376,9 @@ async def grade_quiz(
     tenant_id: UUID,
     answers: list[dict[str, Any]],
     time_spent_seconds: int | None = None,
+    *,
+    variant: ReleasedQuizVariant | None = None,
+    variant_attempt_id: UUID | None = None,
 ) -> dict[str, Any]:
     """Grade one complete, tenant-scoped quiz submission and preserve evidence."""
     quiz = await db.scalar(select(Quiz).where(Quiz.id == quiz_id, Quiz.tenant_id == tenant_id))
@@ -353,7 +391,12 @@ async def grade_quiz(
             f"Quiz deferral window expired ({quiz.deferral_days} days). " "Contact your methodologist to re-open."
         )
 
-    scoring = await evaluate_quiz_submission(db, quiz_id, tenant_id, answers)
+    variant_attempt = await load_variant_submission(db, variant, variant_attempt_id) if variant else None
+    if variant is not None and variant_attempt is not None:
+        scoring = score_released_variant(variant.bank, selected_questions(variant, variant_attempt), answers)
+    else:
+        scoring = await evaluate_quiz_submission(db, quiz_id, tenant_id, answers)
+    quiz_settings = scoring.quiz or quiz
     questions = scoring.questions or []
     choices_by_question = scoring.choices_by_question or {}
     score_percent = scoring.score_percent
@@ -366,7 +409,7 @@ async def grade_quiz(
     from app.modules.courses.release_models import ContentRelease
     from app.modules.lessons.models import Lesson, Module
 
-    course = await db.scalar(
+    course = variant.course if variant else await db.scalar(
         select(Course)
         .join(Module, Module.course_id == Course.id)
         .join(Lesson, Lesson.module_id == Module.id)
@@ -381,7 +424,7 @@ async def grade_quiz(
         raise ValueError("Quiz course not found")
     from app.modules.enrollments.context import current_enrollment
 
-    enrollment = await current_enrollment(db, tenant_id=tenant_id, user_id=user_id, course_id=course.id)
+    enrollment = variant.enrollment if variant else await current_enrollment(db, tenant_id=tenant_id, user_id=user_id, course_id=course.id)
     if enrollment is None:
         raise ValueError("Course enrollment is required before quiz submission")
 
@@ -396,8 +439,8 @@ async def grade_quiz(
         )
         or 0
     )
-    if attempt_count >= quiz.attempt_limit:
-        raise ValueError(f"Attempt limit reached ({quiz.attempt_limit})")
+    if attempt_count >= quiz_settings.attempt_limit:
+        raise ValueError(f"Attempt limit reached ({quiz_settings.attempt_limit})")
 
     if enrollment.content_release_id is None:
         release = await ensure_course_release(db, course)
@@ -418,6 +461,9 @@ async def grade_quiz(
             raise ValueError("Course release evidence is inconsistent")
 
     completed_at = datetime.now(UTC)
+    started_at = variant_attempt.created_at if variant_attempt is not None else completed_at
+    if variant_attempt is not None:
+        time_spent_seconds = max(0, int((completed_at - started_at).total_seconds()))
     attempt_id = uuid4()
     evidence_snapshot = {
         "schema_version": 1,
@@ -430,7 +476,7 @@ async def grade_quiz(
             "content_release_id": (str(content_release_id) if content_release_id else None),
             "content_release_sha256": release_sha256,
             "quiz_id": str(quiz.id),
-            "started_at": completed_at.isoformat(),
+            "started_at": started_at.isoformat(),
             "completed_at": completed_at.isoformat(),
             "time_spent_seconds": time_spent_seconds,
             "score_percent": score_percent,
@@ -440,11 +486,11 @@ async def grade_quiz(
         },
         "quiz": {
             "id": str(quiz.id),
-            "title": quiz.title,
-            "pass_score": quiz.pass_score,
-            "time_limit": quiz.time_limit,
-            "attempt_limit": quiz.attempt_limit,
-            "deferral_days": quiz.deferral_days,
+            "title": quiz_settings.title,
+            "pass_score": quiz_settings.pass_score,
+            "time_limit": quiz_settings.time_limit,
+            "attempt_limit": quiz_settings.attempt_limit,
+            "deferral_days": quiz_settings.deferral_days,
             "questions": [
                 {
                     "id": str(question.id),
@@ -468,6 +514,12 @@ async def grade_quiz(
         },
         "graded_answers": graded_answers,
     }
+    if variant_attempt is not None:
+        evidence_snapshot['variant_selection'] = {
+            'attempt_id': str(variant_attempt.id),
+            'sha256': variant_attempt.selection_sha256,
+            'question_ids': variant_attempt.selection['question_ids'],
+        }
     evidence_sha256 = canonical_json_sha256(evidence_snapshot)
 
     attempt = QuizAttempt(
@@ -484,7 +536,7 @@ async def grade_quiz(
         answers=graded_answers,
         evidence_snapshot=evidence_snapshot,
         evidence_sha256=evidence_sha256,
-        started_at=completed_at,
+        started_at=started_at,
         completed_at=completed_at,
         time_spent_seconds=time_spent_seconds,
     )

@@ -2,16 +2,36 @@
 
 import hashlib
 import json
+from copy import deepcopy
 from typing import Any
 
 from fastapi import HTTPException
 
 from app.modules.knowledge_checks.schemas import Answer
 from app.modules.quizzes.matching import MATCHING_PAIRS, normalize_pair_answer, pair_key, public_pair_choices
+from app.modules.quizzes.variant_selection import select_question_variant
 
 
 def digest(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+
+
+def select_variant(snapshot: dict[str, Any], attempt_number: int, previous: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Build a deterministic immutable per-attempt subset; legacy snapshots pass through unchanged."""
+    config = snapshot.get("variant_config")
+    if not config:
+        return snapshot
+    previous_ids = (previous or {}).get('variant_selection', {}).get('question_ids')
+    try:
+        questions = select_question_variant(snapshot['questions'], config,
+            {'assignment_bank': digest(snapshot), 'attempt': attempt_number}, previous_ids)
+    except ValueError as exc:
+        raise HTTPException(422, 'Variant configuration is infeasible') from exc
+    result = deepcopy(snapshot)
+    result['questions'] = questions
+    result.pop("variant_config", None)
+    result["variant_selection"] = {"question_ids": [q["id"] for q in result["questions"]], "attempt_number": attempt_number}
+    return result
 
 
 def normalize_answers(snapshot: dict[str, Any], answers: list[Answer], *, complete: bool = False) -> list[dict[str, Any]]:

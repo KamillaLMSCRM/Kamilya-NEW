@@ -22,7 +22,7 @@ from app.modules.enrollments.context import current_enrollment, scoped_enrollmen
 from app.modules.enrollments.occurrences import is_current_occurrence
 from app.modules.quizzes.ai import generate_quiz_draft as build_quiz_draft
 from app.modules.quizzes.matching import MATCHING_PAIRS, validate_pair_labels
-from app.modules.quizzes.models import Question, Quiz, QuizAttempt, QuizChoice
+from app.modules.quizzes.models import Question, Quiz, QuizAttempt, QuizChoice, QuizVariantAttempt
 from app.modules.quizzes.schemas import (
     GroupedCourse,
     GroupedLesson,
@@ -43,6 +43,7 @@ from app.modules.quizzes.schemas import (
     QuizResultResponse,
     QuizSubmission,
     QuizUpdate,
+    VariantConfig,
 )
 from app.modules.quizzes.service import (
     evaluate_quiz_submission,
@@ -51,6 +52,14 @@ from app.modules.quizzes.service import (
     get_quizzes_with_questions,
     get_user_attempts,
     grade_quiz,
+)
+from app.modules.quizzes.variant_attempts import (
+    ReleasedQuizVariant,
+    active_variant_selection,
+    public_variant_questions,
+    resolve_released_variant,
+    start_variant_selection,
+    variant_conflict,
 )
 
 router = APIRouter(prefix="/quizzes", tags=["quizzes"])
@@ -144,6 +153,22 @@ async def _ensure_quiz_has_no_attempts(
                 "изменять; создайте новую версию теста."
             ),
         )
+
+
+async def _validate_variant_config(db: AsyncSession, quiz_id: UUID, config: VariantConfig | None) -> None:
+    """Fail closed when an optional author-defined selection cannot be served."""
+    if config is None:
+        return
+    questions = list((await db.scalars(select(Question).where(Question.quiz_id == quiz_id))).all())
+    by_id = {cast(UUID, question.id): question for question in questions}
+    mandatory = set(config.mandatory_question_ids)
+    if not mandatory.issubset(by_id):
+        raise HTTPException(status_code=422, detail="Mandatory question does not belong to this quiz")
+    if config.question_count > len(questions):
+        raise HTTPException(status_code=422, detail="Variant question count exceeds available questions")
+    for topic, count in config.topic_quotas.items():
+        if sum(question.pool_group == topic for question in questions) < count:
+            raise HTTPException(status_code=422, detail=f"Topic quota is infeasible for '{topic}'")
 
 
 @router.get("", response_model=list[QuizResponse])
@@ -443,6 +468,9 @@ async def get_quiz_by_lesson(
     quiz = result.scalar_one_or_none()
     if not quiz:
         raise HTTPException(status_code=404, detail="No quiz for this lesson")
+    variant = await _learner_variant(db, quiz, user)
+    if variant is not None:
+        return _variant_metadata(quiz, variant)
     return await get_quiz_with_questions(
         db,
         quiz.id,
@@ -461,6 +489,9 @@ async def get_quiz(
 ):
     """Get a quiz, exposing answer keys only to authoring roles."""
     authorized_quiz = await _require_quiz_access(db, quiz_id, user)
+    variant = await _learner_variant(db, authorized_quiz, user)
+    if variant is not None:
+        return await _variant_view(db, authorized_quiz, user, variant, language, await active_variant_selection(db, variant))
     quiz = await get_quiz_with_questions(
         db,
         quiz_id,
@@ -497,6 +528,56 @@ async def get_quiz(
     return quiz
 
 
+async def _learner_variant(db: AsyncSession, quiz: Quiz, user: User) -> ReleasedQuizVariant | None:
+    if user.role != 'student':
+        return None
+    return await resolve_released_variant(db, quiz, UUID(str(user.tenant_id)), UUID(str(user.id)),
+        access_enrollment_id=getattr(user, 'assignment_access_enrollment_id', None))
+
+
+def _variant_metadata(quiz: Quiz, variant: ReleasedQuizVariant) -> dict[str, Any]:
+    return {key: variant.bank[key] for key in ('id', 'title', 'pass_score', 'time_limit', 'attempt_limit', 'deferral_days', 'review_status')} | {
+        'lesson_id': quiz.lesson_id, 'questions': [], 'variant_enabled': True,
+        'attempt_enrollment_id': variant.enrollment.id,
+    }
+
+
+async def _variant_view(
+    db: AsyncSession, quiz: Quiz, user: User, variant: ReleasedQuizVariant,
+    language: Language | None, selection: QuizVariantAttempt | None,
+) -> dict[str, Any]:
+    view = _variant_metadata(quiz, variant)
+    if selection is not None:
+        view['variant_attempt_id'] = selection.id
+        view['variant_started_at'] = selection.created_at
+        view['questions'] = public_variant_questions(variant, selection)
+    if language is not None:
+        fields = await localized_quiz_fields(db, variant.course, user, language)
+        view['title'] = fields.get(f'quiz.{quiz.id}.title', view['title'])
+        for question in view['questions']:
+            question['text'] = fields.get(f"question.{question['id']}.text", question['text'])
+            for choice in question['choices']:
+                choice['text'] = fields.get(f"choice.{choice['id']}.text", choice['text'])
+    return view
+
+
+@router.post('/{quiz_id}/variant-attempts/start', response_model=QuizResponse)
+async def start_quiz_variant(
+    quiz_id: UUID, db: AsyncSession = Depends(get_db), user=Depends(require_role('student')),
+    language: Language | None = None,
+):
+    quiz = await _require_quiz_access(db, quiz_id, user, active_only=True)
+    variant = await _learner_variant(db, quiz, user)
+    if variant is None:
+        raise variant_conflict('variant_not_available')
+    from app.modules.quizzes.service import _is_quiz_expired
+
+    if await _is_quiz_expired(db, quiz, user.id, user.tenant_id):
+        raise variant_conflict('variant_assignment_expired')
+    selection = await start_variant_selection(db, variant)
+    return await _variant_view(db, quiz, user, variant, language, selection)
+
+
 @router.post("/{quiz_id}/submit", response_model=QuizResultResponse)
 async def submit_quiz(
     quiz_id: UUID,
@@ -507,6 +588,9 @@ async def submit_quiz(
 ):
     """Submit quiz answers and get graded results."""
     quiz = await _require_quiz_access(db, quiz_id, user, active_only=True)
+    variant = await _learner_variant(db, quiz, user)
+    if req.variant_attempt_id is not None and variant is None:
+        raise variant_conflict('variant_attempt_changed')
     try:
         answers_dicts = [a.model_dump() for a in req.answers]
         result = await grade_quiz(
@@ -516,6 +600,8 @@ async def submit_quiz(
             tenant_id=user.tenant_id,
             answers=answers_dicts,
             time_spent_seconds=req.time_spent_seconds,
+            variant=variant,
+            variant_attempt_id=req.variant_attempt_id,
         )
         if result["passed"]:
             from app.modules.progress.service import update_lesson_progress
@@ -647,8 +733,10 @@ async def create_quiz(
         time_limit=req.time_limit,
         attempt_limit=req.attempt_limit,
         deferral_days=req.deferral_days,
+        variant_config=req.variant_config.model_dump(mode="json") if req.variant_config else None,
     )
     db.add(quiz)
+    await _validate_variant_config(db, quiz.id, req.variant_config)
     await touch_course_by_lesson(db, req.lesson_id, user.tenant_id)
     await db.flush()
     await db.refresh(quiz)
@@ -764,6 +852,9 @@ async def update_quiz(
         quiz.attempt_limit = req.attempt_limit
     if req.deferral_days is not None:
         cast(Any, quiz).deferral_days = req.deferral_days
+    if "variant_config" in req.model_fields_set:
+        quiz.variant_config = req.variant_config.model_dump(mode="json") if req.variant_config else None
+        await _validate_variant_config(db, quiz_id, req.variant_config)
     await touch_course_by_lesson(db, getattr(quiz, "lesson_id", None), user.tenant_id)
     await db.flush()
     return await get_quiz_with_questions(db, quiz.id, user.tenant_id)
@@ -890,6 +981,8 @@ async def update_question(
         question.explanation = req.explanation
     if req.order_index is not None:
         question.order_index = req.order_index
+    if "pool_group" in req.model_fields_set:
+        question.pool_group = req.pool_group
     if req.choices is not None:
         from uuid import uuid4
 
@@ -936,6 +1029,8 @@ async def update_question(
             if choice_id not in retained_choice_ids:
                 await db.delete(choice)
     await db.flush()
+    if quiz.variant_config:
+        await _validate_variant_config(db, quiz_id, VariantConfig.model_validate(quiz.variant_config))
     await touch_course_by_lesson(db, getattr(quiz, "lesson_id", None), user.tenant_id)
     return await get_quiz_with_questions(db, quiz_id, user.tenant_id)
 

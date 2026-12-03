@@ -1,6 +1,6 @@
 # ruff: noqa: B008
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, cast
 from uuid import UUID
 
@@ -33,6 +33,8 @@ from app.modules.learning_cycles.schemas import (
     RuleCreate,
     RuleResponse,
     RuleUpdate,
+    RepeatBeforeExpiryTemplateRequest,
+    RepeatBeforeExpiryTemplateResponse,
 )
 from app.modules.learning_paths.models import LearningPath
 
@@ -133,6 +135,140 @@ async def _owned_rule(db: AsyncSession, rule_id: UUID, tenant_id: UUID) -> Recur
     if rule is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Recurring rule not found")
     return rule
+
+
+async def _repeat_before_expiry_preview(
+    db: AsyncSession,
+    body: RepeatBeforeExpiryTemplateRequest,
+    tenant_id: UUID,
+) -> tuple[datetime, datetime, datetime, RecurringLearningRule | None]:
+    course = await db.scalar(
+        select(Course.id).where(
+            Course.id == body.course_id,
+            Course.tenant_id == tenant_id,
+            Course.status == "published",
+            Course.delivery_type != "scorm",
+        )
+    )
+    learner = await db.scalar(
+        select(User.id).where(
+            User.id == body.user_id,
+            User.tenant_id == tenant_id,
+            User.role == "student",
+            User.is_active.is_(True),
+            User.status == "active",
+        )
+    )
+    if course is None or learner is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Published course or active learner not found")
+    completion_at = await db.scalar(
+        select(Enrollment.completed_at)
+        .where(
+            Enrollment.tenant_id == tenant_id,
+            Enrollment.user_id == body.user_id,
+            Enrollment.course_id == body.course_id,
+            Enrollment.status == "completed",
+            Enrollment.completed_at.is_not(None),
+        )
+        .order_by(Enrollment.completed_at.desc())
+        .limit(1)
+    )
+    if completion_at is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "A completed course enrollment is required")
+    duplicate = await db.scalar(
+        select(RecurringLearningRule).where(
+            RecurringLearningRule.tenant_id == tenant_id,
+            RecurringLearningRule.course_id == body.course_id,
+            RecurringLearningRule.user_id == body.user_id,
+        )
+    )
+    expires_at = completion_at + timedelta(days=body.validity_days)
+    scheduled_for = expires_at - timedelta(days=body.lead_days)
+    return completion_at, expires_at, scheduled_for, duplicate
+
+
+def _repeat_template_response(
+    body: RepeatBeforeExpiryTemplateRequest,
+    completion_at: datetime,
+    expires_at: datetime,
+    scheduled_for: datetime,
+    duplicate: RecurringLearningRule | None,
+    *,
+    applied: bool,
+) -> RepeatBeforeExpiryTemplateResponse:
+    return RepeatBeforeExpiryTemplateResponse(
+        course_id=body.course_id,
+        user_id=body.user_id,
+        completion_at=completion_at,
+        validity_expires_at=expires_at,
+        scheduled_for=scheduled_for,
+        due_at=expires_at,
+        reason=body.reason,
+        immediate_action=scheduled_for <= datetime.now(UTC),
+        applied=applied,
+        duplicate=duplicate is not None,
+        rule_id=duplicate.id if duplicate is not None else None,
+    )
+
+
+@router.post("/templates/repeat/preview", response_model=RepeatBeforeExpiryTemplateResponse)
+async def preview_repeat_before_expiry_template(
+    body: RepeatBeforeExpiryTemplateRequest,
+    db: AsyncSession = Depends(get_db),
+    user: Any = Depends(require_role("methodologist")),
+):
+    completion_at, expires_at, scheduled_for, duplicate = await _repeat_before_expiry_preview(
+        db, body, user.tenant_id
+    )
+    return _repeat_template_response(body, completion_at, expires_at, scheduled_for, duplicate, applied=False)
+
+
+@router.post("/templates/repeat/apply", response_model=RepeatBeforeExpiryTemplateResponse)
+async def apply_repeat_before_expiry_template(
+    body: RepeatBeforeExpiryTemplateRequest,
+    db: AsyncSession = Depends(get_db),
+    user: Any = Depends(require_role("methodologist")),
+):
+    completion_at, expires_at, scheduled_for, duplicate = await _repeat_before_expiry_preview(
+        db, body, user.tenant_id
+    )
+    if duplicate is not None:
+        return _repeat_template_response(body, completion_at, expires_at, scheduled_for, duplicate, applied=False)
+    rule = RecurringLearningRule(
+        tenant_id=user.tenant_id,
+        course_id=body.course_id,
+        user_id=body.user_id,
+        cadence_days=body.validity_days,
+        due_days=body.lead_days,
+        status="active",
+        next_run_at=scheduled_for,
+        created_by=_rule_actor_id(user),
+    )
+    db.add(rule)
+    await db.flush()
+    await log_action(
+        db,
+        user.tenant_id,
+        "training_template.repeat_before_expiry_applied",
+        "recurring_learning_rule",
+        resource_id=rule.id,
+        user_id=user.id,
+        details={
+            "template": "repeat_before_expiry",
+            "rule_id": str(rule.id),
+            "course_id": str(body.course_id),
+            "user_id": str(body.user_id),
+            "reason": body.reason,
+            "affected_learners": 1,
+            "completion_at": completion_at.isoformat(),
+            "validity_expires_at": expires_at.isoformat(),
+            "scheduled_for": scheduled_for.isoformat(),
+            "due_at": expires_at.isoformat(),
+        },
+    )
+    response = _repeat_template_response(body, completion_at, expires_at, scheduled_for, rule, applied=True)
+    response.duplicate = False
+    return response
 
 
 @router.get("", response_model=list[RuleResponse])

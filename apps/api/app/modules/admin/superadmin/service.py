@@ -40,6 +40,8 @@ GRANTABLE_ROLES = {"admin", "methodologist"}
 # exact tenant's enrollment children and rows before the privileged release
 # purge; never weaken those FKs or immutable-release guards to make it fit.
 TENANT_ENROLLMENT_DELETE_SQL = [
+    "DELETE FROM practice_observations WHERE tenant_id = :tenant_id",
+    "DELETE FROM quiz_variant_attempts WHERE tenant_id = :tenant_id",
     "DELETE FROM quiz_attempts WHERE tenant_id = :tenant_id",
     "DELETE FROM certificates WHERE tenant_id = :tenant_id",
     "DELETE FROM progress WHERE tenant_id = :tenant_id",

@@ -9,6 +9,7 @@ import { Badge, Button, Input } from '@/components/ui';
 import { Repeat2 } from 'lucide-react';
 import { WorkspacePage, WorkspacePanel, WorkspaceToolbar, WorkspaceEmpty } from '@/features/workspace-design';
 import { toast } from '@/components/ui/Toast';
+import { MethodologistTemplates } from '@/features/training-presets/MethodologistTemplates';
 import { collectPages, correctiveAssignmentUrl, deriveOccurrenceState, isResendEligible, runBounded } from './helpers';
 
 type Rule = { id: string; target_type: 'course' | 'learning_path'; course_id: string | null; learning_path_id: string | null; user_id: string; cadence_days: number; due_days: number; status: string; next_run_at: string | null; last_run_at: string | null };
@@ -43,6 +44,7 @@ type DeadlineEvent = {
 type Course = { id: string; title: string; status?: string; delivery_type?: string };
 type LearningPath = { id: string; title?: string; name?: string; status: string; recurrence_mode?: string; recurrence_cadence_days?: number | null; recurrence_due_days?: number | null };
 type Learner = { id: string; first_name?: string; last_name?: string; full_name?: string; email?: string; name?: string; employee_number?: string };
+type Position = { id: string; name: string };
 
 function targetName(item: Course | LearningPath) {
   return ('title' in item ? item.title : undefined) || ('name' in item ? item.name : undefined) || '—';
@@ -104,6 +106,8 @@ export default function LearningCyclesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [paths, setPaths] = useState<LearningPath[]>([]);
   const [learners, setLearners] = useState<Learner[]>([]);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [positions, setPositions] = useState<Position[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -164,6 +168,15 @@ export default function LearningCyclesPage() {
       setLoading(false);
     }
   }, []);
+
+  const loadPositions = async () => {
+    try {
+      const { data } = await api.get<Position[]>('/v1/positions');
+      setPositions(Array.isArray(data) ? data : []);
+    } catch {
+      setPositions([]);
+    }
+  };
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -426,6 +439,16 @@ export default function LearningCyclesPage() {
         </article>;
       })}</div>}
     </WorkspacePanel>
+    <details className="rounded-2xl border border-border bg-card" onToggle={(event) => {
+      const open = event.currentTarget.open;
+      setTemplatesOpen(open);
+      if (open) void loadPositions();
+    }}>
+      <summary className="cursor-pointer rounded-2xl px-5 py-4 font-semibold">{t('learningCycles.templates')}</summary>
+      {templatesOpen && <div className="border-t border-border p-5">
+        <MethodologistTemplates courses={courses} learners={learners} positions={positions} onApplied={load} />
+      </div>}
+    </details>
   </WorkspacePage>;
 }
 

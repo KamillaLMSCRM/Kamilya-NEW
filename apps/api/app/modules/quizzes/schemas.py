@@ -1,10 +1,30 @@
 """Quiz schemas"""
 
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+
+class VariantConfig(BaseModel):
+    """Optional, author-owned constraints for one server-selected variant."""
+
+    question_count: int = Field(ge=1, le=200)
+    topic_quotas: dict[str, int] = Field(default_factory=dict)
+    mandatory_question_ids: list[UUID] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def valid_shape(self) -> Self:
+        if any(not key.strip() or count < 1 for key, count in self.topic_quotas.items()):
+            raise ValueError("topic quotas require non-empty topics and positive counts")
+        if len(set(self.mandatory_question_ids)) != len(self.mandatory_question_ids):
+            raise ValueError("mandatory question ids must be unique")
+        if len(self.mandatory_question_ids) > self.question_count:
+            raise ValueError("mandatory questions exceed variant question count")
+        if sum(self.topic_quotas.values()) > self.question_count:
+            raise ValueError("topic quotas exceed variant question count")
+        return self
 
 
 class QuizChoiceResponse(BaseModel):
@@ -24,6 +44,7 @@ class QuestionResponse(BaseModel):
     explanation: str | None = None
     source_quote: str | None = None
     order_index: int
+    pool_group: str | None = None
     choices: list[QuizChoiceResponse] = []
     model_config = {"from_attributes": True}
 
@@ -31,6 +52,9 @@ class QuestionResponse(BaseModel):
 class QuizResponse(BaseModel):
     id: UUID
     attempt_enrollment_id: UUID | None = None
+    variant_enabled: bool = Field(default=False, exclude_if=lambda value: not value)
+    variant_attempt_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+    variant_started_at: datetime | None = Field(default=None, exclude_if=lambda value: value is None)
     lesson_id: UUID
     title: str
     pass_score: int
@@ -38,6 +62,7 @@ class QuizResponse(BaseModel):
     attempt_limit: int
     deferral_days: int = 7
     review_status: Literal["approved", "needs_review"] = "approved"
+    variant_config: VariantConfig | None = None
     questions: list[QuestionResponse] = []
     model_config = {"from_attributes": True}
 
@@ -52,6 +77,7 @@ class QuizCreate(BaseModel):
     time_limit: int | None = None
     attempt_limit: int = 3
     deferral_days: int = Field(default=7, ge=0, le=3650)
+    variant_config: VariantConfig | None = None
 
 
 class QuizUpdate(BaseModel):
@@ -60,6 +86,7 @@ class QuizUpdate(BaseModel):
     time_limit: int | None = None
     attempt_limit: int | None = None
     deferral_days: int | None = Field(default=None, ge=0, le=3650)
+    variant_config: VariantConfig | None = None
 
 
 class QuizChoiceCreate(BaseModel):
@@ -97,6 +124,7 @@ class QuestionUpdate(BaseModel):
     points: int | None = None
     explanation: str | None = None
     order_index: int | None = None
+    pool_group: str | None = None
     choices: list[QuizChoiceUpsert] | None = None
 
 
@@ -111,6 +139,7 @@ class AnswerSubmission(BaseModel):
 class QuizSubmission(BaseModel):
     answers: list[AnswerSubmission]
     time_spent_seconds: int | None = None
+    variant_attempt_id: UUID | None = None
 
 
 class QuizAttemptResponse(BaseModel):

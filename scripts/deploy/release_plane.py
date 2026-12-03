@@ -368,6 +368,8 @@ class ReleaseManifest:
             return "0194", "0195"
         if (0, 11, 163) <= version <= (0, 11, 178):
             return "0195", "0195"
+        if version == (0, 11, 179):
+            return "0195", "0196"
         if version == (0, 11, 127):
             return "0191", "0192"
         if version >= (0, 11, 126):

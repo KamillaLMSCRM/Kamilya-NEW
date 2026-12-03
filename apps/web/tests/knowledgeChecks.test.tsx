@@ -95,6 +95,23 @@ describe('standalone knowledge checks learner',()=>{
     fireEvent.click(screen.getByRole('button',{name:'Save'}));
     await waitFor(()=>expect(mocked.request).toHaveBeenCalledWith('/v1/knowledge-checks/',expect.objectContaining({method:'POST',data:expect.objectContaining({title:'Safety',id:expect.any(String),questions:[expect.objectContaining({id:expect.any(String),type:'MCQ',choices:[expect.objectContaining({id:expect.any(String),is_correct:true}),expect.objectContaining({id:expect.any(String),is_correct:false})]})]})})));
   });
+  it('sends pool groups, quotas and mandatory stable question ids for a variant', async () => {
+    mocked.request.mockImplementation((_path:string, options:{method?:string;data?:object}) => options.method === 'POST'
+      ? Promise.resolve({...options.data,revision:1,status:'draft'}) : Promise.resolve({items:[],has_more:false}));
+    render(<Author/>); fireEvent.click(await screen.findByRole('button',{name:'Create'}));
+    fireEvent.change(screen.getByLabelText('Title'),{target:{value:'Safety'}});
+    fireEvent.change(screen.getByLabelText('Question'),{target:{value:'Which?'}});
+    fireEvent.change(screen.getByLabelText('Choice 1'),{target:{value:'Yes'}});
+    fireEvent.change(screen.getByLabelText('Choice 2'),{target:{value:'No'}});
+    fireEvent.change(screen.getByLabelText('Question pool group'),{target:{value:'safety'}});
+    fireEvent.click(screen.getByRole('checkbox',{name:'Select a variant per attempt'}));
+    fireEvent.change(screen.getByLabelText('Quota by group: safety'),{target:{value:'1'}});
+    fireEvent.click(screen.getByRole('checkbox',{name:'Always include in a variant'}));
+    fireEvent.click(screen.getByRole('button',{name:'Save'}));
+    await waitFor(() => expect(mocked.request).toHaveBeenCalledWith('/v1/knowledge-checks/', expect.objectContaining({
+      method:'POST', data:expect.objectContaining({variant_config:expect.objectContaining({question_count:1,topic_quotas:{safety:1},mandatory_question_ids:[expect.any(String)]}),questions:[expect.objectContaining({pool_group:'safety'})]}),
+    })));
+  });
   it('uses the paginated student roster and excludes ineligible roles and statuses', async () => {
     const check = { id:'check', title:'Published', status:'published', revision:1, instructions:'', pass_score:70, attempt_limit:1, time_limit_minutes:null, questions:[] };
     const user = { id:'student', first_name:'A', last_name:'Learner', email:null, personnel_number:null, role:'student', is_active:true, status:'active' };

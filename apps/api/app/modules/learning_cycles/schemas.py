@@ -39,6 +39,36 @@ class RuleUpdate(BaseModel):
     due_days: int | None = Field(None, ge=0, le=3650)
 
 
+class RepeatBeforeExpiryTemplateRequest(BaseModel):
+    course_id: UUID
+    user_id: UUID
+    validity_days: int = Field(ge=1, le=3660)
+    lead_days: int = Field(ge=0, le=3650)
+    reason: str = Field(min_length=20, max_length=1000)
+
+    @model_validator(mode="after")
+    def validate_lead(self) -> Self:
+        if self.lead_days > self.validity_days:
+            raise ValueError("lead_days must not exceed validity_days")
+        self.reason = " ".join(self.reason.split())
+        return self
+
+
+class RepeatBeforeExpiryTemplateResponse(BaseModel):
+    course_id: UUID
+    user_id: UUID
+    completion_at: datetime
+    validity_expires_at: datetime
+    scheduled_for: datetime
+    due_at: datetime
+    reason: str
+    affected_learners: int = 1
+    immediate_action: bool
+    applied: bool
+    duplicate: bool
+    rule_id: UUID | None = None
+
+
 class RuleResponse(BaseModel):
     reminder_enabled: bool = False
     reminder_days_before_due: int = 1

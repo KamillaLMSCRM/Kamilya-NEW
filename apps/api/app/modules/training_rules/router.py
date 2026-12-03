@@ -6,7 +6,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,9 +15,10 @@ from app.core.db import get_db
 from app.models.courses import Course
 from app.models.department import Department
 from app.models.users import User
+from app.modules.audit.service import log_action
 from app.modules.positions.assignment_service import preview_rule_change
-from app.modules.positions.batch_service import recompute_tenant_members
-from app.modules.positions.models import DepartmentCourse
+from app.modules.positions.batch_service import recompute_position_holders, recompute_tenant_members
+from app.modules.positions.models import DepartmentCourse, Position, PositionCourse
 from app.modules.training_rules.models import OrganizationCourseRule
 
 router = APIRouter(prefix="/training-rules", tags=["training-rules"])
@@ -47,10 +48,16 @@ class OrganizationCourseRuleListResponse(BaseModel):
 
 
 class RulePreviewRequest(BaseModel):
-    scope: Literal["organization", "department"]
+    scope: Literal["organization", "department", "position"]
     operation: Literal["attach", "detach"]
     course_id: UUID
     department_id: str | None = None
+
+
+class PositionAssignmentTemplateRequest(BaseModel):
+    position_id: UUID
+    course_id: UUID
+    reason: str = Field(min_length=20, max_length=1000)
 
 
 class RulePreviewResponse(BaseModel):
@@ -59,6 +66,15 @@ class RulePreviewResponse(BaseModel):
     in_progress_to_remove: int
     protected_completed: int
     protected_other_sources: int
+
+
+class PositionAssignmentTemplateResponse(RulePreviewResponse):
+    affected_employee_ids: tuple[UUID, ...] = ()
+    position_id: UUID
+    course_id: UUID
+    reason: str
+    applied: bool
+    duplicate: bool
 
 
 async def _published_tenant_course(
@@ -104,6 +120,15 @@ async def _preview_department(
     return department
 
 
+async def _owned_position(db: AsyncSession, tenant_id: UUID, position_id: UUID) -> Position:
+    position = await db.scalar(
+        select(Position).where(Position.id == position_id, Position.tenant_id == tenant_id)
+    )
+    if position is None:
+        raise HTTPException(status_code=404, detail="Position not found")
+    return position
+
+
 @router.post("/preview", response_model=RulePreviewResponse)
 async def preview_training_rule_change(
     body: RulePreviewRequest,
@@ -127,7 +152,7 @@ async def preview_training_rule_change(
                 OrganizationCourseRule.course_id == body.course_id,
             )
         )
-    else:
+    elif body.scope == "department":
         if not body.department_id:
             raise HTTPException(status_code=422, detail="department_id is required for department rules")
         department = await _preview_department(db, user.tenant_id, body.department_id)
@@ -137,6 +162,18 @@ async def preview_training_rule_change(
                 DepartmentCourse.tenant_id == user.tenant_id,
                 DepartmentCourse.department_id == department_id,
                 DepartmentCourse.course_id == body.course_id,
+            )
+        )
+    else:
+        if not body.department_id:
+            raise HTTPException(status_code=422, detail="position_id is required for position rules")
+        position = await _owned_position(db, user.tenant_id, UUID(body.department_id))
+        department_id = position.id
+        rule = await db.scalar(
+            select(PositionCourse).where(
+                PositionCourse.tenant_id == user.tenant_id,
+                PositionCourse.position_id == position.id,
+                PositionCourse.course_id == body.course_id,
             )
         )
     if body.operation == "detach" and rule is None:
@@ -151,6 +188,97 @@ async def preview_training_rule_change(
         department_id=department_id,
     )
     return RulePreviewResponse(**impact.to_dict())
+
+
+@router.post("/templates/position/preview", response_model=PositionAssignmentTemplateResponse)
+async def preview_position_assignment_template(
+    body: PositionAssignmentTemplateRequest,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("methodologist")),
+):
+    await _published_tenant_course(db, user.tenant_id, body.course_id)
+    await _owned_position(db, user.tenant_id, body.position_id)
+    existing = await db.scalar(
+        select(PositionCourse).where(
+            PositionCourse.tenant_id == user.tenant_id,
+            PositionCourse.position_id == body.position_id,
+            PositionCourse.course_id == body.course_id,
+        )
+    )
+    impact = await preview_rule_change(
+        db,
+        tenant_id=user.tenant_id,
+        scope="position",
+        operation="attach",
+        course_id=body.course_id,
+        department_id=body.position_id,
+    )
+    return PositionAssignmentTemplateResponse(
+        **impact.to_dict(), affected_employee_ids=impact.affected_employee_ids,
+        position_id=body.position_id,
+        course_id=body.course_id,
+        reason=body.reason,
+        applied=False,
+        duplicate=existing is not None,
+    )
+
+
+@router.post("/templates/position/apply", response_model=PositionAssignmentTemplateResponse)
+async def apply_position_assignment_template(
+    body: PositionAssignmentTemplateRequest,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("methodologist")),
+):
+    await _published_tenant_course(db, user.tenant_id, body.course_id)
+    await _owned_position(db, user.tenant_id, body.position_id)
+    existing = await db.scalar(
+        select(PositionCourse).where(
+            PositionCourse.tenant_id == user.tenant_id,
+            PositionCourse.position_id == body.position_id,
+            PositionCourse.course_id == body.course_id,
+        )
+    )
+    impact = await preview_rule_change(
+        db,
+        tenant_id=user.tenant_id,
+        scope="position",
+        operation="attach",
+        course_id=body.course_id,
+        department_id=body.position_id,
+    )
+    if existing is not None:
+        return PositionAssignmentTemplateResponse(
+            **impact.to_dict(), affected_employee_ids=impact.affected_employee_ids, position_id=body.position_id, course_id=body.course_id,
+            reason=body.reason, applied=False, duplicate=True,
+        )
+    db.add(PositionCourse(
+        tenant_id=user.tenant_id,
+        position_id=body.position_id,
+        course_id=body.course_id,
+        required=True,
+    ))
+    await db.flush()
+    batch = await recompute_position_holders(db, body.position_id, user.tenant_id)
+    await log_action(
+        db,
+        user.tenant_id,
+        "training_template.position_course_applied",
+        "position",
+        resource_id=body.position_id,
+        user_id=user.id,
+        details={
+            "template": "position_course",
+            "position_id": str(body.position_id),
+            "course_id": str(body.course_id),
+            "reason": body.reason,
+            "affected_employees": impact.affected_employees,
+            "enrollments_added": batch.added,
+        },
+    )
+    return PositionAssignmentTemplateResponse(
+        **impact.to_dict(), affected_employee_ids=impact.affected_employee_ids, position_id=body.position_id, course_id=body.course_id,
+        reason=body.reason, applied=True, duplicate=False,
+    )
 
 
 @router.get("/organization", response_model=OrganizationCourseRuleListResponse)

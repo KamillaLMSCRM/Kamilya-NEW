@@ -7,6 +7,7 @@ import { buildTrainingLogBrowserHref, buildTrainingLogPageQuery } from '@/app/ad
 import { LearnerAnswers, canUseLearningInsights } from '@/features/learning-insights/LearningInsights';
 import { useLearningInsightsT } from '@/features/learning-insights/i18n';
 import { EnrollmentActions } from '@/features/learning-actions/EnrollmentActions';
+import { EmployeePracticeObservations, usePracticeCopy } from '@/features/practice-observations/PracticeObservationPanels';
 import { EmployeeKnowledgeChecks, useEmployeeKnowledgeCopy } from './EmployeeKnowledgeChecks';
 import Link from 'next/link';
 import { useT } from '@/i18n/useT';
@@ -211,6 +212,8 @@ function AssignmentLearning({ row, onActionChanged }: { row: EmployeeEnrollment;
   const { text } = useLearningInsightsT();
   const answersId = useId();
   const [answersOpen, setAnswersOpen] = useState(false);
+  const practiceCopy = usePracticeCopy();
+  const [practiceOpen, setPracticeOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const downloadRequest = useRef<AbortController | null>(null);
   useEffect(() => () => downloadRequest.current?.abort(), []);
@@ -294,6 +297,11 @@ function AssignmentLearning({ row, onActionChanged }: { row: EmployeeEnrollment;
     </div>
     {canManageLearningActions && <EnrollmentActions courseId={row.course_id} enrollmentId={row.enrollment_id}
       canCreatePlan={canCreatePlan} onActionChanged={onActionChanged} />}
+    {canManageLearningActions && row.delivery_type === 'native' && <details className="border-t border-border pt-3" onToggle={(event) => setPracticeOpen(event.currentTarget.open)}>
+      <summary className="cursor-pointer py-2 text-sm font-medium">{practiceCopy.title}</summary>
+      {practiceOpen && <EmployeePracticeObservations key={row.enrollment_id} enrollmentId={row.enrollment_id}
+        canAssign={ordinaryMethodologist && !['cancelled', 'superseded'].includes(row.enrollment_status)} />}
+    </details>}
     {row.evidence_events?.length ? (
       <section className="space-y-2 border-t border-border pt-3 text-sm">
         <h5 className="font-semibold">{t('trainingLog.table.evidence')}</h5>
