@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe('source owner policy actions', () => {
-  it('opens the exact updated lesson from the decision receipt and after reload', async () => {
+  it.each(['update_future', 'update_and_retrain'] as const)('opens the exact updated lesson for %s and after reload', async (decision) => {
     const reviewPath = '/v1/admin/source-actuality/reviews/updated-review';
     const updatedFamily = { ...family, latest_version: 2, pending_review_id: 'updated-review' };
     const analysis = {
@@ -36,11 +36,11 @@ describe('source owner policy actions', () => {
       impacted_courses: [{
         course_id: 'old-course', title: 'Правила хранения', active_enrollments: 1, completed_enrollments: 2,
         assessment_questions_requiring_review: 1, impacted_lesson_ids: ['old-lesson'],
-        impacted_lessons: [{ lesson_id: 'old-lesson', title: 'Срок хранения' }],
+        impacted_lessons: [{ lesson_id: 'old-lesson', title: 'Срок хранения' }], impacted_subset_status: 'exact',
       }],
     };
     const receipt = {
-      ...analysis, status: 'resolved', decision: 'update_future',
+      ...analysis, status: 'resolved', decision,
       decision_snapshot: {
         draft_courses: [{
           course_id: 'new-course', title: 'Правила хранения',
@@ -60,13 +60,19 @@ describe('source owner policy actions', () => {
     const view = render(<SourceActualityPanel userId={ownerId} catalogDocuments={[]} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Открыть анализ версии' }));
     expect(await screen.findByText('Срок хранения')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Решение'), { target: { value: 'update_future' } });
+    fireEvent.change(screen.getByLabelText('Решение'), { target: { value: decision } });
+    if (decision === 'update_and_retrain') {
+      const scope = screen.getByLabelText('Что включить в черновик');
+      expect(scope).toHaveValue('full_course_revision');
+      fireEvent.change(scope, { target: { value: 'changed_material_only' } });
+    }
     fireEvent.change(screen.getByLabelText('Обоснование (не менее 20 символов)'), {
       target: { value: 'В действующей инструкции изменился срок хранения.' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Отправить решение' }));
     expect(await screen.findByRole('link', { name: 'Срок хранения' })).toHaveAttribute('href', '/courses/new-course/edit?lessonId=new-lesson');
     expect(api.post).toHaveBeenCalledTimes(1);
+    if (decision === 'update_and_retrain') expect(api.post).toHaveBeenCalledWith(`${reviewPath}/decision`, expect.objectContaining({ draft_scope: 'changed_material_only' }));
 
     view.unmount();
     render(<SourceActualityPanel userId={ownerId} catalogDocuments={[]} />);
