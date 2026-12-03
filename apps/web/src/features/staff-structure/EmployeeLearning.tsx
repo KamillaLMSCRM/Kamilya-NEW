@@ -165,21 +165,31 @@ export function EmployeeLearning({ employeeId, enrollmentId, showIdentity = fals
           <h4 className="text-sm font-semibold">{history ? copy.assignments : copy.current}</h4>
           {!current.items.length && <p className="text-sm text-muted-foreground">{copy.empty}</p>}
           <ul className="divide-y divide-border">
-            {current.items.map((row) => (
-              <li key={row.enrollment_id}>
-                <button type="button" className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 py-2 text-left focus-visible:outline focus-visible:outline-ring"
-                  onClick={() => setSelection(row.enrollment_id)}>
-                  <span className="min-w-0 text-sm">
-                    <span className="block font-medium text-primary [overflow-wrap:anywhere]">{row.course_title}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {row.content_release_version != null && knowledgeCopy.revision + ' ' + row.content_release_version}
-                      {row.enrolled_at && (row.content_release_version != null ? ' · ' : '') + copy.lastAssignment + ' ' + date(row.enrolled_at)}
+            {current.items.map((row) => {
+              const deadline = row.assignment_due_at ?? row.cycle_due_at;
+              const certificate = certificateStatusLabel(row.certificate_status, t);
+              return (
+                <li key={row.enrollment_id}>
+                  <button type="button" className="grid min-h-12 w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-md px-2 py-3 text-left hover:bg-muted/40 focus-visible:outline focus-visible:outline-ring"
+                    onClick={() => setSelection(row.enrollment_id)}>
+                    <span className="min-w-0 space-y-1 text-sm">
+                      <span className="block font-medium text-primary [overflow-wrap:anywhere]">{row.course_title}</span>
+                      <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        {row.content_release_version != null && <span>{knowledgeCopy.revision} {row.content_release_version}</span>}
+                        {row.enrolled_at && <span>{copy.lastAssignment} {date(row.enrolled_at)}</span>}
+                        {deadline && <span>{t('trainingLog.table.deadline')} {date(deadline)}</span>}
+                      </span>
+                      <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <span>{t('trainingLog.table.progress')} {row.progress_percent}%</span>
+                        {row.delivery_type === 'native' && row.best_score != null && <span>{t('trainingLog.table.score')} {row.best_score}%</span>}
+                        {row.certificate_number && <span>{t('trainingLog.table.certificate')}{certificate ? ' · ' + certificate : ''}</span>}
+                      </span>
                     </span>
-                  </span>
-                  <AssignmentStatus row={row} />
-                </button>
-              </li>
-            ))}
+                    <span className="max-w-28 whitespace-normal text-right"><AssignmentStatus row={row} /></span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           {current.total > PAGE_SIZE && <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted-foreground">{t('trainingLog.summary.showing', { from: offset + 1, to: offset + current.items.length })}</span>
@@ -201,6 +211,14 @@ function AssignmentStatus({ row }: { row: EmployeeEnrollment }) {
   return <Badge variant="secondary">{row.computed_status === 'in_progress' ? t('trainingLog.badge.inProgress') : t('trainingLog.badge.assigned')}</Badge>;
 }
 
+function certificateStatusLabel(status: CertificateStatus | undefined, t: ReturnType<typeof useT>['t']) {
+  if (status === 'active') return t('trainingLog.badge.certificateActive');
+  if (status === 'expiring') return t('trainingLog.badge.certificateExpiring');
+  if (status === 'expired') return t('trainingLog.badge.certificateExpired');
+  if (status === 'revoked') return t('trainingLog.badge.certificateRevoked');
+  return null;
+}
+
 function AssignmentLearning({ row, onActionChanged }: { row: EmployeeEnrollment; onActionChanged?: () => void }) {
   const { t, lang } = useT();
   const copy = useEmployeeLearningCopy();
@@ -219,10 +237,7 @@ function AssignmentLearning({ row, onActionChanged }: { row: EmployeeEnrollment;
   useEffect(() => () => downloadRequest.current?.abort(), []);
   const deadline = row.assignment_due_at ?? row.cycle_due_at;
   const cert = row.certificate_status;
-  const certificateLabel = cert === 'active' ? t('trainingLog.badge.certificateActive')
-    : cert === 'expiring' ? t('trainingLog.badge.certificateExpiring')
-    : cert === 'expired' ? t('trainingLog.badge.certificateExpired')
-    : cert === 'revoked' ? t('trainingLog.badge.certificateRevoked') : null;
+  const certificateLabel = certificateStatusLabel(cert, t);
   const date = (value: string) => new Date(value).toLocaleDateString(lang);
 
   const download = async () => {

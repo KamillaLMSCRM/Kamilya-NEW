@@ -106,6 +106,44 @@ beforeEach(() => {
 });
 
 describe('StaffWorkspace', () => {
+  it('returns from the employee’s unit to the same card and roster filters', async () => {
+    const rosterUrl = '/admin/staff?tab=structure&staff_view=people&staff_unit=all&staff_scope=subtree&staff_access=active&staff_page=1&staff_q=EMP';
+    window.history.replaceState({}, '', rosterUrl);
+    const secondEmployee = {
+      ...employee, id: 'employee-2', full_name: 'Аружан Омарова', personnel_number: 'EMP-002',
+      organization_unit_id: 'root-1', effective_unit_id: 'root-1',
+    };
+    getMock.mockImplementation(async (url: string) => {
+      if (url === '/v1/organization-units/workspace') return { data: overview } as any;
+      if (url === '/v1/organization-units/employees') {
+        return { data: { ...roster, items: [employee, secondEmployee], total: 2 } } as any;
+      }
+      if (url.startsWith('/v1/admin/training-log?')) return { data: { items: [], total: 0 } } as any;
+      throw new Error(`Unexpected GET ${url}`);
+    });
+
+    render(<StaffWorkspace {...defaultProps} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Аружан Омарова/ }));
+    const card = () => within(screen.getByRole('region', { name: 'Карточка сотрудника' }));
+    expect(card().getByRole('heading', { name: 'Аружан Омарова' })).toBeInTheDocument();
+    fireEvent.click(card().getByRole('button', { name: 'Показать в структуре' }));
+
+    const unitParams = new URLSearchParams(window.location.search);
+    expect(unitParams.get('staff_view')).toBe('schema');
+    expect(unitParams.get('staff_unit')).toBe('root-1');
+    expect(unitParams.get('staff_scope')).toBe('direct');
+    fireEvent.click(await screen.findByRole('button', { name: 'Вернуться к карточке сотрудника' }));
+
+    await waitFor(() => expect(card().getByRole('heading', { name: 'Аружан Омарова' })).toBeInTheDocument());
+    expect(screen.getByRole('searchbox', { name: 'Поиск сотрудников' })).toHaveValue('EMP');
+    const restoredParams = new URLSearchParams(window.location.search);
+    expect(restoredParams.get('staff_unit')).toBe('all');
+    expect(restoredParams.get('staff_access')).toBe('active');
+    const journal = card().getByRole('link', { name: 'Найти в журнале' });
+    expect(new URL(journal.getAttribute('href')!, window.location.origin).searchParams.get('user_id')).toBe(secondEmployee.id);
+  });
+
   it('uses the canonical workspace and server-roster routes and keeps navigation in the URL', async () => {
     render(<StaffWorkspace {...defaultProps} />);
 
@@ -341,7 +379,7 @@ describe('StaffWorkspace', () => {
     });
 
     render(<StaffWorkspace {...defaultProps} />);
-    expect(await screen.findByText(/Управляется HR-системой: ручной перевод заблокирован/)).toBeInTheDocument();
+    expect(await screen.findByText('Управляется HR-системой. Ручной перевод заблокирован.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Перевести/ })).toBeDisabled();
     expect(postMock).not.toHaveBeenCalled();
   });
@@ -763,6 +801,19 @@ describe('StaffWorkspace', () => {
     } finally {
       setItem.mockRestore();
     }
+  });
+
+  it('shows a failed structure read and can recover by retrying', async () => {
+    getMock.mockRejectedValueOnce({
+      response: { status: 503, data: { message: 'staff_workspace_disabled' } },
+    });
+    render(<StaffWorkspace {...defaultProps} />);
+
+    const error = await screen.findByRole('alert');
+    expect(error).toHaveTextContent('Рабочее пространство пока не включено в этой среде.');
+    expect(screen.queryByText('Загрузка структуры и сотрудников…')).not.toBeInTheDocument();
+    fireEvent.click(within(error).getByRole('button', { name: 'Повторить' }));
+    expect(await screen.findByTestId('staff-overview-total')).toHaveTextContent('2');
   });
 
   it('does not display old overview counts while a new access filter is loading', async () => {

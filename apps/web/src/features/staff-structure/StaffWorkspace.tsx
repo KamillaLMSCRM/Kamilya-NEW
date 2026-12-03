@@ -373,8 +373,10 @@ export function StaffWorkspace({
   const [shownChildren, setShownChildren] = useState(CHILD_BATCH_SIZE);
   const [unitVisibility, setUnitVisibility] = useState<UnitVisibility>('active');
   const previousRosterLocation = useRef<WorkspaceLocation | null>(null);
+  const [structureOrigin, setStructureOrigin] = useState<{ location: WorkspaceLocation; employeeId: string } | null>(null);
+  const [restoreEmployeeId, setRestoreEmployeeId] = useState<string>();
   const [pickedEmployees, setPickedEmployees] = useState<string[]>([]);
-  const [employeeTab, setEmployeeTab] = useState<'learning' | 'profile'>('learning');
+  const [profileEmployeeId, setProfileEmployeeId] = useState<string>();
   const [detailView, setDetailView] = useState<DetailView>('people');
   const [queryDraft, setQueryDraft] = useState(location.query);
   const query = location.query;
@@ -402,6 +404,7 @@ export function StaffWorkspace({
   const confirmationStorageKeyRef = useRef(confirmationStorageKey);
   const previousConfirmationStorageKey = useRef(confirmationStorageKey);
   const focusHeading = useRef<HTMLHeadingElement>(null);
+  const backToEmployeeButton = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const returnSearchFocus = useRef(false);
   const narrowLayout = useNarrowLayout();
@@ -409,18 +412,22 @@ export function StaffWorkspace({
     ? pendingConfirmation.planId
     : null;
 
+  const currentLocation = useRef(location);
   const navigate = useCallback((patch: Partial<WorkspaceLocation>, replace = false) => {
-    setLocation((current) => {
-      const next = normalizeLocation({ ...current, ...patch });
-      writeLocation(next, replace);
-      return next;
-    });
+    const next = normalizeLocation({ ...currentLocation.current, ...patch });
+    currentLocation.current = next;
+    writeLocation(next, replace);
+    setRestoreEmployeeId(undefined);
+    setLocation(next);
   }, []);
 
   useEffect(() => {
     writeLocation(location, true);
     const onPopState = () => {
       const next = readLocation();
+      currentLocation.current = next;
+      setStructureOrigin(null);
+      setRestoreEmployeeId(undefined);
       setQueryDraft(next.query);
       setLocation(next);
     };
@@ -443,7 +450,7 @@ export function StaffWorkspace({
     setOverviewError(null);
     fetchStaffWorkspace(location.access, controller.signal)
       .then((data) => {
-        if (requestId !== overviewRequest.current) return;
+        if (controller.signal.aborted || requestId !== overviewRequest.current) return;
         setOverviewResponse(data);
         setOverviewAccess(location.access);
         setOverviewLoading(false);
@@ -451,7 +458,7 @@ export function StaffWorkspace({
       .catch((error) => {
         if (controller.signal.aborted || requestId !== overviewRequest.current) return;
         setOverviewResponse(null);
-        setOverviewAccess(null);
+        setOverviewAccess(location.access);
         setOverviewLoading(false);
         setOverviewError(humanizeError(error, 'Не удалось загрузить структуру.'));
       });
@@ -514,7 +521,7 @@ export function StaffWorkspace({
       pageSize: PAGE_SIZE,
     }, controller.signal)
       .then((data) => {
-        if (requestId !== rosterRequest.current) return;
+        if (controller.signal.aborted || requestId !== rosterRequest.current) return;
         setRoster(data);
         setRosterLoading(false);
         if (data.page !== location.page) navigate({ page: data.page }, true);
@@ -648,11 +655,27 @@ export function StaffWorkspace({
   };
 
   const showUnitRoster = (scope: StaffWorkspaceScope) => {
+    setStructureOrigin(null);
     if (!previousRosterLocation.current) {
       previousRosterLocation.current = { ...location, view: 'people', unit: 'all', scope: 'subtree' };
     }
     setQueryDraft('');
     navigate({ view: 'people', scope, query: '', position: 'all', page: 1 });
+  };
+  const openEmployeeUnit = (employeeId: string, unitId: string) => {
+    setStructureOrigin({ location, employeeId });
+    navigate({ view: 'schema', unit: unitId, scope: 'direct', page: 1 });
+    window.requestAnimationFrame(() => {
+      backToEmployeeButton.current?.focus({ preventScroll: true });
+      backToEmployeeButton.current?.scrollIntoView?.({ block: 'start' });
+    });
+  };
+  const backToEmployee = () => {
+    if (!structureOrigin) return;
+    setQueryDraft(structureOrigin.location.query);
+    navigate(structureOrigin.location);
+    setRestoreEmployeeId(structureOrigin.employeeId);
+    setStructureOrigin(null);
   };
   const removeUnitScope = () => {
     const previous = previousRosterLocation.current;
@@ -903,6 +926,7 @@ export function StaffWorkspace({
       );
     }
     const items = compact ? roster.items.slice(0, 4) : roster.items;
+    const selectedEmployeeId = items.some((employee) => employee.id === restoreEmployeeId) ? restoreEmployeeId : undefined;
     if (isMethodologist && !compact) return <div className="space-y-3">
       {pickedEmployees.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/10 p-3 text-sm">
         <strong>Выбрано: {pickedEmployees.length}</strong>
@@ -915,32 +939,49 @@ export function StaffWorkspace({
       <RecordList records={items} getId={(employee) => employee.id}
       title={(employee) => employee.full_name}
       description={(employee) => [employee.position_name, unitsById.get(employee.effective_unit_id ?? '')?.name].filter(Boolean).join(' · ')}
-      status={(employee) => accountLabel(employee.is_active)} detailsLabel={copy('employeeColumn')}
+      status={(employee) => copy(employee.is_active ? 'accessActive' : 'accessInactive')} detailsLabel={copy('employeeCard')}
+      initialSelectedId={selectedEmployeeId} initialDetailOpen={Boolean(selectedEmployeeId)} mobileBackLabel={copy('backToEmployees')}
+      detailClassName="lg:sticky lg:top-28 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto [scrollbar-gutter:stable]"
       selection={(employee) => <input type="checkbox" className="mx-3 size-4 shrink-0 accent-primary"
         aria-label={`Выбрать ${employee.full_name} для назначения`} checked={pickedEmployees.includes(employee.id)}
         disabled={!employee.is_active || pickedEmployees.length >= 50 && !pickedEmployees.includes(employee.id)}
         onChange={(event) => setPickedEmployees((ids) => event.target.checked ? [...ids, employee.id] : ids.filter((id) => id !== employee.id))} />}
       renderDetails={(employee) => {
         const effectiveUnit = unitsById.get(employee.effective_unit_id ?? '');
+        const profileOpen = profileEmployeeId === employee.id;
         const journalHref = buildTrainingLogBrowserHref({ filters: { user_id: employee.id }, search: '', returnTo: null });
         return <div className="space-y-4 p-4 sm:p-5">
-          <div><h3 className="text-xl font-semibold [overflow-wrap:anywhere]">{employee.full_name}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{employee.position_name || 'Должность не указана'}</p></div>
-          <div className="flex gap-3 border-b border-border pb-2">
-            <Button type="button" size="sm" variant={employeeTab === 'learning' ? 'default' : 'ghost'} aria-pressed={employeeTab === 'learning'} onClick={() => setEmployeeTab('learning')}>Обучение</Button>
-            <Button type="button" size="sm" variant={employeeTab === 'profile' ? 'default' : 'ghost'} aria-pressed={employeeTab === 'profile'} onClick={() => setEmployeeTab('profile')}>Профиль</Button>
-          </div>
-          {employeeTab === 'learning' ? <EmployeeLearning key={employee.id} employeeId={employee.id} /> : <div className="grid gap-3 rounded-xl bg-muted/50 p-3 text-sm sm:grid-cols-2">
-            <div><p className="text-xs text-muted-foreground">Подразделение</p><p>{effectiveUnit ? unitLabel(effectiveUnit) : 'Без подразделения'}</p></div>
-            <div><p className="text-xs text-muted-foreground">Учётная запись</p><p>{accountLabel(employee.is_active)}</p><p className="text-xs [overflow-wrap:anywhere]">{employeeIdentity(employee)}</p></div>
-          </div>}
-          {employee.hr_managed && <p className="text-xs font-medium text-warning">Управляется HR-системой: ручной перевод заблокирован.</p>}
+          <header className="space-y-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h3 className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">{employee.full_name}</h3>
+              <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">{copy(employee.is_active ? 'accessActive' : 'accessInactive')}</span>
+            </div>
+            <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+              {[employee.position_name || copy('missingPosition'), employee.personnel_number ? copy('personnel', { value: employee.personnel_number }) : null].filter(Boolean).join(' · ')}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <p className="min-w-0 [overflow-wrap:anywhere]">{effectiveUnit ? unitLabel(effectiveUnit) : copy('unplaced')}</p>
+              {effectiveUnit && <Button type="button" size="sm" variant="outline" className="min-h-10"
+                onClick={() => openEmployeeUnit(employee.id, effectiveUnit.id)}>{copy('showInStructure')}</Button>}
+            </div>
+          </header>
           <div className="flex flex-wrap gap-2">
-            {employee.is_active && <Link className="inline-flex min-h-10 items-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground" href={`/assignments?user_id=${encodeURIComponent(employee.id)}`}>Назначить курс</Link>}
-            <Link className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-sm font-semibold text-primary" href={journalHref}>Найти в журнале</Link>
-            <Button type="button" variant="outline" size="sm" onClick={() => onEditEmployee(employee)}>Изменить</Button>
-            <Button type="button" variant="outline" size="sm" disabled={employee.hr_managed || Boolean(pendingConfirmationId)} onClick={() => openEmployeeChange(employee)}>Перевести</Button>
+            {employee.is_active && <Link className="inline-flex min-h-10 items-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground" href={`/assignments?user_id=${encodeURIComponent(employee.id)}`}>{copy('assignCourse')}</Link>}
+            <Link className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-sm font-semibold text-primary" href={journalHref}>{copy('openJournal')}</Link>
+            <Button type="button" variant="outline" size="sm" className="min-h-10" onClick={() => onEditEmployee(employee)}>{copy('edit')}</Button>
+            <Button type="button" variant="outline" size="sm" className="min-h-10" disabled={employee.hr_managed || Boolean(pendingConfirmationId)}
+              onClick={() => openEmployeeChange(employee)}>{copy('transfer')}</Button>
           </div>
+          {employee.hr_managed && <p className="text-sm text-muted-foreground">{copy('hrManaged')}</p>}
+          <div className="flex flex-wrap gap-2 border-b border-border pb-2">
+            <Button type="button" size="sm" variant={profileOpen ? 'ghost' : 'default'} aria-pressed={!profileOpen} onClick={() => setProfileEmployeeId(undefined)}>{copy('learning')}</Button>
+            <Button type="button" size="sm" variant={profileOpen ? 'default' : 'ghost'} aria-pressed={profileOpen} onClick={() => setProfileEmployeeId(employee.id)}>{copy('profile')}</Button>
+          </div>
+          {profileOpen ? <dl className="grid gap-3 rounded-xl bg-muted/50 p-3 text-sm sm:grid-cols-2">
+            <div><dt className="text-xs text-muted-foreground">{copy('unit')}</dt><dd>{effectiveUnit ? unitLabel(effectiveUnit) : copy('unplaced')}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">{copy('account')}</dt><dd>{copy(employee.is_active ? 'accessActive' : 'accessInactive')}</dd>
+              <dd className="text-xs [overflow-wrap:anywhere]">{employeeIdentity(employee)}</dd></div>
+          </dl> : <EmployeeLearning key={employee.id} employeeId={employee.id} />}
         </div>;
       }} />
     </div>;
@@ -1105,6 +1146,11 @@ export function StaffWorkspace({
           {!isMethodologist && <Button type="button" disabled={Boolean(selectedUnit && !selectedUnit.is_active)} onClick={() => onAddEmployee(selectedUnit?.id || null)}><Plus className="mr-2 h-4 w-4" aria-hidden="true" />Добавить сотрудника</Button>}
       </div>
       </WorkspaceToolbar>
+      {isMethodologist && location.view === 'schema' && structureOrigin && (
+        <Button ref={backToEmployeeButton} type="button" variant="outline" className="scroll-mt-24" onClick={backToEmployee}>
+          <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />{copy('backToEmployee')}
+        </Button>
+      )}
 
       {pendingConfirmationId && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950" role="alert">
@@ -1165,9 +1211,14 @@ export function StaffWorkspace({
         {location.unit === 'unplaced' && <><span aria-hidden="true">/</span><span>Без подразделения</span></>}
       </nav>
 
-      <div id="staff-workspace-panel" role="tabpanel" className={location.view === 'schema' && isMethodologist ? 'methodologist-split' : `grid min-w-0 items-start gap-5 ${detailPanel ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]' : ''}`}>
-        {location.view === 'schema' && isMethodologist && <MethodologistUnitTree units={overview.units} selected={location.unit} total={overview.total} unplaced={overview.unplaced_count} onSelect={selectUnit} add={undefined} />}
+      <div id="staff-workspace-panel" role="tabpanel" className={location.view === 'schema' && isMethodologist
+        ? 'grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(15rem,0.85fr)_minmax(0,1.75fr)]'
+        : `grid min-w-0 items-start gap-5 ${detailPanel ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]' : ''}`}>
+        {location.view === 'schema' && isMethodologist && <aside className="min-w-0 lg:sticky lg:top-28">
+          <MethodologistUnitTree units={overview.units} selected={location.unit} total={overview.total} unplaced={overview.unplaced_count} onSelect={selectUnit} />
+        </aside>}
         {location.view === 'schema' ? (
+          <div className="min-w-0 space-y-5">
           <WorkspacePanel title="Схема подразделений" actions={selectedUnit?.parent_id !== undefined && selectedUnit ? (
                 <Button type="button" variant="ghost" size="sm" onClick={() => selectUnit(selectedUnit.parent_id || 'all')}>↑ К родителю</Button>
               ) : undefined}>
@@ -1182,8 +1233,8 @@ export function StaffWorkspace({
                 </div>
               </div>
               {isMethodologist && <div className="mt-4 flex flex-wrap gap-2">
-                <Button type="button" onClick={() => showUnitRoster(location.unit === 'unplaced' ? 'direct' : 'subtree')}>Показать сотрудников{selectedUnit ? ' ветки' : ''}</Button>
-                {selectedUnit && <Button type="button" variant="outline" onClick={() => showUnitRoster('direct')}>Только это подразделение</Button>}
+                <Button type="button" onClick={() => showUnitRoster(location.unit === 'unplaced' ? 'direct' : 'subtree')}>{copy(selectedUnit ? 'openSubtreeEmployees' : 'openEmployees')}</Button>
+                {selectedUnit && <Button type="button" variant="outline" onClick={() => showUnitRoster('direct')}>{copy('openDirectEmployees')}</Button>}
               </div>}
               {location.unit !== 'unplaced' && (
                 <div className="mt-4 flex flex-wrap justify-center gap-2" role="group" aria-label="Видимость подразделений">
@@ -1233,8 +1284,10 @@ export function StaffWorkspace({
                 </div>
               )}
           </WorkspacePanel>
+          {isMethodologist && detailPanel}
+          </div>
         ) : (
-          <Card className="min-w-0 overflow-hidden rounded-2xl">
+          <Card className={`min-w-0 rounded-2xl ${isMethodologist ? '' : 'overflow-hidden'}`}>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2"><CardTitle>{copy('title')}</CardTitle><span className="rounded-full bg-muted px-2 py-0.5 text-xs" aria-live="polite">{rosterLoading || searchPending ? copy('searching') : !rosterError && roster ? copy('found', { count: roster.total }) : ''}</span></div>
@@ -1286,7 +1339,7 @@ export function StaffWorkspace({
           </Card>
         )}
 
-        {detailPanel && (narrowLayout ? (
+        {!isMethodologist && detailPanel && (narrowLayout ? (
           <details className="rounded-xl border border-border bg-background">
             <summary className="cursor-pointer px-4 py-3 font-medium text-primary">Люди, должности и обучение · {selectedUnit?.name || 'Без подразделения'}</summary>
             <div className="p-3 pt-0">{detailPanel}</div>

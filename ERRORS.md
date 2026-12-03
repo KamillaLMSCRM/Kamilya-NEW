@@ -11812,3 +11812,21 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Verification: reran the pinned quality and version validators locally. Browser DEV sign-in passed after parking the previous API.
 - Prevention: run the Python quality baseline and `scripts/validate_version.py --release --expected-version VERSION` before pushing a release candidate.
 - DEV runtime observation: the browser health endpoint stayed green while the previous API was still running and holding PostgreSQL connections. Sign-in returned HTTP 500. Park the exact previous DEV API after switching the browser route, preserve it for rollback, and exercise ordinary sign-in as well as health.
+
+## STAFF-UI-005 - Staff navigation updated the router during rendering
+
+- Date: 2026-12-03.
+- Symptom: Chromium reported a React router update during the transition from an employee card to the organization structure.
+- Cause: the staff workspace wrote browser history inside a React state updater. Next.js intercepts the history call and updates its router.
+- Fix: compute and store the next location before updating browser history and React state. Synchronize the current location on browser back and forward.
+- Verification: local Chromium replayed the card, unit and return at 1440 and 1280 px without the router error. The same employee and roster filters were restored.
+- Prevention: keep state updaters pure and check the browser console when testing staff navigation.
+
+## STAFF-UI-006 - A failed structure request left the loading indicator visible
+
+- Date: 2026-12-03.
+- Symptom: the staff section kept showing loading after the isolated VPS DEV API returned HTTP 503 with `staff_workspace_disabled`. The training journal responded normally.
+- Cause: a failed structure read cleared the recorded access filter, so the page kept waiting for a response for the same filter.
+- Fix: retain the completed request's access filter on failure and display the existing error and retry action. Ignore responses from aborted requests.
+- Verification: local regression passed for the 503 response shape and recovery on retry. At 1440 and 1280 px the locally built frontend showed the error and retried against the real DEV API, which still reported the feature disabled. The same runs opened the scoped employee card from the DEV training journal and showed two assignments.
+- Prevention: check the workspace and employees endpoints with the ordinary DEV methodologist before staging a staff frontend. Health and login alone do not validate feature availability.

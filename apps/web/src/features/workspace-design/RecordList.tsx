@@ -3,7 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 
-export function RecordList<T>({ records, getId, title, description, status, detailsLabel, renderDetails, selection, mobileBackLabel, detailClassName = '', initialSelectedId }: {
+export function RecordList<T>({ records, getId, title, description, status, detailsLabel, renderDetails, selection, mobileBackLabel, detailClassName = '', initialSelectedId, initialDetailOpen = false }: {
   records: readonly T[];
   getId: (record: T) => string;
   title: (record: T) => ReactNode;
@@ -15,28 +15,34 @@ export function RecordList<T>({ records, getId, title, description, status, deta
   mobileBackLabel?: string;
   detailClassName?: string;
   initialSelectedId?: string;
+  initialDetailOpen?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState(initialSelectedId);
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(initialDetailOpen);
   const activeRow = useRef<HTMLButtonElement | null>(null);
+  const list = useRef<HTMLUListElement>(null);
   const listScroll = useRef(0);
   const restoreList = useRef(false);
   const detail = useRef<HTMLElement>(null);
   const detailId = useId();
   const selected = records.find((record) => getId(record) === selectedId) ?? records[0];
+  const activeId = selected ? getId(selected) : undefined;
+  useLayoutEffect(() => {
+    if (detail.current) detail.current.scrollTop = 0;
+  }, [activeId]);
   useLayoutEffect(() => {
     if (!mobileBackLabel) return;
-    if (detailOpen) detail.current?.focus();
+    if (detailOpen && window.matchMedia?.('(max-width: 1023px)').matches) detail.current?.focus();
     else if (restoreList.current) {
       restoreList.current = false;
-      activeRow.current?.focus({ preventScroll: true });
+      (activeRow.current ?? list.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]'))?.focus({ preventScroll: true });
       window.scrollTo({ top: listScroll.current, behavior: 'instant' });
     }
   }, [detailOpen, mobileBackLabel]);
   if (!selected) return null;
 
   return <div className="methodologist-split" data-methodologist-records>
-    <ul className={`${mobileBackLabel && detailOpen ? 'hidden lg:block ' : ''}min-w-0 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-sm`}>
+    <ul ref={list} className={`${mobileBackLabel && detailOpen ? 'hidden lg:block ' : ''}min-w-0 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-sm`}>
       {records.map((record) => {
         const id = getId(record);
         const active = getId(selected) === id;
