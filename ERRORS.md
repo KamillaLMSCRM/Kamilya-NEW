@@ -11830,3 +11830,11 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: retain the completed request's access filter on failure and display the existing error and retry action. Ignore responses from aborted requests.
 - Verification: local regression passed for the 503 response shape and recovery on retry. At 1440 and 1280 px the locally built frontend showed the error and retried against the real DEV API, which still reported the feature disabled. The same runs opened the scoped employee card from the DEV training journal and showed two assignments.
 - Prevention: check the workspace and employees endpoints with the ordinary DEV methodologist before staging a staff frontend. Health and login alone do not validate feature availability.
+
+### DEV follow-up for STAFF-UI-006
+
+- Date: 2026-12-03.
+- Live diagnosis: the isolated DEV API had no `STAFF_STRUCTURE_V3_ENABLED` value. Login and the training journal were available while both staff workspace reads returned 503.
+- Recovery: enabled the flag only in the isolated DEV API and published staff frontend `97cf8bcc20b378b9d11c897d2e167f12c997fa73`. The first attempt hit a short startup deadline before switching traffic and removed its temporary candidate. The second attempt used the established cold-start allowance and passed. The former DEV API and frontend and their proxy configuration are retained for rollback.
+- Verification: ordinary DEV methodologist opened the card, checked two synthetic assignments, opened the selected department and returned to the same employee and filters at 1440 and 1280 px. The 390 px test covered opening the card and returning to the list. The DEV worker and database schema 0196 and the production release were unchanged.
+- Capacity: removed one unreferenced registry-recoverable API image after checking both queues and protected container and volume fingerprints. Free space after deployment exceeded 6 GiB.
