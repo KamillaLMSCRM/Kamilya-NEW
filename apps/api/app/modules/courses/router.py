@@ -1314,12 +1314,13 @@ async def get_revision_publication_impact(
     if title is None:
         raise HTTPException(404, detail='Previous course not found')
     statuses = ('enrolled', 'in_progress', 'completed')
-    counts = dict((await db.execute(select(Enrollment.status, func.count(Enrollment.id)).where(
+    status_counts = await db.execute(select(Enrollment.status, func.count(Enrollment.id)).where(
         Enrollment.tenant_id == user.tenant_id,
         Enrollment.course_id == previous_id,
         Enrollment.status.in_(statuses),
         is_current_occurrence(),
-    ).group_by(Enrollment.status))).all())
+    ).group_by(Enrollment.status))
+    counts: dict[str, int] = {status: count for status, count in status_counts}
     return {'course_title': title, 'draft_scope': metadata.get('draft_scope', 'full_course_revision'),
             'progression': [{'status': status, 'count': counts.get(status, 0)} for status in statuses]}
 

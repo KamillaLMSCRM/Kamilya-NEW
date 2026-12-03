@@ -1064,7 +1064,7 @@
 
 # Error and Recurrence Prevention Log
 
-Current as of: 2026-11-30.
+Current as of: 2026-12-03.
 ## UX-DESIGN-001 - Workflow acceptance was mistaken for delivery of the requested production design
 
 - Date:2026-11-02; local visual follow-up, no deployment.
@@ -11807,6 +11807,8 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 
 - Date: 2026-12-03.
 - Symptom: application suites and browser DEV passed, but CI rejected new FastAPI dependency declarations, import ordering, and a release note missing its required identity fields.
+- Cause: the first local run omitted the pinned Python quality baseline and the release-mode version validator.
 - Fix: new routes use annotated dependencies. Imports follow the pinned Ruff version. The release note includes the canonical version and tag markers.
+- Verification: reran the pinned quality and version validators locally. Browser DEV sign-in passed after parking the previous API.
 - Prevention: run the Python quality baseline and `scripts/validate_version.py --release --expected-version VERSION` before pushing a release candidate.
 - DEV runtime observation: the browser health endpoint stayed green while the previous API was still running and holding PostgreSQL connections. Sign-in returned HTTP 500. Park the exact previous DEV API after switching the browser route, preserve it for rollback, and exercise ordinary sign-in as well as health.

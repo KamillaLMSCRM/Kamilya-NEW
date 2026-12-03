@@ -725,7 +725,7 @@ async def _clone_course(
         replacement_pin = analyzed.get(replacement)
         if not replacement_pin or previous_pin is None:
             raise HTTPException(409, detail={"code": "source_actuality_approved_comparison_required"})
-        if (await pin_reviews(db, tenant_id, [replacement_id]))[0] != replacement_pin:
+        if (await pin_reviews(db, tenant_id, [cast(UUID, replacement_id)]))[0] != replacement_pin:
             raise HTTPException(409, detail={"code": "source_actuality_approved_comparison_required"})
         if previous_pin != analyzed.get(predecessor):
             rebased_references = {}
@@ -817,7 +817,7 @@ async def _clone_course(
         for lesson in lessons:
             rebased = rebased_references.get(str(lesson.id), {})
             references = rebased.get("replacement") if rebased.get("previous") == lesson.source_references else None
-            linked = not same_source_copy and (_contains_document_id(lesson.source_document_ids, predecessor_id) or _contains_document_id(
+            linked = predecessor_id is not None and (_contains_document_id(lesson.source_document_ids, predecessor_id) or _contains_document_id(
                 lesson.source_references, predecessor_id))
             impacted = lesson.id in impacted_lesson_ids or (linked and references is None)
             if changed_material_only and (not impacted or references is None):
@@ -839,7 +839,7 @@ async def _clone_course(
                 source_references=(
                     references if references is not None
                     else _without_document_reference(lesson.source_references, predecessor_id)
-                    if impacted or linked
+                    if predecessor_id is not None and (impacted or linked)
                     else lesson.source_references
                 ),
                 source_validation_status="needs_review" if impacted else lesson.source_validation_status,
@@ -956,7 +956,9 @@ async def _clone_course(
                     mandatory = config.get('mandatory_question_ids', [])
                     if any(id_ not in node_ids for id_ in mandatory):
                         raise HTTPException(409, detail={'code': 'quiz_variant_configuration_invalid'})
-                    quiz_clone.variant_config = {**config, 'mandatory_question_ids': [node_ids[id_] for id_ in mandatory]}
+                    cast(Any, quiz_clone).variant_config = {
+                        **config, 'mandatory_question_ids': [node_ids[id_] for id_ in mandatory]
+                    }
     previous_release = getattr(course, "current_release_id", None)
     cast(Any, clone).source_analysis = {
         **analysis,

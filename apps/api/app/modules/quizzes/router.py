@@ -567,14 +567,14 @@ async def start_quiz_variant(
     db: Annotated[AsyncSession, Depends(get_db)],
     user: Annotated[User, Depends(require_role('student'))],
     language: Language | None = None,
-):
+) -> dict[str, Any]:
     quiz = await _require_quiz_access(db, quiz_id, user, active_only=True)
     variant = await _learner_variant(db, quiz, user)
     if variant is None:
         raise variant_conflict('variant_not_available')
     from app.modules.quizzes.service import _is_quiz_expired
 
-    if await _is_quiz_expired(db, quiz, user.id, user.tenant_id):
+    if await _is_quiz_expired(db, quiz, cast(UUID, user.id), cast(UUID, user.tenant_id)):
         raise variant_conflict('variant_assignment_expired')
     selection = await start_variant_selection(db, variant)
     return await _variant_view(db, quiz, user, variant, language, selection)
@@ -738,7 +738,7 @@ async def create_quiz(
         variant_config=req.variant_config.model_dump(mode="json") if req.variant_config else None,
     )
     db.add(quiz)
-    await _validate_variant_config(db, quiz.id, req.variant_config)
+    await _validate_variant_config(db, cast(UUID, quiz.id), req.variant_config)
     await touch_course_by_lesson(db, req.lesson_id, user.tenant_id)
     await db.flush()
     await db.refresh(quiz)
@@ -855,7 +855,7 @@ async def update_quiz(
     if req.deferral_days is not None:
         cast(Any, quiz).deferral_days = req.deferral_days
     if "variant_config" in req.model_fields_set:
-        quiz.variant_config = req.variant_config.model_dump(mode="json") if req.variant_config else None
+        cast(Any, quiz).variant_config = req.variant_config.model_dump(mode="json") if req.variant_config else None
         await _validate_variant_config(db, quiz_id, req.variant_config)
     await touch_course_by_lesson(db, getattr(quiz, "lesson_id", None), user.tenant_id)
     await db.flush()
@@ -984,7 +984,7 @@ async def update_question(
     if req.order_index is not None:
         question.order_index = req.order_index
     if "pool_group" in req.model_fields_set:
-        question.pool_group = req.pool_group
+        cast(Any, question).pool_group = req.pool_group
     if req.choices is not None:
         from uuid import uuid4
 

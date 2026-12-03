@@ -12,7 +12,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 from uuid import UUID
 
 from sqlalchemy import and_, false, func, or_, select
@@ -749,7 +749,7 @@ async def get_course_insights(
                         quiz_title=quiz_title,
                         lesson_id=lesson_id,
                         lesson_title=lesson_title if isinstance(lesson_title, str) else None,
-                        release_version=release.version if release is not None else None,
+                        release_version=cast(int, release.version) if release is not None else None,
                         source_quote=quote,
                     )
                 )

@@ -215,10 +215,11 @@ def _repeat_template_response(
 async def preview_repeat_before_expiry_template(
     body: RepeatBeforeExpiryTemplateRequest,
     db: AsyncSession = Depends(get_db),
-    user: Any = Depends(require_role("methodologist")),
-):
+    user: User = Depends(require_role("methodologist")),
+) -> RepeatBeforeExpiryTemplateResponse:
+    tenant_id = cast(UUID, user.tenant_id)
     completion_at, expires_at, scheduled_for, duplicate = await _repeat_before_expiry_preview(
-        db, body, user.tenant_id
+        db, body, tenant_id
     )
     return _repeat_template_response(body, completion_at, expires_at, scheduled_for, duplicate, applied=False)
 
@@ -227,10 +228,11 @@ async def preview_repeat_before_expiry_template(
 async def apply_repeat_before_expiry_template(
     body: RepeatBeforeExpiryTemplateRequest,
     db: AsyncSession = Depends(get_db),
-    user: Any = Depends(require_role("methodologist")),
-):
+    user: User = Depends(require_role("methodologist")),
+) -> RepeatBeforeExpiryTemplateResponse:
+    tenant_id = cast(UUID, user.tenant_id)
     completion_at, expires_at, scheduled_for, duplicate = await _repeat_before_expiry_preview(
-        db, body, user.tenant_id
+        db, body, tenant_id
     )
     if duplicate is not None:
         return _repeat_template_response(body, completion_at, expires_at, scheduled_for, duplicate, applied=False)
@@ -248,11 +250,11 @@ async def apply_repeat_before_expiry_template(
     await db.flush()
     await log_action(
         db,
-        user.tenant_id,
+        cast(UUID, user.tenant_id),
         "training_template.repeat_before_expiry_applied",
         "recurring_learning_rule",
-        resource_id=rule.id,
-        user_id=user.id,
+        resource_id=cast(UUID, rule.id),
+        user_id=cast(UUID, user.id),
         details={
             "template": "repeat_before_expiry",
             "rule_id": str(rule.id),

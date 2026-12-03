@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -195,19 +195,20 @@ async def preview_position_assignment_template(
     body: PositionAssignmentTemplateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     user: Annotated[User, Depends(require_role("methodologist"))],
-):
-    await _published_tenant_course(db, user.tenant_id, body.course_id)
-    await _owned_position(db, user.tenant_id, body.position_id)
+) -> PositionAssignmentTemplateResponse:
+    tenant_id = cast(UUID, user.tenant_id)
+    await _published_tenant_course(db, tenant_id, body.course_id)
+    await _owned_position(db, tenant_id, body.position_id)
     existing = await db.scalar(
         select(PositionCourse).where(
-            PositionCourse.tenant_id == user.tenant_id,
+            PositionCourse.tenant_id == tenant_id,
             PositionCourse.position_id == body.position_id,
             PositionCourse.course_id == body.course_id,
         )
     )
     impact = await preview_rule_change(
         db,
-        tenant_id=user.tenant_id,
+        tenant_id=tenant_id,
         scope="position",
         operation="attach",
         course_id=body.course_id,
@@ -228,19 +229,21 @@ async def apply_position_assignment_template(
     body: PositionAssignmentTemplateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     user: Annotated[User, Depends(require_role("methodologist"))],
-):
-    await _published_tenant_course(db, user.tenant_id, body.course_id)
-    await _owned_position(db, user.tenant_id, body.position_id)
+) -> PositionAssignmentTemplateResponse:
+    tenant_id = cast(UUID, user.tenant_id)
+    user_id = cast(UUID, user.id)
+    await _published_tenant_course(db, tenant_id, body.course_id)
+    await _owned_position(db, tenant_id, body.position_id)
     existing = await db.scalar(
         select(PositionCourse).where(
-            PositionCourse.tenant_id == user.tenant_id,
+            PositionCourse.tenant_id == tenant_id,
             PositionCourse.position_id == body.position_id,
             PositionCourse.course_id == body.course_id,
         )
     )
     impact = await preview_rule_change(
         db,
-        tenant_id=user.tenant_id,
+        tenant_id=tenant_id,
         scope="position",
         operation="attach",
         course_id=body.course_id,
@@ -252,20 +255,20 @@ async def apply_position_assignment_template(
             reason=body.reason, applied=False, duplicate=True,
         )
     db.add(PositionCourse(
-        tenant_id=user.tenant_id,
+        tenant_id=tenant_id,
         position_id=body.position_id,
         course_id=body.course_id,
         required=True,
     ))
     await db.flush()
-    batch = await recompute_position_holders(db, body.position_id, user.tenant_id)
+    batch = await recompute_position_holders(db, body.position_id, tenant_id)
     await log_action(
         db,
-        user.tenant_id,
+        tenant_id,
         "training_template.position_course_applied",
         "position",
         resource_id=body.position_id,
-        user_id=user.id,
+        user_id=user_id,
         details={
             "template": "position_course",
             "position_id": str(body.position_id),
@@ -306,7 +309,7 @@ async def attach_organization_course_rule(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role("methodologist")),
 ):
-    await _published_tenant_course(db, user.tenant_id, body.course_id)
+    await _published_tenant_course(db, cast(UUID, user.tenant_id), body.course_id)
     rule = await db.scalar(
         select(OrganizationCourseRule).where(
             OrganizationCourseRule.tenant_id == user.tenant_id,
@@ -322,7 +325,7 @@ async def attach_organization_course_rule(
         )
         db.add(rule)
     else:
-        rule.required = body.required
+        cast(Any, rule).required = body.required
     await db.flush()
 
     batch = await recompute_tenant_members(db, user.tenant_id)

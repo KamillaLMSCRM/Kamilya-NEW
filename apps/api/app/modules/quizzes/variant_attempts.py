@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import Text, func, literal_column, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import Select
 
 from app.models.courses import Course
 from app.models.enrollment import Enrollment
@@ -41,7 +42,9 @@ async def resolve_released_variant(
     if course is None:
         return None
     if access_enrollment_id is None:
-        enrollment = await current_enrollment(db, tenant_id=tenant_id, user_id=user_id, course_id=course.id)
+        enrollment = await current_enrollment(
+            db, tenant_id=tenant_id, user_id=user_id, course_id=cast(UUID, course.id)
+        )
     else:
         enrollment = await db.scalar(select(Enrollment).where(
             Enrollment.id == access_enrollment_id, Enrollment.tenant_id == tenant_id,
@@ -91,7 +94,7 @@ async def _next_attempt_number(db: AsyncSession, context: ReleasedQuizVariant) -
     )) or 0) + 1
 
 
-def _selection_row(context: ReleasedQuizVariant, number: int):
+def _selection_row(context: ReleasedQuizVariant, number: int) -> Select[tuple[QuizVariantAttempt]]:
     return select(QuizVariantAttempt).where(
         QuizVariantAttempt.tenant_id == context.enrollment.tenant_id,
         QuizVariantAttempt.enrollment_id == context.enrollment.id,
@@ -108,15 +111,16 @@ async def active_variant_selection(db: AsyncSession, context: ReleasedQuizVarian
     number = await _next_attempt_number(db, context)
     if number > context.bank['attempt_limit']:
         return None
-    return await db.scalar(_selection_row(context, number))
+    return cast(QuizVariantAttempt | None, await db.scalar(_selection_row(context, number)))
 
 
 def selected_questions(context: ReleasedQuizVariant, selection: QuizVariantAttempt) -> list[dict[str, Any]]:
-    if canonical_json_sha256(selection.selection) != selection.selection_sha256:
+    selection_data = cast(dict[str, Any], selection.selection)
+    if canonical_json_sha256(selection_data) != selection.selection_sha256:
         raise variant_conflict('variant_selection_invalid')
     questions = {question['id']: question for question in context.bank['questions']}
-    ids = selection.selection.get('question_ids', [])
-    orders = selection.selection.get('choice_orders', {})
+    ids = selection_data.get('question_ids', [])
+    orders = selection_data.get('choice_orders', {})
     if (not ids or len(ids) != len(set(ids)) or not set(ids) <= questions.keys()
             or set(orders) != set(ids) or any(sorted(orders[id_]) != sorted(
                 choice['id'] for choice in questions[id_]['choices']) for id_ in ids)):
@@ -156,7 +160,10 @@ async def load_variant_submission(db: AsyncSession, context: ReleasedQuizVariant
     if attempt_id is None:
         raise variant_conflict('variant_start_required')
     number = await _locked_variant(db, context, allow_pin=False)
-    attempt = await db.scalar(_selection_row(context, number).where(QuizVariantAttempt.id == attempt_id))
+    attempt = cast(
+        QuizVariantAttempt | None,
+        await db.scalar(_selection_row(context, number).where(QuizVariantAttempt.id == attempt_id)),
+    )
     if attempt is None:
         raise variant_conflict('variant_attempt_changed')
     started = cast(datetime, attempt.created_at)

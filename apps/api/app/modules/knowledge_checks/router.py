@@ -235,7 +235,8 @@ async def start(assignment_id: UUID, user: Student, db: DB) -> dict[str, Any]:
         deadline = assignment.due_at
     if digest(assignment.snapshot) != assignment.snapshot_sha256:
         conflict('Assignment snapshot is inconsistent')
-    snapshot = select_variant(assignment.snapshot, len(attempts) + 1, attempts[-1].snapshot if attempts else None)
+    previous_snapshot = cast(dict[str, Any] | None, attempts[-1].snapshot) if attempts else None
+    snapshot = select_variant(assignment.snapshot, len(attempts) + 1, previous_snapshot)
     attempt = KnowledgeCheckAttempt(id=uuid4(), tenant_id=tenant(user), assignment_id=assignment.id,
         number=len(attempts) + 1, snapshot=snapshot, snapshot_sha256=digest(snapshot),
         started_at=now, deadline_at=deadline, answers=[], status="started")

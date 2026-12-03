@@ -50,7 +50,9 @@ async def prepare_question_correction(
         ContentRelease.tenant_id == tenant_id,
         ContentRelease.course_id == course_id,
     ))
-    if release is None or not _snapshot_has_question(release.snapshot, request.quiz_id, request.question_id):
+    if release is None or not _snapshot_has_question(
+        cast(dict[str, Any], release.snapshot), request.quiz_id, request.question_id
+    ):
         raise HTTPException(404, detail={'code': 'correction_question_not_found'})
 
     marker = Course.source_analysis['question_correction']
@@ -85,8 +87,9 @@ async def prepare_question_correction(
     cloned = await _clone_course(db, course=course, tenant_id=tenant_id, actor_id=actor_id,
                                  predecessor_id=None, replacement_id=None, impacted_lesson_ids=set(),
                                  same_source_copy=True)
-    draft_quiz_id = cloned.node_mapping.get(str(request.quiz_id))
-    draft_question_id = cloned.node_mapping.get(str(request.question_id))
+    node_mapping = cloned.node_mapping or {}
+    draft_quiz_id = node_mapping.get(str(request.quiz_id))
+    draft_question_id = node_mapping.get(str(request.question_id))
     copied_course = await db.get(Course, cloned.course_id)
     if copied_course is None or not draft_quiz_id or not draft_question_id:
         raise HTTPException(409, detail={'code': 'correction_snapshot_copy_incomplete'})

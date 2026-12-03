@@ -1,10 +1,10 @@
 """Methodologist creation and observer-only submission API."""
 
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import and_, select, text
+from sqlalchemy import ColumnElement, and_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -48,7 +48,7 @@ async def _manager_context(db: Db) -> None:
     await db.execute(text("SELECT set_config('app.practice_manager', 'true', true)"))
 
 
-async def _responses(db: Db, *, condition: object) -> list[ObservationResponse]:
+async def _responses(db: Db, *, condition: ColumnElement[bool]) -> list[ObservationResponse]:
     observer, learner = aliased(User), aliased(User)
     rows = (await db.execute(select(PracticeObservation, observer.first_name, observer.last_name, learner.first_name, learner.last_name)
         .outerjoin(observer, and_(observer.id == PracticeObservation.observer_id, observer.tenant_id == PracticeObservation.tenant_id))
@@ -61,30 +61,35 @@ async def _responses(db: Db, *, condition: object) -> list[ObservationResponse]:
 @router.get("/enrollments/{enrollment_id}", response_model=EnrollmentObservations)
 async def list_enrollment_observations(enrollment_id: UUID, db: Db, user: Methodologist) -> EnrollmentObservations:
     await _manager_context(db)
-    enrollment = await enrollment_for_methodologist(db, enrollment_id=enrollment_id, tenant_id=user.tenant_id)
+    tenant_id = cast(UUID, user.tenant_id)
+    enrollment = await enrollment_for_methodologist(db, enrollment_id=enrollment_id, tenant_id=tenant_id)
     return EnrollmentObservations(
-        observers=await observer_options(db, tenant_id=user.tenant_id),
-        suggestions=await suggestions_for_enrollment(db, enrollment=enrollment, tenant_id=user.tenant_id),
-        items=await _responses(db, condition=and_(PracticeObservation.tenant_id == user.tenant_id, PracticeObservation.enrollment_id == enrollment_id)),
+        observers=await observer_options(db, tenant_id=tenant_id),
+        suggestions=await suggestions_for_enrollment(db, enrollment=enrollment, tenant_id=tenant_id),
+        items=await _responses(db, condition=and_(PracticeObservation.tenant_id == tenant_id, PracticeObservation.enrollment_id == enrollment_id)),
     )
 
 
 @router.post("/enrollments/{enrollment_id}", response_model=ObservationResponse, status_code=201)
 async def create_enrollment_observation(enrollment_id: UUID, payload: ObservationCreate, db: Db, user: Methodologist) -> ObservationResponse:
     await _manager_context(db)
-    enrollment = await enrollment_for_methodologist(db, enrollment_id=enrollment_id, tenant_id=user.tenant_id)
-    observation = await create_observation(db, enrollment=enrollment, tenant_id=user.tenant_id, created_by=user.id, payload=payload)
-    await log_action(db, user.tenant_id, "practice_observation.created", "practice_observation", observation.id, user.id, {"enrollment_id": str(enrollment.id), "observer_id": str(observation.observer_id)})
+    tenant_id = cast(UUID, user.tenant_id)
+    user_id = cast(UUID, user.id)
+    enrollment = await enrollment_for_methodologist(db, enrollment_id=enrollment_id, tenant_id=tenant_id)
+    observation = await create_observation(db, enrollment=enrollment, tenant_id=tenant_id, created_by=user_id, payload=payload)
+    await log_action(db, tenant_id, "practice_observation.created", "practice_observation", cast(UUID, observation.id), user_id, {"enrollment_id": str(enrollment.id), "observer_id": str(observation.observer_id)})
     return serialize(observation)
 
 
 @router.get("/mine", response_model=list[ObservationResponse])
 async def my_observations(db: Db, user: Student) -> list[ObservationResponse]:
-    return await _responses(db, condition=and_(PracticeObservation.tenant_id == user.tenant_id, PracticeObservation.observer_id == user.id))
+    return await _responses(db, condition=and_(PracticeObservation.tenant_id == cast(UUID, user.tenant_id), PracticeObservation.observer_id == cast(UUID, user.id)))
 
 
 @router.post("/{observation_id}/submit", response_model=ObservationResponse)
 async def submit_assigned_observation(observation_id: UUID, payload: ObservationSubmit, db: Db, user: Student) -> ObservationResponse:
-    observation = await submit_observation(db, observation_id=observation_id, tenant_id=user.tenant_id, observer_id=user.id, payload=payload)
-    await log_action(db, user.tenant_id, "practice_observation.submitted", "practice_observation", observation.id, user.id, {"enrollment_id": str(observation.enrollment_id)})
+    tenant_id = cast(UUID, user.tenant_id)
+    user_id = cast(UUID, user.id)
+    observation = await submit_observation(db, observation_id=observation_id, tenant_id=tenant_id, observer_id=user_id, payload=payload)
+    await log_action(db, tenant_id, "practice_observation.submitted", "practice_observation", cast(UUID, observation.id), user_id, {"enrollment_id": str(observation.enrollment_id)})
     return serialize(observation)
