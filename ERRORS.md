@@ -11838,3 +11838,12 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Recovery: enabled the flag only in the isolated DEV API and published staff frontend `97cf8bcc20b378b9d11c897d2e167f12c997fa73`. The first attempt hit a short startup deadline before switching traffic and removed its temporary candidate. The second attempt used the established cold-start allowance and passed. The former DEV API and frontend and their proxy configuration are retained for rollback.
 - Verification: ordinary DEV methodologist opened the card, checked two synthetic assignments, opened the selected department and returned to the same employee and filters at 1440 and 1280 px. The 390 px test covered opening the card and returning to the list. The DEV worker and database schema 0196 and the production release were unchanged.
 - Capacity: removed one unreferenced registry-recoverable API image after checking both queues and protected container and volume fingerprints. Free space after deployment exceeded 6 GiB.
+
+## RELEASE-CHECKS-004 - Frontend-only version bump missed the active schema epoch
+
+- Date: 2026-12-03.
+- Symptom: CI rejected the first 0.11.180 frontend source candidate even though its native bundle built successfully.
+- Cause: the shared product version was advanced without registering its no-migration mapping in the release controller. Its fallback expected an older schema.
+- Fix: map 0.11.180 explicitly to 0196 before and after release and cover that mapping with a regression test. The rollout targets the frontend.
+- Verification: the local release contract and 269 release-controller tests passed before pushing the revised source. The first CI and bundle remain separate from the revised candidate.
+- Prevention: run `scripts/ci/release-contract-gate.py` before publishing the source for every product version change, including frontend-only releases.

@@ -118,6 +118,13 @@ def test_learning_workflow_release_uses_the_additive_0196_epoch():
     assert manifest.migration.rollback_compatible
 
 
+def test_staff_frontend_release_keeps_0196_without_migration():
+    manifest = versioned_manifest("0.11.180", release_sha=NEW_SHA, image=NEW_IMAGE,
+                                  previous_release_sha=OLD_SHA, previous_image=OLD_IMAGE)
+    assert manifest.correction_revisions == ("0196", "0196")
+    assert manifest.migration.mode == "no-migration"
+
+
 @pytest.mark.parametrize('flags', [True, False])
 def test_version71_epoch_is_exact_even_with_features_disabled(flags):
     data = epoch_manifest('0.11.71', migration=True, flags=flags)
