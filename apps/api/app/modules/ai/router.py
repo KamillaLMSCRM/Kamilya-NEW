@@ -849,7 +849,7 @@ async def get_job(
     job_id: str,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_ai_job_access),
-):
+) -> AIJobResponse:
     """Get job status (for polling)."""
     job = await get_ai_job(db, job_id, tenant_id=str(user.tenant_id) if user.tenant_id else None)
     if not job:
