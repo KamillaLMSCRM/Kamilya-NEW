@@ -11942,3 +11942,4 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: distinguish an available assessment draft from an unavailable one. Explain the state in history and job details, provide a link to documents, and reject direct resume before queue admission.
 - Verification: production diagnosis reproduced the stale reference read-only. Local activity regressions cover both persisted assessment errors with and without a visible course, and the detail and resume checks cover rejection before queue admission.
 - Prevention: check available, deleted, and tenant-inaccessible draft references whenever history exposes a next action.
+- Release follow-up: CI 47346289393 found three pending-provider fence regressions in the first candidate. The new lookup ran before reconciliation and assumed a course field for partial job records. Keep the existing pending-provider decision first and include the pending lifecycle tests in draft-recovery checks.

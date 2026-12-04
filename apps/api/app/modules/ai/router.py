@@ -434,7 +434,7 @@ def _viewer_can_abandon_unknown(job: AIJob, viewer_id: object) -> bool:
 
 
 async def _assessment_draft_unavailable(db: AsyncSession, job: AIJob, status: str) -> bool:
-    course_id = _job_course_uuid(job.course_id)
+    course_id = _job_course_uuid(getattr(job, "course_id", None))
     if not is_assessment_draft_job(status, getattr(job, "errors", None), course_id):
         return False
     return await db.scalar(select(Course.id).where(
@@ -1254,8 +1254,6 @@ async def resume_generation(
     job = await get_ai_job(db, job_id, tenant_id=str(tenant_id))
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
-    if await _assessment_draft_unavailable(db, job, job.status):
-        raise HTTPException(status_code=409, detail={"code": ASSESSMENT_DRAFT_UNAVAILABLE})
     params: dict[str, Any] = job.params if isinstance(job.params, dict) else {}
     from app.modules.ai.job_service import may_resume_retained_author
     from app.modules.ai.v3.pending_stage_transactions import has_pending
@@ -1268,6 +1266,8 @@ async def resume_generation(
         raise HTTPException(status_code=409, detail={'code': 'explicit_stage_retry_unverified'})
     if has_pending(getattr(job, "result", None)) and replay_candidate is None and explicit_candidate is None:
         raise HTTPException(status_code=409, detail={"code": "v3_stage_pending_or_unknown"})
+    if await _assessment_draft_unavailable(db, job, job.status):
+        raise HTTPException(status_code=409, detail={"code": ASSESSMENT_DRAFT_UNAVAILABLE})
     if not job_uses_current_generation_engine(job):
         raise HTTPException(
             status_code=409,
