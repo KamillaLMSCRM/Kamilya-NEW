@@ -28,7 +28,7 @@ interface GenerationProgressPanelProps {
   queueEstimateHint: string;
   completedUnitsLabel: string;
   onRetry: () => void;
-  onCancel: () => void;
+  onCancel?: () => void;
   lang?: string;
 }
 

@@ -23,6 +23,8 @@ export interface AIGenerationJob {
   retained_response_replay_available?: boolean;
   resume_available?: boolean | null;
   assessment_draft_unavailable?: boolean;
+  saved_generation_stage?: 'plan' | 'lesson' | 'review' | 'repair' | null;
+  errors?: string[] | null;
 }
 
 export interface AIGenerationWorkflowContext {

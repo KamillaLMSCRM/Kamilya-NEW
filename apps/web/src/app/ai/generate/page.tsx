@@ -19,6 +19,7 @@ import {
   getDuplicateDocumentConflict,
 } from '@/lib/documentCatalog';
 import type { AIGenerationJob } from '@/lib/aiGenerationJobs';
+import { jobMaterialsHref, loadJobMaterials } from '@/features/ai-generation/jobMaterials';
 import { labels as jobHistoryLabels } from '../jobs/copy';
 import { toast } from '@/components/ui/Toast';
 import { resolveAsyncOperationState } from '@/components/ui/AsyncOperationStatus';
@@ -44,6 +45,7 @@ import {
 } from 'lucide-react';
 import { ReviewBadge, CoursePreviewTree } from './components/CoursePreview';
 import { GenerationProgressPanel } from '@/features/ai-generation/GenerationProgressPanel';
+import { GenerationRecoveryPanel } from '@/features/ai-generation/GenerationRecoveryPanel';
 import {
   DOCUMENT_INDEX_STREAM_LIMIT, isOperationActive, OperationStatusWatcher,
 } from '@/features/ai-generation/operationStatusWatcher';
@@ -217,6 +219,7 @@ export default function AIGeneratePage() {
   const [requestedProgramId, setRequestedProgramId] = useState<string | null>(null);
   const workflowRequestKeyRef = useRef<() => string>(() => 'initial');
   const [requestedJobId, setRequestedJobId] = useState<string | null>(null);
+  const [materialsJobId, setMaterialsJobId] = useState<string | null>(null);
   const {
     currentJob,
     programId,
@@ -434,6 +437,7 @@ export default function AIGeneratePage() {
     const params = new URLSearchParams(window.location.search);
     setRequestedProgramId(params.get('program_id')?.trim() || null);
     setRequestedJobId(params.get('job_id')?.trim() || null);
+    setMaterialsJobId(params.get('job_id') ? null : params.get('materials_job_id')?.trim() || null);
   }, []);
 
   const clearRequestedJobQuery = useCallback(() => {
@@ -471,6 +475,7 @@ export default function AIGeneratePage() {
     || (sourceStrategy === 'intentional_combination' && combinationGoal.trim().length >= 20);
   const uploading = uploadingCount > 0;
   const canGenerate = selectedDocIds.length > 0
+    && !(materialsJobId && returnSelectionUnavailable)
     && !uploading
     && !sourceReviewBlocked
     && selectedNotReadyCount === 0
@@ -594,7 +599,7 @@ export default function AIGeneratePage() {
     const params = new URLSearchParams(window.location.search);
     const job = params.get('job_id')?.trim();
     if (job && requestedJobId !== job) return;
-    if (!job && (params.get('new') === '1' || params.has('document_id'))) return;
+    if (!job && (params.get('new') === '1' || params.has('document_id') || params.has('materials_job_id'))) return;
     void restoreActiveJob();
   }, [requestedJobId, restoreActiveJob]);
 
@@ -606,9 +611,10 @@ export default function AIGeneratePage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const requested = params.get('job_id')?.trim() ? []
+    const jobMaterialsId = params.get('job_id') ? null : params.get('materials_job_id')?.trim();
+    const explicitSelection = params.get('job_id')?.trim() ? []
       : [...new Set(params.getAll('document_id'))].filter(Boolean).slice(0, MAX_SELECTED_DOCUMENTS);
-    if (!requested.length) {
+    if (!explicitSelection.length && !jobMaterialsId) {
       setHandoff('ready');
       return;
     }
@@ -618,17 +624,32 @@ export default function AIGeneratePage() {
     const requestActor = actorSignatureRef.current;
     const controller = new AbortController();
 
-    void Promise.allSettled(requested.map(async id => {
-      const { data } = await api.get<DocumentResponse>(
-        '/v1/documents/' + encodeURIComponent(id), { signal: controller.signal },
-      );
-      return data.id === id && data.lifecycle_status === 'active' ? documentFromResponse(data) : null;
-    })).then(results => {
+    async function loadSelection() {
+      let requested = explicitSelection;
+      if (jobMaterialsId) {
+        const materials = await loadJobMaterials(jobMaterialsId, controller.signal);
+        requested = materials.items.flatMap(item => item.document_id ? [item.document_id] : []);
+        if (!requested.length || requested.length !== materials.items.length || materials.needs_new_approval
+          || (materials.review_required && materials.items.some(item => item.review_status !== 'approved'))) {
+          throw new Error('job_materials_unavailable');
+        }
+      }
+      const results = await Promise.allSettled(requested.map(async id => {
+        const { data } = await api.get<DocumentResponse>(
+          '/v1/documents/' + encodeURIComponent(id), { signal: controller.signal },
+        );
+        return data.id === id && data.lifecycle_status === 'active' ? documentFromResponse(data) : null;
+      }));
       if (controller.signal.aborted || actorSignatureRef.current !== requestActor) return;
       const resolved = results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
       for (const document of resolved) chosenDocuments.current.set(document.id, document);
-      setSelectedDocIds(current => [...new Set([...resolved.map(doc => doc.id), ...current])].slice(0, MAX_SELECTED_DOCUMENTS));
+      setSelectedDocIds(current => [...new Set([...resolved.map(doc => doc.id), ...(jobMaterialsId ? [] : current)])].slice(0, MAX_SELECTED_DOCUMENTS));
       setReturnSelectionUnavailable(resolved.length !== requested.length);
+      setHandoff('ready');
+    }
+    void loadSelection().catch(() => {
+      if (controller.signal.aborted || actorSignatureRef.current !== requestActor) return;
+      setReturnSelectionUnavailable(true);
       setHandoff('ready');
     });
     return () => controller.abort();
@@ -1221,7 +1242,15 @@ export default function AIGeneratePage() {
   ];
 
   return (
-    <WorkspacePage id="ai-generation" className="mx-auto max-w-7xl" title={t('ai.title')} icon={<Layers3 />}>
+    <WorkspacePage id="ai-generation" className="mx-auto max-w-7xl" title={t('ai.title')} icon={<Layers3 />} actions={
+      materialsJobId ? <Link href={jobMaterialsHref(materialsJobId)} className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-muted">
+        {(jobHistoryLabels[lang] ?? jobHistoryLabels.ru).actions.materials}
+      </Link> : (requestedJobId || (currentJob && pageStep !== 'documents')) && (
+        <Link href="/ai/jobs" className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-muted">
+          {(jobHistoryLabels[lang] ?? jobHistoryLabels.ru).backToHistory}
+        </Link>
+      )
+    }>
       {[...watchedIndexJobs].map(([documentId, jobId], index) => (
         <OperationStatusWatcher
           key={actorSignature + ':' + jobId}
@@ -1429,7 +1458,7 @@ export default function AIGeneratePage() {
             <p role="status" className="text-sm text-warning">{t('aiGeneration.errors.selectionLimit')}</p>
           )}
 
-          <SourceReviewChecklist documents={selectedDocuments} status={sourceReviewStatus}
+          <SourceReviewChecklist documents={selectedDocuments} status={sourceReviewStatus} jobMaterialsId={materialsJobId}
             requireReview={sourceReviewRejected && !sourceReviewStatus?.required} />
           {selectedDocIds.length > 0 && !(sourceReviewBlocked || (sourceReviewRejected && !sourceReviewStatus?.required)) && <button
             onClick={() => void handleGenerate()}
@@ -1839,36 +1868,27 @@ export default function AIGeneratePage() {
               {abandonReconcileOnly ? unknownAbandonCopy.refresh : unknownAbandonCopy.action}
             </button>
           )}
-          {currentJob.assessment_draft_unavailable ? (
-            <div role="status" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-foreground">
-              <p>{jobHistoryLabels[lang].reasons.assessment_draft_unavailable}</p>
-              <Link className="mt-3 inline-flex rounded-lg border border-border px-3 py-2 font-medium text-primary" href="/documents">
-                {jobHistoryLabels[lang].actions.documents}
-              </Link>
-            </div>
-          ) : currentJob.status === 'reconciliation_required' ? (
-            <div role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-foreground">
-              <p>{currentJob.message}</p>
-              {(currentJob.retained_response_replay_available || resumeReconciliation) && (
-                <button type="button" className="mt-3 mr-4 rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90" onClick={() => void resumeJob().catch(() => toast.error(t('common.loadFailed')))}>
-                  {resumeReconciliation
-                    ? (lang === 'ru' ? 'Проверить статус' : lang === 'kk' ? 'Күйін тексеру' : 'Check status')
-                    : (lang === 'ru' ? 'Продолжить с сохранённого ответа' : lang === 'kk' ? 'Сақталған жауаптан жалғастыру' : 'Continue from saved response')}
-                </button>
-              )}
-              <button type="button" className="mt-3 underline" onClick={() => void refreshJob().catch((error: any) => toast.error(t('common.loadFailed'), { description: error?.response?.data?.detail || error?.message }))}>
-                {t('asyncOperation.checkAgain')}
-              </button>
-            </div>
+          {currentJob.status === 'interrupted' || currentJob.status === 'reconciliation_required' ? (
+            <GenerationRecoveryPanel
+              job={currentJob}
+              stageLabel={stages.find(stage => stage.key === currentJob.stage)?.label}
+              draftId={savedAssessmentDraftId}
+              checkingResume={resumeReconciliation}
+              onCheck={() => void (resumeReconciliation ? resumeJob() : refreshJob()).catch(() => toast.error(t('common.loadFailed')))}
+              onResume={() => void resumeJob().catch(() => toast.error(t('common.loadFailed')))}
+              onOpenDraft={id => router.push(`/courses/${encodeURIComponent(id)}/edit`)}
+              onNewCourse={createNewCourse}
+              onCancel={() => void cancelJob().catch(() => toast.error(t('common.loadFailed')))}
+            />
           ) : <GenerationProgressPanel
             lang={lang}
             job={currentJob}
             stages={stages}
             title={t('ai.progress')}
-            labels={{ queued: t('asyncOperation.queued'), running: t('asyncOperation.running'), completed: t('asyncOperation.completed'), failed: t('asyncOperation.failed'), cancelled: t('asyncOperation.cancelled'), interrupted: savedAssessmentDraftId ? t('ai.assessmentNeedsReview') : t('asyncOperation.interrupted'), stalled: t('asyncOperation.stalled') }}
-            retryLabel={savedAssessmentDraftId ? t('ai.openSavedDraft') : resumeReconciliation ? (lang === 'ru' ? 'Проверить статус' : lang === 'kk' ? 'Күйін тексеру' : 'Check status') : currentJob.status === 'interrupted' ? (currentJob.resume_available === false ? t('asyncOperation.checkAgain') : t('asyncOperation.continue')) : resolveAsyncOperationState(currentJob) === 'failed' ? t('ai.newCourse') : t('asyncOperation.retry')}
+            labels={{ queued: t('asyncOperation.queued'), running: t('asyncOperation.running'), completed: t('asyncOperation.completed'), failed: t('asyncOperation.failed'), cancelled: t('asyncOperation.cancelled'), interrupted: t('asyncOperation.interrupted'), stalled: t('asyncOperation.stalled') }}
+            retryLabel={resolveAsyncOperationState(currentJob) === 'failed' ? t('ai.newCourse') : t('asyncOperation.retry')}
             checkAgainLabel={t('asyncOperation.checkAgain')}
-            cancelLabel={savedAssessmentDraftId ? t('ai.newCourse') : t('asyncOperation.cancel')}
+            cancelLabel={t('asyncOperation.cancel')}
             cancelQueuedLabel={t('asyncOperation.cancelQueued')}
             queueTitle={t('ai.queueTitle')}
             activeJobs={t('ai.activeJobs', { active: currentJob.tenant_active_jobs ?? 0, limit: currentJob.tenant_active_limit ?? 0 })}
@@ -1876,12 +1896,12 @@ export default function AIGeneratePage() {
             estimatedWait={t('ai.estimatedWait', { minutes: Math.max(1, Math.ceil((currentJob.estimated_wait_seconds ?? 0) / 60)) })}
             queueEstimateHint={t('ai.queueEstimateHint')}
             completedUnitsLabel={t('ai.savedLessonsProgress')}
-            onRetry={savedAssessmentDraftId ? () => router.push(`/courses/${savedAssessmentDraftId}/edit`) : resumeReconciliation ? () => void resumeJob().catch(() => toast.error(t('common.loadFailed'))) : currentJob.status === 'interrupted' ? () => void (currentJob.resume_available === false ? refreshJob() : resumeJob()).catch(() => toast.error(t('common.loadFailed'))) : resolveAsyncOperationState(currentJob) === 'stalled' ? () => void refreshJob().catch(() => toast.error(t('common.loadFailed'))) : retryGeneration}
-            onCancel={savedAssessmentDraftId
-              ? createNewCourse
-              : currentJob.abandon_available || resumeReconciliation
-              ? undefined as unknown as () => void
-              : () => void cancelJob().catch((error) => console.error('Cancel failed', error))}
+            onRetry={resolveAsyncOperationState(currentJob) === 'stalled'
+              ? () => void refreshJob().catch(() => toast.error(t('common.loadFailed')))
+              : retryGeneration}
+            onCancel={currentJob.abandon_available || resumeReconciliation
+              ? undefined
+              : () => void cancelJob().catch(() => toast.error(t('common.loadFailed')))}
           />}
 
           {currentJob.status === 'completed' && currentJob.course_id && (

@@ -174,6 +174,9 @@ class DocumentCompatibilityResponse(BaseModel):
     source_passport: DocumentPassportResponse | None = None
 
 
+SavedGenerationStage = Literal["plan", "lesson", "review", "repair"]
+
+
 class AIJobResponse(BaseModel):
     id: str
     status: str
@@ -181,6 +184,7 @@ class AIJobResponse(BaseModel):
     retained_response_replay_available: bool = False
     resume_available: bool | None = None
     assessment_draft_unavailable: bool = False
+    saved_generation_stage: SavedGenerationStage | None = None
     abandon_available: bool = False
     job_type: str = "other"
     course_id: UUID | None

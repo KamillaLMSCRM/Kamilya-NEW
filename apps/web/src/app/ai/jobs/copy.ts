@@ -1,5 +1,13 @@
 export const labels = {
   ru: {
+    backToHistory: 'К истории заданий',
+    materials: {
+      title: 'Материалы задания', document: 'Документ', unavailable: 'Документ недоступен',
+      empty: 'Список исходных документов для этого задания не сохранился.',
+      incomplete: 'Часть исходных документов недоступна. Проверьте материалы перед новым запуском.',
+      updatedApproval: 'Задание остановилось на проверке исходников. Согласуйте изменённую редакцию, чтобы перейти к созданию курса.',
+      toGeneration: 'К созданию курса',
+    },
     empty: 'Заданий пока нет', noMatches: 'По выбранным условиям заданий нет',
     searchLabel: 'Поиск заданий', searchHint: 'Название или номер задания', searchButton: 'Найти', resetSearch: 'Сбросить поиск',
     pagesLabel: 'Страницы заданий', page: 'Страница', previous: 'Назад', next: 'Дальше',
@@ -29,10 +37,18 @@ export const labels = {
       details_unavailable: 'Подробная причина не сохранена в доступном виде.',
     },
     actions: { progress: 'Посмотреть ход работы', checkJob: 'Открыть задание', checkStatus: 'Проверить статус', reviewDraft: 'Открыть сохранённый черновик', continueJob: 'К продолжению', course: 'Открыть курс',
-      lesson: 'Открыть урок', review: 'К проверке документа', document: 'Открыть документ', documents: 'К документам' },
+      lesson: 'Открыть урок', review: 'К проверке документа', document: 'Открыть документ', documents: 'К документам', materials: 'К материалам задания' },
     stale: 'Показаны последние полученные статусы. Связь восстанавливается.',
   },
   kk: {
+    backToHistory: 'Тапсырмалар тарихына өту',
+    materials: {
+      title: 'Тапсырма материалдары', document: 'Құжат', unavailable: 'Құжат қолжетімсіз',
+      empty: 'Бұл тапсырманың бастапқы құжаттар тізімі сақталмаған.',
+      incomplete: 'Бастапқы құжаттардың бір бөлігі қолжетімсіз. Жаңа тапсырманы бастамас бұрын материалдарды тексеріңіз.',
+      updatedApproval: 'Тапсырма дереккөздерді тексеру кезеңінде тоқтады. Курс жасау үшін өзгертілген нұсқаны бекітіңіз.',
+      toGeneration: 'Курс жасауға өту',
+    },
     empty: 'Әзірге тапсырмалар жоқ', noMatches: 'Таңдалған шарттарға сай тапсырмалар жоқ',
     searchLabel: 'Тапсырмаларды іздеу', searchHint: 'Тапсырма атауы немесе нөмірі', searchButton: 'Іздеу', resetSearch: 'Іздеуді тазарту',
     pagesLabel: 'Тапсырма беттері', page: 'Бет', previous: 'Артқа', next: 'Келесі',
@@ -62,10 +78,18 @@ export const labels = {
       details_unavailable: 'Егжей-тегжейлі себеп қолжетімді түрде сақталмаған.',
     },
     actions: { progress: 'Орындалу барысын көру', checkJob: 'Тапсырманы ашу', checkStatus: 'Күйін тексеру', reviewDraft: 'Сақталған нобайды ашу', continueJob: 'Жалғастыруға өту', course: 'Курсты ашу',
-      lesson: 'Сабақты ашу', review: 'Құжатты тексеруге өту', document: 'Құжатты ашу', documents: 'Құжаттарға өту' },
+      lesson: 'Сабақты ашу', review: 'Құжатты тексеруге өту', document: 'Құжатты ашу', documents: 'Құжаттарға өту', materials: 'Тапсырма материалдарына өту' },
     stale: 'Соңғы алынған күйлер көрсетілген. Байланыс қалпына келтірілуде.',
   },
   en: {
+    backToHistory: 'Back to job history',
+    materials: {
+      title: 'Job materials', document: 'Document', unavailable: 'Document unavailable',
+      empty: 'The source document list was not saved for this job.',
+      incomplete: 'Some source documents are unavailable. Check the materials before starting a new job.',
+      updatedApproval: 'The job stopped during source review. Approve the revised source to proceed with course creation.',
+      toGeneration: 'Continue to course creation',
+    },
     empty: 'No jobs yet', noMatches: 'No matching jobs',
     searchLabel: 'Search jobs', searchHint: 'Title or job number', searchButton: 'Search', resetSearch: 'Clear search',
     pagesLabel: 'Job pages', page: 'Page', previous: 'Previous', next: 'Next',
@@ -95,7 +119,7 @@ export const labels = {
       details_unavailable: 'Detailed failure information is unavailable.',
     },
     actions: { progress: 'View progress', checkJob: 'Open job', checkStatus: 'Check status', reviewDraft: 'Open saved draft', continueJob: 'Go to resume', course: 'Open course',
-      lesson: 'Open lesson', review: 'Review document', document: 'Open document', documents: 'Go to documents' },
+      lesson: 'Open lesson', review: 'Review document', document: 'Open document', documents: 'Go to documents', materials: 'Go to job materials' },
     stale: 'Showing the latest received statuses. Reconnecting.',
   },
 } as const;

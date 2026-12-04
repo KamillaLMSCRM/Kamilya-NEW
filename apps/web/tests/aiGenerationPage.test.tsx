@@ -43,6 +43,7 @@ describe('/ai/generate job workflow parity', () => {
     apiMock.post.mockImplementationOnce(async () => { hasCapability = false; throw new Error('network lost'); });
     render(<AIGeneratePage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Продолжить с сохранённого ответа' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Продолжить с сохранённого ответа' })).not.toBeInTheDocument());
     fireEvent.click(await screen.findByRole('button', { name: 'Проверить статус' }));
     await waitFor(() => expect(apiMock.get.mock.calls.filter(([url]) => url === `/v1/ai/jobs/${activeJob.id}`).length).toBeGreaterThanOrEqual(3));
     expect(apiMock.post).toHaveBeenCalledTimes(1);
@@ -60,6 +61,31 @@ describe('/ai/generate job workflow parity', () => {
       expect(apiMock.post).not.toHaveBeenCalled();
       expect(localStorage.getItem('ai_active_job_id')).toBe(activeJob.id);
     } finally {
+      window.history.replaceState({}, '', '/ai/generate');
+    }
+  });
+
+  it('does not reduce a job to a partial source set when one material is unavailable', async () => {
+    const auth = useAuthStore.getState();
+    useAuthStore.setState({ accessToken: 'test-token', user: { user_id: 'methodologist', tenant_id: 'tenant',
+      tenant: null, role: 'methodologist', email: null, telegram_id: '', full_name: 'Methodologist' } });
+    window.history.replaceState({}, '', '/ai/generate?materials_job_id=old-job&document_id=only-one');
+    apiMock.get.mockImplementation(async (url: string) => {
+      if (url === '/v1/ai/jobs/old-job/materials') return { data: {
+        items: [{ document_id: 'only-one' }, { document_id: null }], review_required: false, needs_new_approval: false,
+      } } as any;
+      if (url.startsWith('/v1/documents/catalog')) return { data: { items: [], page: { has_more: false } } } as any;
+      throw new Error('Unexpected GET ' + url);
+    });
+    try {
+      render(<AIGeneratePage />);
+      expect(await screen.findByText(/Не удалось восстановить часть выбранных документов/)).toBeVisible();
+      expect(screen.getByRole('link', { name: 'К материалам задания' })).toHaveAttribute('href', '/ai/jobs/old-job/materials');
+      expect(apiMock.get).not.toHaveBeenCalledWith('/v1/ai/jobs/' + activeJob.id);
+      expect(apiMock.get.mock.calls.some(([url]) => url === '/v1/documents/only-one')).toBe(false);
+      expect(apiMock.post).not.toHaveBeenCalled();
+    } finally {
+      useAuthStore.setState({ accessToken: auth.accessToken, user: auth.user });
       window.history.replaceState({}, '', '/ai/generate');
     }
   });
@@ -123,7 +149,7 @@ describe('/ai/generate job workflow parity', () => {
     expect(screen.queryByText('Отменить')).not.toBeInTheDocument();
     expect(screen.queryByText('Продолжить')).not.toBeInTheDocument();
     const previousReads = apiMock.get.mock.calls.filter(([url]) => url === `/v1/ai/jobs/${activeJob.id}`).length;
-    fireEvent.click(screen.getByRole('button', { name: 'Проверить снова' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Проверить статус' }));
     await waitFor(() => expect(apiMock.get.mock.calls.filter(([url]) => url === `/v1/ai/jobs/${activeJob.id}`).length).toBeGreaterThan(previousReads));
     expect(apiMock.post).not.toHaveBeenCalled();
   });
@@ -230,6 +256,25 @@ describe('/ai/generate job workflow parity', () => {
     await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/v1/ai/jobs/job-1/resume'));
     expect(routerPushMock).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Открыть сохранённый черновик' })).not.toBeInTheDocument();
+  });
+
+  it('shows the durable stage even when the progress stage is generic and links to source review', async () => {
+    const pausedJob = {
+      ...activeJob, course_id: null, status: 'interrupted', stage: 'interrupted',
+      saved_generation_stage: 'lesson', errors: ['source_reference_review_required'], resume_available: false,
+    };
+    apiMock.get.mockImplementation(async (url: string) => {
+      if (url.startsWith('/v1/documents/catalog')) return { data: { items: [], page: { has_more: false } } } as any;
+      if (url === `/v1/ai/jobs/${activeJob.id}`) return { data: pausedJob } as any;
+      throw new Error(`Unexpected GET ${url}`);
+    });
+
+    render(<AIGeneratePage />);
+
+    expect(await screen.findByText('Сохранённый этап · Ответ этапа подготовки уроков')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'К материалам задания' })).toHaveAttribute('href', '/ai/jobs/job-1/materials');
+    expect(screen.queryByRole('button', { name: /^Продолжить/ })).not.toBeInTheDocument();
+    expect(apiMock.post).not.toHaveBeenCalled();
   });
 
   it('keeps queued jobs cancellable from the queue action', async () => {

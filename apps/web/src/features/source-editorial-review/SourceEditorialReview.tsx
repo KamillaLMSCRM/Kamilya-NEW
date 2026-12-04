@@ -10,6 +10,8 @@ import { api } from '@/lib/api';
 import { readStatusEventStream } from '@/lib/statusEventStream';
 import { useAuthStore } from '@/store/authStore';
 import { sourceReviewHref, type ReviewCommand, type ReviewStatuses, type ReviewProgress, type SourceReview } from './contract';
+import { jobMaterialsHref } from '@/features/ai-generation/jobMaterials';
+import { labels as jobHistoryLabels } from '@/app/ai/jobs/copy';
 import { sourceReviewCopy } from './copy';
 import { SourcePreparationPanel } from './SourcePreparationPanel';
 
@@ -49,10 +51,15 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
   const [acknowledgedRevision, setAcknowledgedRevision] = useState<number | null>(null);
   const [selectionDraft, setSelectionDraft] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const [materialsJobId, setMaterialsJobId] = useState<string | null>(null);
   useEffect(() => {
-    const ids = new URLSearchParams(window.location.search).getAll('document_id');
+    const params = new URLSearchParams(window.location.search);
+    const ids = params.getAll('document_id');
     if (ids.includes(id)) setCourseDocuments([...new Set(ids)].slice(0, 5));
+    setMaterialsJobId(params.get('materials_job_id')?.trim() || null);
   }, [id]);
+  const materialsHref = materialsJobId ? jobMaterialsHref(materialsJobId) : null;
+  const materialsLabel = (jobHistoryLabels[lang] ?? jobHistoryLabels.ru).actions.materials;
   const generationHref = '/ai/generate?' + new URLSearchParams(
     (courseDocuments.length ? courseDocuments : [id]).map(documentId => ['document_id', documentId])
   ).toString();
@@ -354,10 +361,10 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
   };
 
   return <WorkspacePage id="source-editorial-review" title={copy.title}>
-    <Link className="inline-flex text-sm text-primary underline underline-offset-4"
-      href={courseDocuments.length ? generationHref : '/documents'}>
-      {courseDocuments.length ? copy.returnToCourse : copy.documents}
-    </Link>
+    {!(materialsHref && review?.approval && !approvalId && !newerReview) && <Link className="inline-flex text-sm text-primary underline underline-offset-4"
+      href={materialsHref || (courseDocuments.length ? generationHref : '/documents')}>
+      {materialsHref ? materialsLabel : courseDocuments.length ? copy.returnToCourse : copy.documents}
+    </Link>}
     {loadError && <WorkspacePanel bodyClassName="space-y-3" role="alert">
       <p>{copy.loadError}</p><Button variant="outline" onClick={() => void load()}>{copy.readAgain}</Button>
     </WorkspacePanel>}
@@ -426,8 +433,11 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
         {review.approval && <div className="flex flex-wrap items-center gap-3">
           <p className="w-full text-sm">{copy.approved} · {stamp(review.approval.created_at)}. {copy.afterApproval}</p>
           {!approvalId && !newerReview && <>
-            <Link className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground" href={generationHref + "&approved=1"}>{copy.generate}</Link>
-            <Link className="text-sm text-primary underline" href={sourceReviewHref(id, review.approval.approval_id)}>{copy.preview}</Link>
+            <Link className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground" href={materialsHref || generationHref + "&approved=1"}>
+              {materialsHref ? materialsLabel : copy.generate}
+            </Link>
+            <Link className="text-sm text-primary underline" href={sourceReviewHref(id, review.approval.approval_id)
+              + (materialsJobId ? '?' + new URLSearchParams({ materials_job_id: materialsJobId }) : '')}>{copy.preview}</Link>
             <Button variant="outline" disabled={disabled} onClick={() => void action({ action: 'reopen' })}>{copy.reopen}</Button>
           </>}
         </div>}

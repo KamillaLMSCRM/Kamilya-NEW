@@ -53,6 +53,8 @@ from app.modules.ai.job_activity import (
     JobActivity,
     read_job_activity,
 )
+from app.modules.ai.job_materials import JobMaterials, read_job_materials
+from app.modules.ai.job_recovery import last_saved_generation_stage
 from app.modules.ai.job_service import (
     ASSESSMENT_DRAFT_ERRORS,
     AIJobAdmissionLimitReachedError,
@@ -61,8 +63,8 @@ from app.modules.ai.job_service import (
     _lock_tenant_row,
     abandon_unknown_generation,
     build_ai_job_queue_metadata,
-    get_ai_job,
     generation_resume_parameters,
+    get_ai_job,
     is_assessment_draft_job,
     is_resumable_generation_job,
     quarantine_generation,
@@ -491,6 +493,7 @@ async def _job_response(
     queue_metadata: dict[str, int | None] | None = None,
     mixed_language_warning: dict[str, object] | None = None,
     viewer_id: UUID | None = None,
+    include_saved_stage: bool = False,
 ) -> AIJobResponse:
     settings = get_settings()
     if queue_metadata is None:
@@ -511,6 +514,16 @@ async def _job_response(
     from app.modules.ai.job_service import may_resume_retained_author
     from app.modules.ai.v3.retained_author_replay import owned_candidate
     replay_available = bool(may_resume_retained_author(job) and await owned_candidate(db, job))
+    job_type = _job_type(job)
+    saved_stage = None
+    if (
+        include_saved_stage
+        and job_type == "course_generation"
+        and visible_status in {"interrupted", "reconciliation_required"}
+        and _job_course_uuid(job.course_id) is None
+        and isinstance(job.tenant_id, UUID)
+    ):
+        saved_stage = await last_saved_generation_stage(db, job.tenant_id, str(job.id))
     return AIJobResponse(
         id=job.id,
         status=visible_status,
@@ -518,8 +531,9 @@ async def _job_response(
         resume_available=(not draft_unavailable and is_resumable_generation_job(job)
                           and generation_resume_parameters(job.params) is not None),
         assessment_draft_unavailable=draft_unavailable,
+        saved_generation_stage=saved_stage,
         abandon_available=_viewer_can_abandon_unknown(job, viewer_id),
-        job_type=_job_type(job),
+        job_type=job_type,
         course_id=None if draft_unavailable else _job_course_uuid(job.course_id),
         created_at=job.created_at,
         updated_at=job.updated_at,
@@ -1014,11 +1028,20 @@ async def get_job(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    response = await _job_response(db, job, viewer_id=cast(UUID, user.id))
+    response = await _job_response(db, job, viewer_id=cast(UUID, user.id), include_saved_stage=True)
     response.status_stream_available = (
         user.tenant_id is not None and _job_stream_enabled(get_settings(), response.job_type)
     )
     return response
+
+
+@tenant_router.get("/jobs/{job_id}/materials", response_model=JobMaterials)
+async def get_job_materials(
+    job_id: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[User, Depends(require_ai_job_access)],
+) -> JobMaterials:
+    return await read_job_materials(db, cast(UUID, user.tenant_id), job_id)
 
 
 @router.get("/jobs/{job_id}/events")
@@ -1063,6 +1086,7 @@ async def job_status_events(
                 session,
                 job,
                 viewer_id=cast(UUID, viewer.id),
+                include_saved_stage=True,
                 queue_metadata=None if job_type == "course_generation" else {},
             )
             current.status_stream_available = True

@@ -11952,3 +11952,30 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: current-engine assessment outcomes with a draft reference allow independent admission. Source-review holds only release the document set after a new approval. Pending provider responses and unresolved commits remain fenced. Draft review never dispatches a resume.
 - Verification: read-only DEV reproduction on 0.11.188 and admission, pending-provider, retry and saved-checkpoint regressions.
 - Prevention: check both generations of stored job metadata and separate terminal review from resumable work before changing the same-source guard.
+
+## AI-JOBS-007 - Job history position was lost on return and reload
+
+- Date: 2026-12-04.
+- Symptom: on production 0.11.189, returning from documents or reloading history cleared the applied search, status filter, and pagination.
+- Cause: the list stored its applied navigation state only in the mounted page.
+- Fix: retain the history position in tab session storage scoped to the current tenant and actor. Restore it before requesting the list and provide a return link on job details.
+- Verification: the desktop DEV browser test restored the filter, search, and second page after returning from the job, reloading, and reconnecting after a dropped stream.
+- Prevention: exercise navigation and reload on a later page, restore the same cursor after a stream interruption, and check that the first request for another tenant starts at the default page.
+
+## AI-JOBS-008 - Job materials page was excluded by the history route guard
+
+- Date: 2026-12-04.
+- Symptom: the first DEV candidate showed the materials link but the methodologist could not open its page.
+- Cause: the capability registry matched only the exact history URL and rejected the new nested page.
+- Fix: match the history route and its child pages against the existing content-management capability.
+- Verification: authenticated desktop DEV opened the nested page, hid an inaccessible document, returned to the saved history search, and restored the original approved sources.
+- Prevention: test nested route access for the methodologist, admin and learner and open the link in the authenticated DEV workspace.
+
+## AI-JOBS-009 - Saved stage was omitted when checkpoint key digests differed
+
+- Date: 2026-12-04.
+- Symptom: a paused job displayed no saved stage even though the worker had committed a lesson response and could replay it.
+- Cause: the status projection used the compact stage identity digest to verify the worker checkpoint key. The worker key uses a different JSON serialization.
+- Fix: use the existing worker key digest for the key and the stage digest for the response identity.
+- Verification: DEV returned the saved lesson stage after a real journal write, and the resumed task read the same response from PostgreSQL.
+- Prevention: verify the detailed status with a checkpoint written by the actual worker journal on DEV PostgreSQL. Build local fixtures with the existing journal key function.

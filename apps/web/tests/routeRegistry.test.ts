@@ -65,6 +65,14 @@ describe('route and capability registry', () => {
     expect(getNavigationRoutes('methodologist', 'sidebar').some((route) => route.id === 'candidate-assessments')).toBe(true);
   });
 
+  it('opens a generation materials deep link only in the content-management role', () => {
+    const materials = '/ai/jobs/123/materials';
+    expect(canAccessRegisteredRoute('methodologist', materials)).toBe(true);
+    expect(canAccessRegisteredRoute('admin', materials)).toBe(false);
+    expect(canAccessRegisteredRoute('student', materials)).toBe(false);
+    expect(isPublicRoute(materials)).toBe(false);
+  });
+
   it('uses the same ordered registry for sidebar and command palette', () => {
     for (const role of Object.keys(ROLE_CAPABILITIES)) {
       const sidebar = getNavigationRoutes(role, 'sidebar').map(({ id }) => id);

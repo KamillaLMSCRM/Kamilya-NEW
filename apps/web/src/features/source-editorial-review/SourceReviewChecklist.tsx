@@ -37,10 +37,11 @@ export function useSourceReviewStatuses(ids: string[], scope: string) {
   };
 }
 
-export function SourceReviewChecklist({ documents, status, requireReview = false }: {
+export function SourceReviewChecklist({ documents, status, requireReview = false, jobMaterialsId }: {
   documents: Array<{ id: string; title: string }>;
   status?: ReviewStatuses;
   requireReview?: boolean;
+  jobMaterialsId?: string | null;
 }) {
   const { lang } = useT();
   const copy = sourceReviewCopy(lang);
@@ -50,7 +51,8 @@ export function SourceReviewChecklist({ documents, status, requireReview = false
   const action = pendingState === 'failed' || pendingState === 'interrupted' ? copy.reviewProblem
     : pendingState === 'in_review' ? copy.approveSource
     : pendingState === 'queued' || pendingState === 'running' ? copy.viewProgress : copy.check;
-  const query = new URLSearchParams(documents.map(doc => ['document_id', doc.id])).toString();
+  const query = new URLSearchParams(documents.map(doc => ['document_id', doc.id]));
+  if (jobMaterialsId) query.set('materials_job_id', jobMaterialsId);
   const reviewHref = (id: string) => sourceReviewHref(id) + '?' + query;
   return <section className="space-y-2 rounded-xl border border-border bg-muted/20 p-4" aria-label={copy.status}>
     <h3 className="text-sm font-semibold">{copy.status}</h3>
