@@ -33,6 +33,9 @@ from app.modules.source_editorial_review.status_stream import (
 )
 
 router = APIRouter()
+# Streaming authorization owns a short session per snapshot. Mount separately
+# from the document router, whose request session would live for the stream.
+stream_router = APIRouter(prefix="/documents", tags=["documents"])
 methodologist = require_role("methodologist")
 Actor = Annotated[User, Depends(methodologist)]
 Database = Annotated[AsyncSession, Depends(get_db)]
@@ -82,7 +85,7 @@ async def get_review_progress(doc_id: UUID, db: Database, user: Actor) -> Review
     return await review_status_snapshot(db, UUID(str(user.tenant_id)), doc_id)
 
 
-@router.get("/{doc_id}/editorial-review/events")
+@stream_router.get("/{doc_id}/editorial-review/events")
 async def get_review_events(
     doc_id: UUID,
     request: Request,

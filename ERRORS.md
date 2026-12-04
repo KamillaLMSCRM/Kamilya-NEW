@@ -11875,3 +11875,11 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Cause: two independent SSE features each opened a dedicated PostgreSQL connection. The DEV runtime role reached all 10 allowed connections, including one listener per feature.
 - Fix: register both notification channels on one connection per API process. Keep independent readiness, flags, and subscription scopes for each feature. An unavailable trigger for one channel leaves the other channel usable.
 - Prevention: verify ordinary sign-in and count dedicated listener connections when enabling both flags in DEV. Preserve the role connection limit and measure concurrent authorized reads before release.
+
+## SOURCE-REVIEW-SSE-001 - A streaming route inherited a request-lifetime database session
+
+- Date: 2026-12-04.
+- Symptom: the source review snapshot returned HTTP 503 after its 5-second deadline in DEV. The ordinary document status route and shared listener remained available.
+- Cause: the document router carries a tenant dependency that retains a request-scoped SQLAlchemy session. The stream attempted to take the same API pool's only connection for its authorized snapshot.
+- Fix: register the stream at the same path before the standard document router. Authenticate and verify active role, tenant and document ownership inside every short snapshot transaction.
+- Prevention: verify the real mounted route on the existing one-connection DEV pool with valid credentials and cross-tenant denial. Require short-lived database sessions for streams.

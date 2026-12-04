@@ -125,3 +125,23 @@ async def test_stream_denies_before_registering(monkeypatch, enabled, authentica
         await ai_router_module.job_status_events("job", request, credentials)
     assert error.value.status_code == status
     assert not updates.subscribers
+
+
+@pytest.mark.asyncio
+async def test_review_stream_route_does_not_inherit_document_session(monkeypatch):
+    from httpx import ASGITransport, AsyncClient
+
+    from app.core.db import get_db
+    from app.main import app
+    from app.modules.source_editorial_review import router as review_router
+
+    def unexpected_session():
+        pytest.fail("A streaming route must not pin a document request session")
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, unexpected_session)
+    monkeypatch.setattr(review_router, "review_enabled", lambda: True)
+    monkeypatch.setattr(review_router, "get_settings", lambda: SimpleNamespace(SOURCE_REVIEW_STATUS_SSE_ENABLED=False))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://review-test") as client:
+        result = await client.get("/api/v1/documents/7a49abef-b29b-44aa-9c21-4ad907672101/editorial-review/events")
+    assert result.status_code == 404
+    assert result.json()["message"].endswith("Review status stream unavailable")
