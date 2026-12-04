@@ -95,6 +95,10 @@ export interface DocumentUsageResponse {
   };
 }
 
+export function isDocumentIndexing(index: { status: DocumentIndexStatus; error_code?: string | null }): boolean {
+  return index.status === 'processing' || (index.status === 'partial' && index.error_code === 'semantic_index_pending');
+}
+
 export const isDocumentSelectable = (document: DocumentCatalogItem) =>
   document.lifecycle_status === 'active'
   && (document.index.status === 'ready' || document.index.status === 'partial');

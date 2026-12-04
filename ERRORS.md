@@ -11904,3 +11904,13 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: establish the persisted tenant scope through the existing security helper before selecting or updating a job's generated content and before progress writes in a separate transaction.
 - Verification: the genuine restricted DEV worker role found zero rows before setting context and one after applying the correct tenant to the same queued job. A local regression verifies progress binds the scope before the write.
 - Prevention: verify worker paths under the actual runtime role, including the initial progress write and saving the result from the authorized source.
+
+
+## AI-OP-SSE-003 - Reloading the catalog lost a live index at the text checkpoint
+
+- Date: 2026-12-04
+- Symptom: after reloading the catalog during reindex, it could remain on the partial status although the worker finished and the document API reported its index as ready.
+- Cause: saving source text transitions the document to partial with semantic_index_pending while the same job continues. The catalog recognized only processing as a live document status.
+- Fix: recognize that exact partial checkpoint as active in the catalog lookup, status watchers and legacy list refresh. Match the job to the current document revision and stop tracking a settled partial result.
+- Verification: desktop DEV reproduced the missing final catalog refresh during reindex even though the worker persisted a final ready index. The local regression covers the intermediate and settled partial states.
+- Prevention: exercise reload while the worker is between the text checkpoint and the final vector commit.

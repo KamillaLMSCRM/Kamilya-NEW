@@ -523,7 +523,11 @@ async def list_catalog(
         processing = [
             (str(document.id), str(document.index_revision))
             for document, *_ in page_rows
-            if document.index_status == "processing" and document.lifecycle_status == "active"
+            if document.lifecycle_status == "active"
+            and (
+                document.index_status == "processing"
+                or (document.index_status == "partial" and document.index_error_code == "semantic_index_pending")
+            )
         ]
         if processing:
             document_id = AIJob.params["document_id"].as_string()

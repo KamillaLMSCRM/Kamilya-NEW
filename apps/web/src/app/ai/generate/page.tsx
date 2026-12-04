@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import { coursePublicationError } from '@/lib/coursePublicationError';
 import { DOCUMENT_UPLOAD_ACCEPT, documentUploadFile } from '@/lib/documentUpload';
 import {
+  isDocumentIndexing,
   type DocumentCatalogResponse,
   type DocumentIndexStatus,
   getDuplicateDocumentConflict,
@@ -66,6 +67,7 @@ interface Document {
   summary_ready?: boolean;
   index_status: DocumentIndexStatus;
   index_job_id?: string | null;
+  index_in_progress?: boolean;
 }
 
 type DocumentResponse = Omit<Document, 'index_status'> & {
@@ -547,6 +549,7 @@ export default function AIGeneratePage() {
         short_summary: document.description || null,
         summary_ready: false,
         index_status: document.index.status,
+        index_in_progress: isDocumentIndexing(document.index),
         index_job_id: document.index.job_id,
       }));
       for (const row of rows) {
@@ -562,7 +565,7 @@ export default function AIGeneratePage() {
   const indexJobs = new Map<string, string>();
   if (step === 'documents') {
     for (const document of documents) {
-      if (document.index_status === 'processing' && document.index_job_id) {
+      if (document.index_in_progress && document.index_job_id) {
         indexJobs.set(document.id, document.index_job_id);
       }
     }
@@ -578,7 +581,7 @@ export default function AIGeneratePage() {
     if (indexJobs.get(documentId) === operation.jobId) watchedIndexJobs.set(documentId, operation.jobId);
   }
   const hasUntrackedIndexing = step === 'documents' && documents.some(
-    (document) => document.index_status === 'processing' && !watchedIndexJobs.has(document.id)
+    (document) => document.index_in_progress && !watchedIndexJobs.has(document.id)
   );
 
   useEffect(() => {
@@ -1501,7 +1504,7 @@ export default function AIGeneratePage() {
                 const isSelected = selectedDocIds.includes(doc.id);
                 const indexJobId = watchedIndexJobs.get(doc.id);
                 const indexProgress = indexJobId ? documentIndexProgress[indexJobId] : undefined;
-                const hasExactIndexProgress = doc.index_status === 'processing'
+                const hasExactIndexProgress = doc.index_in_progress
                   && Number.isInteger(indexProgress?.current)
                   && Number.isInteger(indexProgress?.total)
                   && (indexProgress?.current ?? -1) >= 0

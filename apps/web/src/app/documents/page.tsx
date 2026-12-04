@@ -48,6 +48,7 @@ import { WorkspacePage, WorkspacePageHeader, WorkspacePanel, WorkspaceToolbar } 
 import {
   documentDeleteError,
   getDuplicateDocumentConflict,
+  isDocumentIndexing,
   type DocumentCatalogItem,
   type DocumentCatalogResponse,
   type DocumentCategory,
@@ -224,10 +225,10 @@ function ScopedDocumentsPage() {
   }, [youtubeEnabled]);
 
   const indexingRows = documents
-    .filter((item) => item.index.status === 'processing' && item.index.job_id
+    .filter((item) => isDocumentIndexing(item.index) && item.index.job_id
       && item.index.job_id !== backgroundOperation?.jobId)
     .slice(0, Math.max(0, DOCUMENT_INDEX_STREAM_LIMIT - Number(backgroundOperation?.watching ?? false)));
-  const hasUntrackedIndexing = documents.some((item) => item.index.status === 'processing'
+  const hasUntrackedIndexing = documents.some((item) => isDocumentIndexing(item.index)
     && !indexingRows.includes(item)
     && !(backgroundOperation?.watching && backgroundOperation.streaming
       && item.index.job_id === backgroundOperation.jobId));

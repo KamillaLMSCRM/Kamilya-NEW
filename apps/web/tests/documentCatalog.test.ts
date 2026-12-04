@@ -1,6 +1,7 @@
 import {
   documentDeleteError,
   getDuplicateDocumentConflict,
+  isDocumentIndexing,
   isDocumentSelectable,
   type DocumentCatalogItem,
 } from '@/lib/documentCatalog';
@@ -88,4 +89,12 @@ describe('document catalog UI contract', () => {
       version: 2,
     });
   });
+});
+
+
+it('keeps tracking indexing after saving text and stops for a settled partial index', () => {
+  expect(isDocumentIndexing({ status: 'processing' })).toBe(true);
+  expect(isDocumentIndexing({ status: 'partial', error_code: 'semantic_index_pending' })).toBe(true);
+  expect(isDocumentIndexing({ status: 'partial', error_code: 'embedding_providers_unavailable' })).toBe(false);
+  expect(isDocumentIndexing({ status: 'ready' })).toBe(false);
 });
