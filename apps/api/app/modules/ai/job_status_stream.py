@@ -100,7 +100,8 @@ class JobStatusUpdates:
             await asyncio.sleep(2)
 
     async def snapshot(
-        self, token: str, job_id: str, read: Callable[[], Awaitable[AIJobResponse]],
+        self, token: str, job_id: str, read: Callable[[], Awaitable[AIJobResponse]], *,
+        opening: bool = False,
     ) -> AIJobResponse:
         # Only identical authenticated credentials may share a simultaneous read.
         key = (sha256(token.encode()).digest(), job_id, self.generation)
@@ -109,6 +110,8 @@ class JobStatusUpdates:
             async def load() -> AIJobResponse:
                 try:
                     async with asyncio.timeout(5):
+                        if opening:
+                            await asyncio.sleep(COALESCE_SECONDS)
                         return await read()
                 finally:
                     self.in_flight.pop(key, None)

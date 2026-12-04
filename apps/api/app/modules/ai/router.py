@@ -900,7 +900,10 @@ async def job_status_events(
             return current
 
     generation_at_read = updates.generation
-    initial = await updates.snapshot(credentials.credentials, job_id, read)
+    try:
+        initial = await updates.snapshot(credentials.credentials, job_id, read, opening=True)
+    except TimeoutError:
+        raise HTTPException(503, "Job status stream unavailable") from None
 
     async def stream() -> AsyncIterator[str]:
         previous: str | None = None
