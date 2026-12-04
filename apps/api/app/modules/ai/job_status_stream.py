@@ -84,6 +84,8 @@ class JobStatusUpdates:
                     async with asyncio.timeout(3):
                         lease = await stack.enter_async_context(self.engine.connect())
                         driver = (await lease.get_raw_connection()).driver_connection
+                        if driver is None:
+                            raise RuntimeError("PostgreSQL notification connection unavailable")
                         await driver.execute("SET application_name = 'kamilya-job-status-sse'")
                         if not await driver.fetchval(TRIGGER_CHECK):
                             raise RuntimeError("Job status notification trigger unavailable")
