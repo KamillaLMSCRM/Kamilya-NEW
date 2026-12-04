@@ -148,6 +148,13 @@ def test_source_review_stream_keeps_previous_release_compatible():
     assert manifest.migration.rollback_compatible
 
 
+def test_operation_status_stream_keeps_0198_without_migration():
+    manifest = versioned_manifest("0.11.184", release_sha=NEW_SHA, image=NEW_IMAGE,
+                                  previous_release_sha=OLD_SHA, previous_image=OLD_IMAGE)
+    assert manifest.correction_revisions == ("0198", "0198")
+    assert manifest.migration.mode == "no-migration"
+
+
 @pytest.mark.parametrize('flags', [True, False])
 def test_version71_epoch_is_exact_even_with_features_disabled(flags):
     data = epoch_manifest('0.11.71', migration=True, flags=flags)

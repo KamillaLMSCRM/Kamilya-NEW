@@ -147,20 +147,9 @@ describe('/ai/generate job workflow parity', () => {
       throw new Error(`Unexpected GET ${url}`);
     });
 
-    const jobInterval = vi.spyOn(window, 'setInterval');
     render(<AIGeneratePage />);
     expect(await screen.findByText('Прогресс генерации')).toBeInTheDocument();
-    let intervalCallback: (() => void) | undefined;
-    await waitFor(() => {
-      intervalCallback = jobInterval.mock.calls.find((call) => call[1] === 3000)?.[0] as (() => void) | undefined;
-      expect(intervalCallback).toBeDefined();
-    });
-    await act(async () => {
-      intervalCallback!();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    fireEvent.click(await screen.findByRole('button', { expanded: false }));
+    fireEvent.click(await screen.findByRole('button', { expanded: false }, { timeout: 4500 }));
     await screen.findByText('Полный урок');
     fireEvent.click(await screen.findByRole('button', { name: 'Редактировать' }));
 
@@ -174,7 +163,6 @@ describe('/ai/generate job workflow parity', () => {
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/v1/lessons/lesson-full', {
       title: 'Полный урок', content: fullContent,
     }));
-    jobInterval.mockRestore();
   });
 
   it.each([
@@ -372,7 +360,6 @@ describe('/ai/generate job workflow parity', () => {
       return { data: {} } as any;
     });
 
-    const jobInterval = vi.spyOn(window, 'setInterval');
     const { container } = render(<AIGeneratePage />);
     const input = container.querySelector('input[type="file"]');
     expect(input).not.toBeNull();
@@ -385,21 +372,10 @@ describe('/ai/generate job workflow parity', () => {
     expect(screen.getByText('Осталось примерно: 2 мин')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Индексация документа Правила ИБ' })).toHaveAttribute('aria-valuenow', '38');
 
-    let intervalCallback: (() => void) | undefined;
-    await waitFor(() => {
-      intervalCallback = jobInterval.mock.calls.filter((call) => call[1] === 3000).at(-1)?.[0] as (() => void) | undefined;
-      expect(intervalCallback).toBeDefined();
-    });
-    await act(async () => {
-      intervalCallback!();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    await waitFor(() => expect(indexingJobPolls).toBe(2));
+    await waitFor(() => expect(indexingJobPolls).toBe(2), { timeout: 4500 });
     await waitFor(() => expect(screen.queryByText('Индексация: 3 / 8')).not.toBeInTheDocument());
     expect(indexingJobPolls).toBe(2);
     expect(catalogReads).toBe(3);
-    jobInterval.mockRestore();
   });
 
   it('uses a localized generic fallback instead of exposing backend upload details', async () => {
@@ -463,26 +439,14 @@ describe('/ai/generate job workflow parity', () => {
       return { data: {} } as any;
     });
 
-    const jobInterval = vi.spyOn(window, 'setInterval');
     render(<AIGeneratePage />);
     expect(await screen.findByText('Прогресс генерации')).toBeInTheDocument();
-    let intervalCallback: (() => void) | undefined;
-    await waitFor(() => {
-      intervalCallback = jobInterval.mock.calls.find((call) => call[1] === 3000)?.[0] as (() => void) | undefined;
-      expect(intervalCallback).toBeDefined();
-    });
-    await act(async () => {
-      intervalCallback!();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    fireEvent.click(await screen.findByRole('button', { name: 'Опубликовать курс' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Опубликовать курс' }, { timeout: 4500 }));
 
     await waitFor(() => expect(toastErrorMock).toHaveBeenCalledWith(
       'Не удалось опубликовать курс',
       expect.objectContaining({ description: 'Для курса включено отдельное согласование. Откройте «Согласование» и получите решение рецензента. Если оно не требуется, отключите настройку там.' }),
     ));
-    jobInterval.mockRestore();
   });
 
   it('opens a clean document step instead of restoring a completed review from an earlier visit', async () => {

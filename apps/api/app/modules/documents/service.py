@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import String, and_, cast, exists, func, literal, or_, select, union
+from sqlalchemy import String, and_, cast, exists, func, literal, or_, select, tuple_, union
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -518,6 +518,29 @@ async def list_catalog(
     has_more = len(rows) > filters.limit
     page_rows = rows[: filters.limit]
 
+    index_jobs: dict[tuple[str, str], str] = {}
+    if get_settings().AI_OPERATION_STATUS_SSE_ENABLED:
+        processing = [
+            (str(document.id), str(document.index_revision))
+            for document, *_ in page_rows
+            if document.index_status == "processing" and document.lifecycle_status == "active"
+        ]
+        if processing:
+            document_id = AIJob.params["document_id"].as_string()
+            revision = AIJob.params["revision"].as_string()
+            jobs = await db.execute(
+                select(document_id, revision, AIJob.id)
+                .where(
+                    AIJob.tenant_id == tenant_id,
+                    AIJob.status.in_(("pending", "running")),
+                    AIJob.params["action"].as_string() == "document_reindex",
+                    tuple_(document_id, revision).in_(processing),
+                )
+                .order_by(AIJob.created_at.desc(), AIJob.id.desc())
+            )
+            for source_id, source_revision, job_id in jobs:
+                index_jobs.setdefault((source_id, source_revision), job_id)
+
     items = []
     for document, positions, courses, lessons, active_jobs, latest_flag, creator_first_name, creator_last_name in page_rows:
         usage_summary = None
@@ -547,6 +570,7 @@ async def list_catalog(
                     chunks_indexed=document.index_chunks_indexed,
                     indexed_at=document.indexed_at,
                     revision=document.index_revision,
+                    job_id=index_jobs.get((str(document.id), str(document.index_revision))),
                 ),
                 version=document.version,
                 is_latest=bool(latest_flag),

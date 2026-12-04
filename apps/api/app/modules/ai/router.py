@@ -24,7 +24,7 @@ from app.core.auth import (
     require_tenant_user,
     security,
 )
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.db import async_session_factory, get_db
 from app.core.log_redaction import redact_sensitive_text
 from app.ml_prompts import get_renderer
@@ -475,6 +475,15 @@ def _job_type(job: AIJob) -> str:
     return str(action) if action else "other"
 
 
+_STREAMED_OPERATION_TYPES = frozenset(("document_reindex", "regenerate_lesson", "regenerate_module"))
+
+
+def _job_stream_enabled(settings: Settings, job_type: str) -> bool:
+    if job_type == "course_generation":
+        return settings.AI_JOB_STATUS_SSE_ENABLED
+    return job_type in _STREAMED_OPERATION_TYPES and settings.AI_OPERATION_STATUS_SSE_ENABLED
+
+
 @router.post("/generate-course", response_model=AIJobResponse, status_code=202)
 async def generate_course(
     req: AIGenerateRequest,
@@ -858,8 +867,7 @@ async def get_job(
 
     response = await _job_response(db, job, viewer_id=cast(UUID, user.id))
     response.status_stream_available = (
-        get_settings().AI_JOB_STATUS_SSE_ENABLED and user.tenant_id is not None
-        and response.job_type == "course_generation"
+        user.tenant_id is not None and _job_stream_enabled(get_settings(), response.job_type)
     )
     return response
 
@@ -871,7 +879,7 @@ async def job_status_events(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security)],
 ) -> StreamingResponse:
     settings = get_settings()
-    if not settings.AI_JOB_STATUS_SSE_ENABLED:
+    if not (settings.AI_JOB_STATUS_SSE_ENABLED or settings.AI_OPERATION_STATUS_SSE_ENABLED):
         raise HTTPException(404, "Job status stream unavailable")
     if credentials is None:
         raise HTTPException(401, "Authentication required", headers={"WWW-Authenticate": "Bearer"})
@@ -894,9 +902,21 @@ async def job_status_events(
             await require_ai_job_access(viewer)
             if viewer.tenant_id != tenant_id:
                 raise HTTPException(404, "Job not found")
-            current = await get_job(job_id, session, viewer)
-            if current.job_type != "course_generation":
+            job = await get_ai_job(session, job_id, tenant_id=str(tenant_id))
+            if job is None:
                 raise HTTPException(404, "Job not found")
+            job_type = _job_type(job)
+            if not _job_stream_enabled(settings, job_type):
+                raise HTTPException(404, "Job not found")
+            # The operation panels display progress, without queue ranking.
+            # Preserve queue counts and ETA for the course generation stream.
+            current = await _job_response(
+                session,
+                job,
+                viewer_id=cast(UUID, viewer.id),
+                queue_metadata=None if job_type == "course_generation" else {},
+            )
+            current.status_stream_available = True
             return current
 
     generation_at_read = updates.generation

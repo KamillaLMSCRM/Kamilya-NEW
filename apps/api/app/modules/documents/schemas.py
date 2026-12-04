@@ -42,6 +42,7 @@ class DocumentIndexResponse(BaseModel):
     chunks_indexed: int | None = Field(default=None, ge=0)
     indexed_at: datetime | None = None
     revision: int = Field(gt=0)
+    job_id: str | None = None
 
 
 class DocumentUsageSummary(BaseModel):
@@ -131,6 +132,7 @@ class DocumentDeleteAccepted(BaseModel):
 
 
 class DocumentReindexAccepted(BaseModel):
+    status_stream_available: bool = False
     document_id: UUID
     index_status: Literal["processing"]
     revision: int = Field(gt=0)

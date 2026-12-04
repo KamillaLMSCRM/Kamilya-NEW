@@ -41,6 +41,9 @@ import {
 } from 'lucide-react';
 import { ReviewBadge, CoursePreviewTree } from './components/CoursePreview';
 import { GenerationProgressPanel } from '@/features/ai-generation/GenerationProgressPanel';
+import {
+  DOCUMENT_INDEX_STREAM_LIMIT, isOperationActive, OperationStatusWatcher,
+} from '@/features/ai-generation/operationStatusWatcher';
 import { useGenerationWorkflow } from '@/features/ai-generation/useGenerationWorkflow';
 import { WorkspacePage, WorkspacePanel, WorkspaceToolbar } from '@/features/workspace-design';
 import { SourceReviewChecklist, useSourceReviewStatuses } from '@/features/source-editorial-review/SourceReviewChecklist';
@@ -62,6 +65,7 @@ interface Document {
   short_summary?: string | null;
   summary_ready?: boolean;
   index_status: DocumentIndexStatus;
+  index_job_id?: string | null;
 }
 
 type DocumentResponse = Omit<Document, 'index_status'> & {
@@ -168,11 +172,9 @@ function isTerminalJob(job: AIGenerationJob): boolean {
 }
 
 interface DocumentIndexProgress {
-  jobId: string;
   current: number | null;
   total: number | null;
   estimatedRemainingSeconds: number | null;
-  status: string;
 }
 export default function AIGeneratePage() {
   const { t, tp, lang } = useT();
@@ -239,7 +241,7 @@ export default function AIGeneratePage() {
   const [uploadingFiles, setUploadingFiles] = useState<string[]>([]);
   const [lastUploadedId, setLastUploadedId] = useState<string | null>(null);
   const [documentIndexProgress, setDocumentIndexProgress] = useState<Record<string, DocumentIndexProgress>>({});
-  const documentIndexProgressRef = useRef(documentIndexProgress);
+  const [uploadedIndexJobs, setUploadedIndexJobs] = useState<Record<string, { jobId: string; actor: string }>>({});
   const [uploadError, setUploadError] = useState('');
   const [youtubeImportAvailability, setYoutubeImportAvailability] = useState<'checking' | 'enabled' | 'disabled'>('checking');
   const [duplicateDocument, setDuplicateDocument] = useState<{
@@ -402,6 +404,8 @@ export default function AIGeneratePage() {
     target_kind: 'module' | 'lesson';
     target_id: string;
     job_id: string;
+    course_id: string;
+    actor: string;
     progress: number;
     stage: string;
   } | null>(null);
@@ -421,16 +425,6 @@ export default function AIGeneratePage() {
   const [loadingLessonId, setLoadingLessonId] = useState<string | null>(null);
   const [editLessonError, setEditLessonError] = useState<{ lessonId: string; message: string } | null>(null);
   const editLessonRequestRef = useRef(0);
-
-  const documentIndexJobKey = Object.entries(documentIndexProgress)
-    .filter(([, progress]) => progress.status === 'pending' || progress.status === 'running')
-    .map(([documentId, progress]) => `${documentId}:${progress.jobId}`)
-    .sort()
-    .join('|');
-
-  useEffect(() => {
-    documentIndexProgressRef.current = documentIndexProgress;
-  }, [documentIndexProgress]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -553,6 +547,7 @@ export default function AIGeneratePage() {
         short_summary: document.description || null,
         summary_ready: false,
         index_status: document.index.status,
+        index_job_id: document.index.job_id,
       }));
       for (const row of rows) {
         if (chosenDocuments.current.has(row.id)) chosenDocuments.current.set(row.id, row);
@@ -564,8 +559,26 @@ export default function AIGeneratePage() {
     }
   }, [catalogSearch, t]);
 
-  const hasProcessingDocuments = documents.some(
-    (document) => document.index_status === 'processing'
+  const indexJobs = new Map<string, string>();
+  if (step === 'documents') {
+    for (const document of documents) {
+      if (document.index_status === 'processing' && document.index_job_id) {
+        indexJobs.set(document.id, document.index_job_id);
+      }
+    }
+    for (const [documentId, operation] of Object.entries(uploadedIndexJobs)) {
+      if (operation.actor === actorSignature && !indexJobs.has(documentId)) {
+        indexJobs.set(documentId, operation.jobId);
+      }
+    }
+  }
+  const streamedIndexJobs = [...indexJobs].slice(0, DOCUMENT_INDEX_STREAM_LIMIT);
+  const watchedIndexJobs = new Map(streamedIndexJobs);
+  for (const [documentId, operation] of Object.entries(uploadedIndexJobs)) {
+    if (indexJobs.get(documentId) === operation.jobId) watchedIndexJobs.set(documentId, operation.jobId);
+  }
+  const hasUntrackedIndexing = step === 'documents' && documents.some(
+    (document) => document.index_status === 'processing' && !watchedIndexJobs.has(document.id)
   );
 
   useEffect(() => {
@@ -617,10 +630,10 @@ export default function AIGeneratePage() {
   }, [actorSignature, hasAccessToken, userId, tenantId, handoffRetry]);
 
   useEffect(() => {
-    if (!hasProcessingDocuments) return;
+    if (!hasUntrackedIndexing) return;
     const timer = window.setInterval(() => void fetchDocuments(), 3000);
     return () => window.clearInterval(timer);
-  }, [fetchDocuments, hasProcessingDocuments]);
+  }, [fetchDocuments, hasUntrackedIndexing]);
 
   const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
@@ -659,17 +672,9 @@ export default function AIGeneratePage() {
         setSelectedDocIds(current => current.includes(uploaded.id) || current.length >= MAX_SELECTED_DOCUMENTS
           ? current : [...current, uploaded.id]);
       }
-      if (uploaded.id && uploaded.indexing_job_id) {
-        setDocumentIndexProgress((progress) => ({
-          ...progress,
-          [uploaded.id]: {
-            jobId: uploaded.indexing_job_id!,
-            current: null,
-            total: null,
-            estimatedRemainingSeconds: null,
-            status: 'pending',
-          },
-        }));
+      const jobId = uploaded.indexing_job_id;
+      if (uploaded.id && jobId) {
+        setUploadedIndexJobs((jobs) => ({ ...jobs, [uploaded.id]: { jobId, actor: requestActor } }));
       }
       await fetchDocuments();
     } catch (e) {
@@ -690,70 +695,40 @@ export default function AIGeneratePage() {
     }
   }, [fetchDocuments, t]);
 
-  useEffect(() => {
-    const entries = Object.entries(documentIndexProgressRef.current).filter(([, progress]) => (
-      progress.status === 'pending' || progress.status === 'running'
-    ));
-    if (entries.length === 0) return;
+  const refreshIndexedDocument = (documentId: string, jobId: string) => {
+    setUploadedIndexJobs((current) => {
+      if (current[documentId]?.jobId !== jobId) return current;
+      const next = { ...current };
+      delete next[documentId];
+      return next;
+    });
+    setDocumentIndexProgress((current) => {
+      if (!(jobId in current)) return current;
+      const next = { ...current };
+      delete next[jobId];
+      return next;
+    });
+    setDocuments((items) => items.map((item) => (
+      item.id === documentId && item.index_job_id === jobId ? { ...item, index_job_id: null } : item
+    )));
+    void fetchDocuments();
+  };
 
-    let cancelled = false;
-    const poll = async () => {
-      const updates = await Promise.all(entries.map(async ([documentId, progress]) => {
-        try {
-          const response = await api.get<AIGenerationJob>(`/v1/ai/jobs/${progress.jobId}`);
-          const job = response.data;
-          return [documentId, job] as const;
-        } catch {
-          return null;
-        }
-      }));
-      if (cancelled) return;
-      setDocumentIndexProgress((current) => {
-        const next = { ...current };
-        let changed = false;
-        for (const update of updates) {
-          if (!update) continue;
-          const [documentId, job] = update;
-          const previous = current[documentId];
-          if (['completed', 'failed', 'cancelled', 'interrupted'].includes(job.status)) {
-            if (previous) {
-              delete next[documentId];
-              changed = true;
-            }
-            continue;
-          }
-          const value: DocumentIndexProgress = {
-            ...previous,
-            current: Number.isInteger(job.progress_current) ? job.progress_current ?? null : previous?.current ?? null,
-            total: Number.isInteger(job.progress_total) ? job.progress_total ?? null : previous?.total ?? null,
-            estimatedRemainingSeconds: Number.isInteger(job.estimated_remaining_seconds)
-              ? job.estimated_remaining_seconds ?? null
-              : previous?.estimatedRemainingSeconds ?? null,
-            status: job.status,
-          };
-          if (!previous
-            || previous.current !== value.current
-            || previous.total !== value.total
-            || previous.estimatedRemainingSeconds !== value.estimatedRemainingSeconds
-            || previous.status !== value.status) {
-            next[documentId] = value;
-            changed = true;
-          }
-        }
-        return changed ? next : current;
-      });
-      if (!cancelled && updates.some((update) => update && ['completed', 'failed', 'cancelled', 'interrupted'].includes(update[1].status))) {
-        void fetchDocuments();
-      }
-    };
-
-    void poll();
-    const timer = window.setInterval(() => void poll(), 3000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [documentIndexJobKey, fetchDocuments]);
+  const updateIndexProgress = (documentId: string, job: AIGenerationJob) => {
+    if (!isOperationActive(job)) {
+      refreshIndexedDocument(documentId, job.id);
+      return;
+    }
+    setDocumentIndexProgress((current) => ({
+      ...current,
+      [job.id]: {
+        current: job.progress_current ?? current[job.id]?.current ?? null,
+        total: job.progress_total ?? current[job.id]?.total ?? null,
+        estimatedRemainingSeconds: job.estimated_remaining_seconds
+          ?? current[job.id]?.estimatedRemainingSeconds ?? null,
+      },
+    }));
+  };
 
   const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -1133,7 +1108,9 @@ export default function AIGeneratePage() {
   };
 
   const submitRegenerate = async () => {
-    if (!regenDialog.target_id) return;
+    const courseId = currentJob?.course_id;
+    if (!regenDialog.target_id || !courseId) return;
+    const actor = actorSignature;
     setReviewSubmitting(true); // reuse busy flag
     try {
       const url = regenDialog.kind === 'module'
@@ -1142,8 +1119,11 @@ export default function AIGeneratePage() {
       const body = regenDialog.kind === 'module'
         ? { guidance: regenDialog.guidance.trim(), language: 'ru' }
         : { guidance: regenDialog.guidance.trim(), regenerate_quiz: regenDialog.regenerate_quiz };
-      const res = await api.post(url, body);
+      const res = await api.post<AIGenerationJob>(url, body);
+      if (actorSignatureRef.current !== actor || !generationPageMountedRef.current) return;
       setRegenJob({
+        actor,
+        course_id: courseId,
         target_kind: regenDialog.kind,
         target_id: regenDialog.target_id,
         job_id: res.data.id,
@@ -1159,37 +1139,23 @@ export default function AIGeneratePage() {
     }
   };
 
-  // Poll regen job every 2s. On completion, refresh preview.
-  useEffect(() => {
-    if (!regenJob) return;
-    let cancelled = false;
-    const interval = setInterval(async () => {
-      if (cancelled) return;
-      try {
-        const res = await api.get(`/v1/ai/jobs/${regenJob.job_id}`);
-        if (res.data.status === 'completed') {
-          if (cancelled) return;
-          setRegenJob(null);
-          if (currentJob?.course_id) {
-            await loadCoursePreview(currentJob.course_id);
-          }
-        } else if (res.data.status === 'failed' || res.data.status === 'cancelled') {
-          if (cancelled) return;
-          alert(t('aiGeneration.errors.regenerate'));
-          setRegenJob(null);
-        } else {
-          setRegenJob((j) => j ? { ...j, progress: res.data.progress, stage: res.data.stage } : j);
-        }
-      } catch {
-        // network blip — keep polling
-      }
-    }, 2000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [regenJob?.job_id, currentJob?.course_id]);
+  const visibleRegenJob = regenJob?.actor === actorSignature && regenJob.course_id === currentJob?.course_id
+    ? regenJob : null;
+
+  const updateRegeneration = (job: AIGenerationJob) => {
+    if (!visibleRegenJob || visibleRegenJob.job_id !== job.id) return;
+    if (isOperationActive(job)) {
+      setRegenJob((current) => current?.job_id === job.id
+        ? { ...current, progress: job.progress, stage: job.stage } : current);
+      return;
+    }
+    setRegenJob(null);
+    if (job.status === 'completed') {
+      void loadCoursePreview(visibleRegenJob.course_id);
+    } else {
+      toast.error(t('aiGeneration.errors.regenerate'), { description: job.message || undefined });
+    }
+  };
 
   // ── Inline edit (Phase 5) ──
   const startEditLesson = async (lessonId: string) => {
@@ -1249,6 +1215,28 @@ export default function AIGeneratePage() {
 
   return (
     <WorkspacePage id="ai-generation" className="mx-auto max-w-7xl" title={t('ai.title')} icon={<Layers3 />}>
+      {[...watchedIndexJobs].map(([documentId, jobId], index) => (
+        <OperationStatusWatcher
+          key={actorSignature + ':' + jobId}
+          jobId={jobId}
+          preferStream={index < DOCUMENT_INDEX_STREAM_LIMIT ? undefined : false}
+          pollMs={3000}
+          onStatus={(job) => updateIndexProgress(documentId, job)}
+          onUnavailable={() => refreshIndexedDocument(documentId, jobId)}
+        />
+      ))}
+      {visibleRegenJob && (
+        <OperationStatusWatcher
+          key={actorSignature + ':' + visibleRegenJob.job_id}
+          jobId={visibleRegenJob.job_id}
+          pollMs={2000}
+          onStatus={updateRegeneration}
+          onUnavailable={() => {
+            setRegenJob(null);
+            toast.error(t('aiGeneration.errors.regenerate'));
+          }}
+        />
+      )}
 
       {/* Step indicator */}
       <WorkspaceToolbar className="grid grid-cols-3 items-center gap-2 sm:gap-4">
@@ -1509,7 +1497,8 @@ export default function AIGeneratePage() {
                 // not embedding availability, determines admission on the server.
                 const isReady = true;
                 const isSelected = selectedDocIds.includes(doc.id);
-                const indexProgress = documentIndexProgress[doc.id];
+                const indexJobId = watchedIndexJobs.get(doc.id);
+                const indexProgress = indexJobId ? documentIndexProgress[indexJobId] : undefined;
                 const hasExactIndexProgress = doc.index_status === 'processing'
                   && Number.isInteger(indexProgress?.current)
                   && Number.isInteger(indexProgress?.total)
@@ -2024,7 +2013,7 @@ export default function AIGeneratePage() {
                 onEditLesson={startEditLesson}
                 loadingLessonId={loadingLessonId}
                 editLessonError={editLessonError}
-                busyTargetId={regenJob?.target_id ?? null}
+                busyTargetId={visibleRegenJob?.target_id ?? null}
                 editingLessonId={editingLessonId}
                 editForm={editForm}
                 editSaving={editSaving}
@@ -2401,22 +2390,22 @@ export default function AIGeneratePage() {
       )}
 
       {/* Regenerate progress banner (inline, while running) */}
-      {regenJob && (
+      {visibleRegenJob && (
         <div className="fixed bottom-4 right-4 z-30 max-w-sm rounded-2xl border border-warning/30 bg-card shadow-card-lg p-4 space-y-2" role="status" aria-live="polite">
           <div className="flex items-center gap-2">
             <Loader2 className="h-4 w-4 animate-spin text-warning" />
             <span className="text-sm font-medium text-foreground">
-               {t('aiGeneration.regenerateDialog.progress', { kind: regenJob.target_kind === 'module' ? t('aiGeneration.regenerateDialog.module') : t('aiGeneration.regenerateDialog.lesson') })}
+               {t('aiGeneration.regenerateDialog.progress', { kind: visibleRegenJob.target_kind === 'module' ? t('aiGeneration.regenerateDialog.module') : t('aiGeneration.regenerateDialog.lesson') })}
             </span>
           </div>
           <div className="h-2 bg-muted rounded overflow-hidden">
             <div
               className="h-2 bg-warning rounded transition-all"
-              style={{ width: `${regenJob.progress || 5}%` }}
+              style={{ width: `${visibleRegenJob.progress || 5}%` }}
             />
           </div>
           <div className="text-[11px] text-muted-foreground">
-             {regenJob.stage} · {regenJob.progress}%
+             {visibleRegenJob.stage} · {visibleRegenJob.progress}%
           </div>
         </div>
       )}

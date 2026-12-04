@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import require_role, require_tenant_user
+from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.storage import get_storage, put_file_async
 from app.models.ai_job import AIJob
@@ -424,6 +425,7 @@ async def reindex_document(
     )
     if active_job:
         return DocumentReindexAccepted(
+            status_stream_available=get_settings().AI_OPERATION_STATUS_SSE_ENABLED,
             document_id=document_id,
             index_status="processing",
             revision=int((active_job.params or {}).get("revision", document.index_revision)),
@@ -518,6 +520,7 @@ async def reindex_document(
         ) from exc
 
     return DocumentReindexAccepted(
+        status_stream_available=get_settings().AI_OPERATION_STATUS_SSE_ENABLED,
         document_id=document_id,
         index_status="processing",
         revision=revision,

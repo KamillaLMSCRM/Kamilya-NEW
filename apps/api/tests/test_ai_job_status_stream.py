@@ -110,7 +110,7 @@ async def test_stream_denies_before_registering(monkeypatch, enabled, authentica
         assert tenant_id == "f8106567-5cf7-4b81-a9ca-051e946a5071"
         return None
 
-    monkeypatch.setattr(ai_router_module, "get_settings", lambda: SimpleNamespace(AI_JOB_STATUS_SSE_ENABLED=enabled))
+    monkeypatch.setattr(ai_router_module, "get_settings", lambda: SimpleNamespace(AI_JOB_STATUS_SSE_ENABLED=enabled, AI_OPERATION_STATUS_SSE_ENABLED=False))
     monkeypatch.setattr(ai_router_module, "async_session_factory", session_factory)
     monkeypatch.setattr(ai_router_module, "decode_token", lambda _: {"type": "access", "tenant_id": str(tenant_id)})
     monkeypatch.setattr(ai_router_module, "get_current_user", get_user)
@@ -145,3 +145,19 @@ async def test_review_stream_route_does_not_inherit_document_session(monkeypatch
         result = await client.get("/api/v1/documents/7a49abef-b29b-44aa-9c21-4ad907672101/editorial-review/events")
     assert result.status_code == 404
     assert result.json()["message"].endswith("Review status stream unavailable")
+
+
+@pytest.mark.parametrize("job_type", [
+    "document_reindex", "regenerate_lesson", "regenerate_module", "course_generation",
+    "document_delete", "document_hash_backfill", "other",
+])
+@pytest.mark.parametrize(("generation", "operations"), [(False, False), (True, False), (False, True), (True, True)])
+def test_job_type_stream_flags_are_independent(job_type, generation, operations):
+    settings = SimpleNamespace(AI_JOB_STATUS_SSE_ENABLED=generation, AI_OPERATION_STATUS_SSE_ENABLED=operations)
+    expected = {
+        "course_generation": generation,
+        "document_reindex": operations,
+        "regenerate_lesson": operations,
+        "regenerate_module": operations,
+    }
+    assert ai_router_module._job_stream_enabled(settings, job_type) is expected.get(job_type, False)

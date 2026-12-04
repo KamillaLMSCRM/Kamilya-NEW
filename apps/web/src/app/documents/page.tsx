@@ -33,6 +33,10 @@ import {
 } from '@/components/ui/AsyncOperationStatus';
 import { useT } from '@/i18n/useT';
 import { api } from '@/lib/api';
+import type { AIGenerationJob } from '@/lib/aiGenerationJobs';
+import {
+  DOCUMENT_INDEX_STREAM_LIMIT, isOperationActive, OperationStatusWatcher,
+} from '@/features/ai-generation/operationStatusWatcher';
 import { documentProcessingErrorMessage } from '@/lib/documentProcessingErrors';
 import { DOCUMENT_UPLOAD_ACCEPT, documentUploadFile } from '@/lib/documentUpload';
 import { useDebounce } from '@/lib/useDebounce';
@@ -65,6 +69,9 @@ const formatDocumentDateTime = (value: string) => {
 };
 
 interface DocumentBackgroundOperation {
+  streaming: boolean;
+  watching: boolean;
+  observation: number;
   document: DocumentCatalogItem;
   jobId: string;
   job: AsyncOperation;
@@ -121,7 +128,6 @@ function ScopedDocumentsPage() {
   const uploadTriggerRef = useRef<HTMLButtonElement>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  const pollingJobRef = useRef<string | null>(null);
   const [documents, setDocuments] = useState<DocumentCatalogItem[]>([]);
   const inspectedDocument = sourceInspection?.scope === inspectionScope ? documents.find((item) => item.id === sourceInspection.documentId) : null;
   const [loading, setLoading] = useState(true);
@@ -217,15 +223,20 @@ function ScopedDocumentsPage() {
     if (requestedImport === 'youtube') setShowYoutubeImport(true);
   }, [youtubeEnabled]);
 
-  const hasProcessingDocuments = documents.some(
-    (document) => document.index.status === 'processing'
-  );
+  const indexingRows = documents
+    .filter((item) => item.index.status === 'processing' && item.index.job_id
+      && item.index.job_id !== backgroundOperation?.jobId)
+    .slice(0, Math.max(0, DOCUMENT_INDEX_STREAM_LIMIT - Number(backgroundOperation?.watching ?? false)));
+  const hasUntrackedIndexing = documents.some((item) => item.index.status === 'processing'
+    && !indexingRows.includes(item)
+    && !(backgroundOperation?.watching && backgroundOperation.streaming
+      && item.index.job_id === backgroundOperation.jobId));
 
   useEffect(() => {
-    if (!hasProcessingDocuments) return;
+    if (!hasUntrackedIndexing) return;
     const timer = window.setInterval(() => void fetchDocuments(), 10_000);
     return () => window.clearInterval(timer);
-  }, [fetchDocuments, hasProcessingDocuments]);
+  }, [fetchDocuments, hasUntrackedIndexing]);
 
   const resetUpload = () => {
     setShowUpload(false);
@@ -357,51 +368,27 @@ function ScopedDocumentsPage() {
     }
   };
 
-  const pollDocumentJob = async (
-    jobId: string,
-    document: DocumentCatalogItem,
-    successMessage: string,
-  ) => {
-    if (pollingJobRef.current === jobId) return;
-    pollingJobRef.current = jobId;
-    try {
-      let delayMs = 5_000;
-      for (let attempt = 0; attempt < 720; attempt += 1) {
-        await new Promise((resolve) => window.setTimeout(resolve, delayMs));
-        delayMs = 5_000;
-        try {
-          const response = await api.get(`/v1/ai/jobs/${jobId}`);
-          setBackgroundOperation({ document, jobId, job: response.data });
-          if (response.data.status === 'completed') {
-            toast.success(successMessage);
-            await fetchDocuments();
-            return;
-          }
-          if (['failed', 'cancelled'].includes(response.data.status)) {
-            toast.error(t('documents.backgroundJobFailed'), {
-              description: response.data.message || t('documents.retry'),
-            });
-            await fetchDocuments();
-            return;
-          }
-        } catch (error: any) {
-          if (error?.response?.status === 429) {
-            const retryAfter = Number.parseInt(
-              String(error?.response?.headers?.['retry-after'] || ''),
-              10,
-            );
-            delayMs = Number.isFinite(retryAfter)
-              ? Math.min(Math.max(retryAfter, 5), 120) * 1000
-              : 15_000;
-            continue;
-          }
-          console.error('Document job polling failed', error);
-        }
-      }
-      await fetchDocuments();
-    } finally {
-      if (pollingJobRef.current === jobId) pollingJobRef.current = null;
+  const refreshIndex = (documentId: string, jobId: string) => {
+    setDocuments((items) => items.map((item) => (
+      item.id === documentId && item.index.job_id === jobId
+        ? { ...item, index: { ...item.index, job_id: null } } : item
+    )));
+    void fetchDocuments();
+  };
+
+  const updateBackgroundOperation = (operation: DocumentBackgroundOperation, job: AIGenerationJob) => {
+    const watching = isOperationActive(job);
+    setBackgroundOperation((current) => current?.jobId === operation.jobId
+      ? { ...current, job, watching } : current);
+    if (watching) return;
+    if (job.status === 'completed') {
+      toast.success(t('documents.reindexCompleted'));
+    } else {
+      toast.error(t('documents.backgroundJobFailed'), {
+        description: job.message || t('documents.retry'),
+      });
     }
+    refreshIndex(operation.document.id, operation.jobId);
   };
 
   const handleReindex = async (document: DocumentCatalogItem) => {
@@ -418,6 +405,7 @@ function ScopedDocumentsPage() {
                 ...item.index,
                 status: 'processing',
                 revision: response.data.revision || item.index.revision,
+                job_id: response.data.status_stream_available ? response.data.job_id : null,
                 error_code: null,
                 message: null,
               },
@@ -428,6 +416,9 @@ function ScopedDocumentsPage() {
       setBackgroundOperation({
         document,
         jobId: response.data.job_id,
+        streaming: response.data.status_stream_available === true,
+        watching: true,
+        observation: 0,
         job: {
           status: 'pending',
           stage: 'queued',
@@ -438,7 +429,6 @@ function ScopedDocumentsPage() {
         },
       });
       toast.success(t('documents.reindexStarted'), { description: document.title });
-      void pollDocumentJob(response.data.job_id, document, t('documents.reindexCompleted'));
     } catch (error) {
       toast.error(t('documents.reindexFailed'), {
         description: documentDeleteError(
@@ -455,11 +445,8 @@ function ScopedDocumentsPage() {
     if (!backgroundOperation) return;
     const state = resolveAsyncOperationState(backgroundOperation.job);
     if (state === 'stalled') {
-      void pollDocumentJob(
-        backgroundOperation.jobId,
-        backgroundOperation.document,
-        t('documents.reindexCompleted'),
-      );
+      setBackgroundOperation((current) => current && !current.watching
+        ? { ...current, watching: true, observation: current.observation + 1 } : current);
       return;
     }
     void handleReindex(backgroundOperation.document);
@@ -598,6 +585,33 @@ function ScopedDocumentsPage() {
         />
       )}
 
+      {indexingRows.map((item) => (
+        <OperationStatusWatcher
+          key={item.index.job_id}
+          jobId={item.index.job_id!}
+          preferStream
+          pollMs={10000}
+          onStatus={(job) => {
+            if (!isOperationActive(job)) refreshIndex(item.id, job.id);
+          }}
+          onUnavailable={() => refreshIndex(item.id, item.index.job_id!)}
+        />
+      ))}
+      {backgroundOperation?.watching && (
+        <OperationStatusWatcher
+          key={backgroundOperation.jobId + ':' + backgroundOperation.observation}
+          jobId={backgroundOperation.jobId}
+          preferStream={backgroundOperation.streaming}
+          pollMs={5000}
+          onStatus={(job) => updateBackgroundOperation(backgroundOperation, job)}
+          onUnavailable={() => {
+            setBackgroundOperation((current) => current?.jobId === backgroundOperation.jobId
+              ? { ...current, watching: false } : current);
+            toast.error(t('documents.backgroundJobFailed'));
+            refreshIndex(backgroundOperation.document.id, backgroundOperation.jobId);
+          }}
+        />
+      )}
       {backgroundOperation && (
         <AsyncOperationStatus
           operation={displayedBackgroundJob || backgroundOperation.job}

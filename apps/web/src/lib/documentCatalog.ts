@@ -19,6 +19,7 @@ export interface DocumentCatalogItem {
     chunks_indexed: number | null;
     indexed_at: string | null;
     revision: number;
+    job_id?: string | null;
   };
   version: number;
   is_latest: boolean;
@@ -39,6 +40,7 @@ export interface DocumentCatalogItem {
 }
 
 export interface DocumentJobAccepted {
+  status_stream_available?: boolean;
   document_id: string;
   job_id: string;
   status_url: string;
