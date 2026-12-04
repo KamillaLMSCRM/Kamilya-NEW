@@ -275,6 +275,7 @@ def review_view(doc: Document, rows: Sequence[Event], state: ReviewState, receip
         rows, str(doc.content_sha256), retryable_text[2].payload["preparation"])
     return {"document_id": doc.id, "title": doc.title, "document_version": doc.version,
             "revision": state.revision, "status": latest_status(rows),
+            "status_stream_available": get_settings().SOURCE_REVIEW_STATUS_SSE_ENABLED,
             "requires_retry_acknowledgement": requires_retry_acknowledgement(rows) or can_acknowledge_text,
             "retry_blocked_unknown_visual": retry_blocked_unknown_visual(rows),
             "continuation_pending": recovery is not None or continuation_pending(rows, str(doc.content_sha256)),

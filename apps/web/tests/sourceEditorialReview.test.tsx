@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SourceEditorialReview from '@/features/source-editorial-review/SourceEditorialReview';
 import type { SourceReview } from '@/features/source-editorial-review/contract';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), role: 'methodologist', epoch: 1,
+const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), stream: vi.fn(), role: 'methodologist', epoch: 1,
   tenant: 'test-tenant', approval: undefined as string | undefined }));
 const id = '3021ee52-3387-46b2-a6c4-a7bd36136ffa';
 const approval = 'b5b93138-cf8e-4e06-a87b-278e21efe8e2';
 vi.mock('next/navigation', () => ({ useParams: () => ({ id, approvalId: mocks.approval }) }));
 vi.mock('@/lib/api', () => ({ api: { get: mocks.get, post: mocks.post } }));
+vi.mock('@/lib/statusEventStream', () => ({ readStatusEventStream: mocks.stream }));
 vi.mock('@/i18n/useT', () => ({ useT: () => ({ lang: 'ru' }) }));
 vi.mock('@/store/authStore', () => ({
   useAuthStore: (select: (state: { sessionEpoch: number; user: { role: string; user_id: string; tenant_id: string } }) => unknown) =>
@@ -34,6 +35,42 @@ describe('source editorial review', () => {
     mocks.epoch = 1;
     mocks.tenant = 'test-tenant';
     mocks.approval = undefined;
+  });
+
+  it('loads a saved result through REST when the stream drops, without sending a command', async () => {
+    const result = { ...fixture(), revision: 20, status_stream_available: true };
+    mocks.get.mockResolvedValueOnce({ data: { ...result, status: 'running', revision: 3 } })
+      .mockResolvedValueOnce({ data: { document_id: id, revision: 20, status: 'in_review',
+        document_version: 1, status_stream_available: true } }).mockResolvedValue({ data: result });
+    mocks.stream.mockRejectedValueOnce(new Error('disconnected'))
+      .mockImplementation(() => new Promise(() => {}));
+    render(<SourceEditorialReview />);
+    await screen.findByText('Версия документа 1 · Редакция 20');
+    expect(screen.getByRole('button', { name: 'К первому открытому вопросу' })).toBeEnabled();
+    expect(mocks.get).toHaveBeenCalledWith(expect.stringMatching(/editorial-review\/progress$/), expect.anything());
+    expect(mocks.post).not.toHaveBeenCalled();
+  });
+
+  it('keeps the unfinished decision and asks to open the new edition received by SSE', async () => {
+    const initial = { ...fixture(), status_stream_available: true };
+    const current = { ...initial, revision: 4 };
+    let emit!: (snapshot: Partial<SourceReview>) => Promise<boolean>;
+    mocks.stream.mockImplementation((_url, _signal, parse, observe) => {
+      emit = snapshot => observe(parse(snapshot));
+      return new Promise(() => {});
+    });
+    mocks.get.mockResolvedValueOnce({ data: initial }).mockResolvedValue({ data: current });
+    render(<SourceEditorialReview />);
+    const input = await screen.findByLabelText('Основание решения');
+    fireEvent.change(input, { target: { value: reason } });
+    await act(async () => { await emit(current); });
+    expect(screen.getByText('Версия документа 1 · Редакция 3')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Сохранить решение' })).toBeDisabled();
+    expect(input).toHaveValue(reason);
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть актуальную редакцию' }));
+    await screen.findByText('Версия документа 1 · Редакция 4');
+    expect(input).toHaveValue(reason);
+    expect(mocks.post).not.toHaveBeenCalled();
   });
 
   it('polls only lightweight status while active and fetches the full terminal result once', async () => {

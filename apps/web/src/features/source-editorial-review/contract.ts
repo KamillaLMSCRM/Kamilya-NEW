@@ -43,12 +43,16 @@ export interface SourcePreparation {
     part_id?: string | null; preview_url: string }>;
 }
 
+export type ReviewProgress = Pick<SourceReview, 'document_id' | 'document_version' | 'revision' | 'status'>
+  & { status_stream_available: boolean };
+
 export interface SourceReview {
   document_id: string;
   document_version: number;
   title: string;
   revision: number;
   status: SourceReviewStatus;
+  status_stream_available?: boolean;
   error: string | null;
   requires_retry_acknowledgement?: boolean;
   retry_blocked_unknown_visual?: boolean;

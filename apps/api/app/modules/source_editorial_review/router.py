@@ -1,13 +1,16 @@
 """Methodologist routes for the document's only editorial review."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import require_role
-from app.core.db import get_db
+from app.core.auth import decode_token, get_current_active_user, get_current_user, require_role, security
+from app.core.config import get_settings
+from app.core.db import async_session_factory, get_db
 from app.core.operation_log import operation_event, uuid_label
 from app.models.users import User
 from app.modules.source_editorial_review.domain import ReviewCommand, ReviewConflictError
@@ -22,9 +25,16 @@ from app.modules.source_editorial_review.service import (
     review_view,
     statuses,
 )
+from app.modules.source_editorial_review.status_stream import (
+    ReviewStatusSnapshot,
+    SourceReviewStatusUpdates,
+    review_status_snapshot,
+    source_review_events,
+)
 
 router = APIRouter()
-Actor = Annotated[User, Depends(require_role("methodologist"))]
+methodologist = require_role("methodologist")
+Actor = Annotated[User, Depends(methodologist)]
 Database = Annotated[AsyncSession, Depends(get_db)]
 
 
@@ -64,6 +74,55 @@ async def get_review(doc_id: UUID, db: Database, user: Actor) -> dict[str, Any]:
         return review_view(doc, rows, read_state(rows, doc.content_sha256), actor_id=UUID(str(user.id)))
     except ReviewConflictError as error:
         raise _conflict(error) from error
+
+
+@router.get("/{doc_id}/editorial-review/progress")
+async def get_review_progress(doc_id: UUID, db: Database, user: Actor) -> ReviewStatusSnapshot:
+    _require_enabled()
+    return await review_status_snapshot(db, UUID(str(user.tenant_id)), doc_id)
+
+
+@router.get("/{doc_id}/editorial-review/events")
+async def get_review_events(
+    doc_id: UUID,
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security)],
+) -> StreamingResponse:
+    _require_enabled()
+    if not get_settings().SOURCE_REVIEW_STATUS_SSE_ENABLED:
+        raise HTTPException(404, "Review status stream unavailable")
+    if credentials is None:
+        raise HTTPException(401, "Authentication required", headers={"WWW-Authenticate": "Bearer"})
+    claims = decode_token(credentials.credentials)
+    raw_tenant = claims.get("tenant_id")
+    if claims.get("type") != "access" or not isinstance(raw_tenant, str):
+        raise HTTPException(404, "Document not found")
+    try:
+        tenant = UUID(raw_tenant)
+    except ValueError:
+        raise HTTPException(404, "Document not found") from None
+    updates = cast(SourceReviewStatusUpdates | None, getattr(request.app.state, "source_review_status_updates", None))
+    if updates is None or not updates.ready.is_set():
+        raise HTTPException(503, "Review status stream unavailable")
+
+    async def read() -> ReviewStatusSnapshot:
+        async with async_session_factory() as session:
+            viewer = await get_current_active_user(await get_current_user(credentials, session), session)
+            await methodologist(viewer)
+            if viewer.tenant_id != tenant:
+                raise HTTPException(404, "Document not found")
+            return await review_status_snapshot(session, tenant, doc_id)
+
+    scope = f"{tenant}:{doc_id}"
+    generation = updates.generation
+    try:
+        initial = await updates.snapshot(credentials.credentials, scope, read, opening=True)
+    except TimeoutError:
+        raise HTTPException(503, "Review status stream unavailable") from None
+    return StreamingResponse(
+        source_review_events(updates, credentials.credentials, scope, initial, generation, read),
+        media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/{doc_id}/editorial-review/assets/{asset_id}")

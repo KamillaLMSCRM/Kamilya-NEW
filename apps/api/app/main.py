@@ -192,12 +192,18 @@ async def lifespan(app: FastAPI):
 
         app.state.job_status_updates = JobStatusUpdates(settings.DATABASE_URL)
         app.state.job_status_updates.start()
+    if settings.SOURCE_REVIEW_STATUS_SSE_ENABLED:
+        from app.modules.source_editorial_review.status_stream import SourceReviewStatusUpdates
+
+        app.state.source_review_status_updates = SourceReviewStatusUpdates(settings.DATABASE_URL)
+        app.state.source_review_status_updates.start()
     try:
         yield
     finally:
-        updates = getattr(app.state, "job_status_updates", None)
-        if updates is not None:
-            await updates.close()
+        for name in ("source_review_status_updates", "job_status_updates"):
+            updates = getattr(app.state, name, None)
+            if updates is not None:
+                await updates.close()
 
 
 app = FastAPI(

@@ -6,6 +6,7 @@ from collections import defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from hashlib import sha256
+from typing import Generic, TypeVar
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
@@ -30,15 +31,21 @@ SELECT EXISTS (
 """
 
 
-class JobStatusUpdates:
-    """One listener per API process. PostgreSQL remains the status authority."""
+Snapshot = TypeVar("Snapshot")
 
-    def __init__(self, database_url: str) -> None:
+
+class PostgresStatusUpdates(Generic[Snapshot]):
+    """Coalesce authorized snapshot reads after committed PostgreSQL changes."""
+
+    def __init__(self, database_url: str, *, channel: str, trigger_check: str, connection_name: str) -> None:
+        self.channel = channel
+        self.trigger_check = trigger_check
+        self.connection_name = connection_name
         # Use the same dialect as normal API requests. Its DSN options (for
         # example ssl) are translated into asyncpg arguments by SQLAlchemy.
         self.engine = create_async_engine(database_url, poolclass=NullPool)
         self.subscribers: dict[str, set[asyncio.Event]] = defaultdict(set)
-        self.in_flight: dict[tuple[bytes, str, int], asyncio.Task[AIJobResponse]] = {}
+        self.in_flight: dict[tuple[bytes, str, int], asyncio.Task[Snapshot]] = {}
         self.ready = asyncio.Event()
         self.generation = 0
         self.listener: asyncio.Task[None] | None = None
@@ -48,8 +55,8 @@ class JobStatusUpdates:
             self.listener = asyncio.create_task(self._listen())
 
     @asynccontextmanager
-    async def subscribe(self, tenant_id: UUID) -> AsyncIterator[asyncio.Event]:
-        tenant = str(tenant_id)
+    async def subscribe(self, scope: str | UUID) -> AsyncIterator[asyncio.Event]:
+        tenant = str(scope)
         changed = asyncio.Event()
         self.subscribers[tenant].add(changed)
         try:
@@ -86,12 +93,12 @@ class JobStatusUpdates:
                         driver = (await lease.get_raw_connection()).driver_connection
                         if driver is None:
                             raise RuntimeError("PostgreSQL notification connection unavailable")
-                        await driver.execute("SET application_name = 'kamilya-job-status-sse'")
-                        if not await driver.fetchval(TRIGGER_CHECK):
+                        await driver.execute("SELECT set_config('application_name', $1, false)", self.connection_name)
+                        if not await driver.fetchval(self.trigger_check):
                             raise RuntimeError("Job status notification trigger unavailable")
                         driver.add_termination_listener(lambda _, signal=disconnected: signal.set())
                         await driver.add_listener(
-                            CHANNEL, lambda _conn, _pid, _channel, payload: self.notify_tenant(payload)
+                            self.channel, lambda _conn, _pid, _channel, payload: self.notify_tenant(payload)
                         )
                     self.generation += 1
                     self.ready.set()
@@ -99,7 +106,7 @@ class JobStatusUpdates:
                         self.notify_tenant(tenant)
                     await disconnected.wait()
             except (OSError, TimeoutError, SQLAlchemyError, asyncpg.PostgresError, asyncpg.InterfaceError, RuntimeError):
-                logger.warning("ai_job_status_notification_listener_unavailable")
+                logger.warning("status_notification_listener_unavailable channel=%s", self.channel)
             finally:
                 if self.listener is asyncio.current_task():
                     self.ready.clear()
@@ -108,14 +115,14 @@ class JobStatusUpdates:
             await asyncio.sleep(2)
 
     async def snapshot(
-        self, token: str, job_id: str, read: Callable[[], Awaitable[AIJobResponse]], *,
+        self, token: str, resource_id: str, read: Callable[[], Awaitable[Snapshot]], *,
         opening: bool = False,
-    ) -> AIJobResponse:
+    ) -> Snapshot:
         # Only identical authenticated credentials may share a simultaneous read.
-        key = (sha256(token.encode()).digest(), job_id, self.generation)
+        key = (sha256(token.encode()).digest(), resource_id, self.generation)
         task = self.in_flight.get(key)
         if task is None:
-            async def load() -> AIJobResponse:
+            async def load() -> Snapshot:
                 try:
                     async with asyncio.timeout(5):
                         if opening:
@@ -129,3 +136,12 @@ class JobStatusUpdates:
             # A disconnected subscriber may leave a read finishing on its own.
             task.add_done_callback(lambda done: None if done.cancelled() else done.exception())
         return await asyncio.shield(task)
+
+
+
+class JobStatusUpdates(PostgresStatusUpdates[AIJobResponse]):
+    """One generation listener per API process; existing tenant-wide queue wakeups."""
+
+    def __init__(self, database_url: str) -> None:
+        super().__init__(database_url, channel=CHANNEL, trigger_check=TRIGGER_CHECK,
+                         connection_name="kamilya-job-status-sse")

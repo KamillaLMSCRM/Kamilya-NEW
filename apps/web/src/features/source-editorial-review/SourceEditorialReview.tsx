@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button';
 import { WorkspacePage, WorkspacePanel } from '@/features/workspace-design';
 import { useT } from '@/i18n/useT';
 import { api } from '@/lib/api';
+import { readStatusEventStream } from '@/lib/statusEventStream';
 import { useAuthStore } from '@/store/authStore';
-import { sourceReviewHref, type ReviewCommand, type ReviewStatuses, type SourceReview } from './contract';
+import { sourceReviewHref, type ReviewCommand, type ReviewStatuses, type ReviewProgress, type SourceReview } from './contract';
 import { sourceReviewCopy } from './copy';
 import { SourcePreparationPanel } from './SourcePreparationPanel';
 
@@ -56,6 +57,7 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
     (courseDocuments.length ? courseDocuments : [id]).map(documentId => ['document_id', documentId])
   ).toString();
   const [loadError, setLoadError] = useState(false);
+  const [newerReview, setNewerReview] = useState<ReviewProgress | null>(null);
   const [selected, select] = useState<string | null>(null);
   const [savedDecision, setSavedDecision] = useState<string | null>(null);
   const [questionSearch, setQuestionSearch] = useState('');
@@ -88,6 +90,8 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
     if (data.document_id !== id || data.revision < version.current) return false;
     version.current = data.revision;
     setReview(data);
+    setNewerReview(current => current && (current.document_version > data.document_version
+      || current.revision > data.revision) ? current : null);
     setLoadError(false);
     return true;
   }, [id]);
@@ -96,10 +100,14 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
     const attempt = ++requestVersion.current;
     try {
       const response = await api.get<SourceReview>(approvalId ? endpoint + '/' + encodeURIComponent(approvalId) : endpoint, { signal });
-      if (!signal?.aborted && attempt === requestVersion.current) accept(response.data);
-    } catch {
-      if (!signal?.aborted && attempt === requestVersion.current) setLoadError(true);
+      if (!signal?.aborted && attempt === requestVersion.current) return accept(response.data);
+    } catch (error) {
+      if (!signal?.aborted && attempt === requestVersion.current) {
+        if ([401, 403, 404].includes(responseStatus(error) ?? 0)) setReview(null);
+        setLoadError(true);
+      }
     }
+    return false;
   }, [accept, endpoint, approvalId]);
 
   useEffect(() => {
@@ -111,8 +119,11 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
   const status = review?.status;
   const revision = review?.revision;
   const continuationPending = Boolean(review?.continuation_pending);
+  const advertisedStream = review?.status_stream_available === true;
+  const documentVersion = review?.document_version;
+  const processing = status === 'queued' || status === 'running' || (status === 'interrupted' && continuationPending);
   useEffect(() => {
-    if (approvalId || !status || (!['queued', 'running'].includes(status)
+    if (advertisedStream || approvalId || !status || (!['queued', 'running'].includes(status)
       && !(status === 'interrupted' && continuationPending))) return;
     const controller = new AbortController();
     let terminalRequested = false;
@@ -137,7 +148,7 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
           setLoadError(false);
         } else {
           terminalRequested = true;
-          await load(controller.signal);
+          if (!await load(controller.signal)) terminalRequested = false;
         }
       } catch {
         if (current()) setLoadError(true);
@@ -147,7 +158,86 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
     };
     const timer = window.setInterval(() => void poll(), 4500);
     return () => { controller.abort(); window.clearInterval(timer); };
-  }, [approvalId, id, load, revision, status, continuationPending, copy.statusLabels]);
+  }, [advertisedStream, approvalId, id, load, revision, status, continuationPending, copy.statusLabels]);
+
+  useEffect(() => {
+    if (!advertisedStream || approvalId || saving || !status || documentVersion === undefined
+      || (!processing && status !== 'in_review' && status !== 'approved')) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const currentDocumentVersion = documentVersion;
+    let timer: number | undefined;
+    let streamAvailable = true;
+    let sourceChanged = false;
+
+    function parse(payload: unknown): ReviewProgress {
+      const next = payload as ReviewProgress | null;
+      if (!next || next.document_id !== id || !Number.isSafeInteger(next.document_version)
+        || !Number.isSafeInteger(next.revision) || next.revision < 0 || typeof next.status_stream_available !== 'boolean'
+        || !Object.prototype.hasOwnProperty.call(copy.statusLabels, next.status)) {
+        throw new Error('review_status_identity_mismatch');
+      }
+      return next;
+    }
+
+    async function observe(next: ReviewProgress) {
+      if (signal.aborted) return false;
+      if (commandLock.current) return false;
+      streamAvailable = next.status_stream_available;
+      if (next.document_version < currentDocumentVersion
+        || (next.document_version === currentDocumentVersion && next.revision < version.current)) return streamAvailable;
+      if (next.status === 'source_changed' || next.document_version !== currentDocumentVersion) {
+        sourceChanged = true;
+        setNewerReview(next);
+        setLoadError(false);
+        return false;
+      }
+      if (status === 'in_review' && (next.revision > version.current || next.status !== status)) {
+        // Keep unfinished input on the edition the methodologist has actually seen.
+        setNewerReview(next);
+        setLoadError(false);
+      } else if (processing && (next.status === 'queued' || next.status === 'running')) {
+        setReview(value => value ? { ...value, status: next.status,
+          ...(next.status === 'running' ? { continuation_pending: false } : {}) } : value);
+        setLoadError(false);
+      } else if (next.revision > version.current || next.status !== status) {
+        if (!await load(signal)) return false;
+      } else {
+        setLoadError(false);
+      }
+      return streamAvailable;
+    }
+
+    async function watch() {
+      if (signal.aborted) return;
+      if (streamAvailable) {
+        try {
+          await readStatusEventStream(endpoint + '/events', signal, parse, observe);
+        } catch {
+          // A dropped stream reconciles through the ordinary authenticated API.
+        }
+      }
+      if (signal.aborted || sourceChanged) return;
+      try {
+        const { data } = await api.get<ReviewProgress>(endpoint + '/progress', { signal });
+        await observe(parse(data));
+      } catch (error) {
+        if (signal.aborted) return;
+        if ([401, 403, 404].includes(responseStatus(error) ?? 0)) {
+          setReview(null);
+          setLoadError(true);
+          return;
+        }
+        setLoadError(true);
+      }
+      if (!signal.aborted && !sourceChanged && (streamAvailable || processing)) {
+        timer = window.setTimeout(() => void watch(), streamAvailable ? 3000 : 4500);
+      }
+    }
+
+    void watch();
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [advertisedStream, approvalId, copy.statusLabels, documentVersion, endpoint, id, load, processing, saving, status]);
 
   const submit = async (body: ReviewCommand) => {
     if (commandLock.current || approvalId) return false;
@@ -190,7 +280,7 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
     }
   };
 
-  const action = (args: Action) => review && !pending
+  const action = (args: Action) => review && !pending && !newerReview
     ? submit({ ...args, expected_revision: review.revision, request_id: crypto.randomUUID() })
     : Promise.resolve(false);
   const question = review?.questions.find((item) => item.id === selected) ?? review?.questions.find((item) => !item.resolution)
@@ -203,7 +293,7 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
   const systemQuestions = review?.questions.filter(item => item.needs_source_verification && !item.resolution) ?? [];
   const sourceScope = question?.source_scopes?.[0];
   const readOnly = Boolean(approvalId) || review?.status !== 'in_review';
-  const disabled = saving || Boolean(pending);
+  const disabled = saving || Boolean(pending || newerReview);
   const manualDraft = Boolean(manual.quote || manual.replacement || manual.reason);
   const canShowApproval = !readOnly && Boolean(review?.original_text);
   const approvalBlocked = review?.error === 'source_review_preparation_stale' || selectionDraft || open > 0 || manualDraft;
@@ -279,8 +369,14 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
         </div>
         <p className="text-sm text-muted-foreground">{copy.version} {review.document_version} · {copy.revision} {review.revision}</p>
         <p role="status" className="text-sm font-medium">{copy.statusLabels[review.status]}</p>
-        {canShowApproval && <div className="space-y-2">
-          {open > 0 ? <p className="text-sm text-muted-foreground">{copy.openCount}: {open}. {copy.blocking}</p>
+        {newerReview && <div role="alert" className="space-y-2 rounded-lg border border-border p-3">
+          <p>{newerReview.status === 'source_changed' || newerReview.document_version !== review.document_version
+            ? copy.sourceUpdated : copy.editionUpdated}</p>
+          {newerReview.status === 'source_changed' ? <Link href="/documents" className="text-primary underline">{copy.documents}</Link>
+            : <Button onClick={() => void load()}>{copy.viewLatestEdition}</Button>}
+        </div>}
+        {canShowApproval && !newerReview && <div className="space-y-2">
+          {open > 0 ? <p className="text-sm text-muted-foreground">{copy.openCount}: {open}. {nextQuestion ? copy.answerNext : copy.blocking}</p>
             : !approvalBlocked && <p className="text-sm text-muted-foreground">{copy.readyToApprove}</p>}
           {manualDraft && <p className="text-sm text-muted-foreground">{copy.unsavedManual}</p>}
           <div className="flex flex-wrap gap-2">
@@ -326,10 +422,10 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
           })}>{review.status === 'not_started' ? copy.check : copy.retry}</Button>
         </>}
         {review.pages && <p className="text-sm text-muted-foreground">{copy.chosenPages}: {review.pages.first_page}–{review.pages.last_page}</p>}
-        {['queued', 'running'].includes(review.status) && <p className="text-sm text-muted-foreground">{copy.startHint}</p>}
+        {['queued', 'running'].includes(review.status) && !newerReview && <p className="text-sm text-muted-foreground">{copy.waitForReview}</p>}
         {review.approval && <div className="flex flex-wrap items-center gap-3">
           <p className="w-full text-sm">{copy.approved} · {stamp(review.approval.created_at)}. {copy.afterApproval}</p>
-          {!approvalId && <>
+          {!approvalId && !newerReview && <>
             <Link className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground" href={generationHref + "&approved=1"}>{copy.generate}</Link>
             <Link className="text-sm text-primary underline" href={sourceReviewHref(id, review.approval.approval_id)}>{copy.preview}</Link>
             <Button variant="outline" disabled={disabled} onClick={() => void action({ action: 'reopen' })}>{copy.reopen}</Button>
