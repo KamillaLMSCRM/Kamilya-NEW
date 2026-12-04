@@ -1064,7 +1064,7 @@
 
 # Error and Recurrence Prevention Log
 
-Current as of: 2026-12-03.
+Current as of: 2026-12-04.
 ## UX-DESIGN-001 - Workflow acceptance was mistaken for delivery of the requested production design
 
 - Date:2026-11-02; local visual follow-up, no deployment.
@@ -11853,5 +11853,6 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Date: 2026-12-04.
 - Symptom: the candidate health endpoint showed its configured release SHA while the new generation status route returned 404.
 - Cause: the native DEV container retained an older bind mount at `/app/app`. The mount took precedence over the files in the new image layer.
-- Recovery: restore the previous DEV routes and migration, then compose the candidate overlay from the exact running DEV source with the intended delta. Verify the effective module and route inside the candidate before switching.
+- Fix: restore the previous DEV routes and migration, then compose the candidate overlay from the exact running DEV source with the intended delta. Verify the effective module and route inside the candidate before switching.
+- Verification: restored the previous DEV API and schema 0196. Reapplied 0197 in the corrected DEV deployment, verified the mounted source and observed HTTP 401 from the new route before switching.
 - Prevention: treat the environment release SHA as identity metadata. Require a route-specific request and a mounted-source check for native DEV overlays before browser acceptance.
