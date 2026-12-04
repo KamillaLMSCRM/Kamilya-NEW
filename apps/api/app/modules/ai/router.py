@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel
-from sqlalchemy import or_, select, text, update
+from sqlalchemy import or_, select, text, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import auth
@@ -44,7 +44,15 @@ from app.modules.ai.generation_engine import (
     job_uses_current_generation_engine,
 )
 from app.modules.ai.job_activity import (
-    OPERATION_TYPES, ActivityFilter, ActivityPosition, ActivityQuery, InvalidActivityCursorError, JobActivity, read_job_activity,
+    ASSESSMENT_DRAFT_UNAVAILABLE,
+    OPERATION_TYPES,
+    ActivityFilter,
+    ActivityPosition,
+    ActivityQuery,
+    InvalidActivityCursorError,
+    JobActivity,
+    is_assessment_draft_job,
+    read_job_activity,
 )
 from app.modules.ai.job_service import (
     AIJobAdmissionLimitReachedError,
@@ -425,6 +433,15 @@ def _viewer_can_abandon_unknown(job: AIJob, viewer_id: object) -> bool:
             and can_abandon_unknown(job))
 
 
+async def _assessment_draft_unavailable(db: AsyncSession, job: AIJob, status: str) -> bool:
+    course_id = _job_course_uuid(job.course_id)
+    if not is_assessment_draft_job(status, getattr(job, "errors", None), course_id):
+        return False
+    return await db.scalar(select(Course.id).where(
+        Course.id == course_id, Course.tenant_id == job.tenant_id,
+    )) is None
+
+
 async def _job_response(
     db: AsyncSession,
     job: AIJob,
@@ -449,6 +466,7 @@ async def _job_response(
             historical_estimate_seconds=settings.AI_ESTIMATED_JOB_SECONDS,
         )
     visible_status, visible_message = _visible_job_status_message(job)
+    draft_unavailable = await _assessment_draft_unavailable(db, job, visible_status)
     from app.modules.ai.job_service import may_resume_retained_author
     from app.modules.ai.v3.retained_author_replay import owned_candidate
     replay_available = bool(may_resume_retained_author(job) and await owned_candidate(db, job))
@@ -456,10 +474,12 @@ async def _job_response(
         id=job.id,
         status=visible_status,
         retained_response_replay_available=replay_available,
-        resume_available=is_resumable_generation_job(job) and generation_resume_parameters(job.params) is not None,
+        resume_available=(not draft_unavailable and is_resumable_generation_job(job)
+                          and generation_resume_parameters(job.params) is not None),
+        assessment_draft_unavailable=draft_unavailable,
         abandon_available=_viewer_can_abandon_unknown(job, viewer_id),
         job_type=_job_type(job),
-        course_id=_job_course_uuid(job.course_id),
+        course_id=None if draft_unavailable else _job_course_uuid(job.course_id),
         created_at=job.created_at,
         updated_at=job.updated_at,
         started_at=job.started_at,
@@ -838,6 +858,18 @@ async def list_jobs(
     stmt = stmt.order_by(AIJob.created_at.desc()).limit(20)
     result = await db.execute(stmt)
     jobs = result.scalars().all()
+    draft_refs = {}
+    for job in jobs:
+        course_id = _job_course_uuid(job.course_id)
+        if course_id is not None and is_assessment_draft_job(_activity_status(job), job.errors, course_id):
+            draft_refs[job.id] = (cast(UUID, job.tenant_id), course_id)
+    visible_drafts = set()
+    if draft_refs:
+        available = (await db.execute(select(Course.tenant_id, Course.id).where(
+            tuple_(Course.tenant_id, Course.id).in_(set(draft_refs.values())),
+        ))).tuples()
+        visible_drafts = {(tenant, course) for tenant, course in available}
+    unavailable_drafts = {job_id for job_id, draft in draft_refs.items() if draft not in visible_drafts}
 
     return [
         AIJobResponse(
@@ -845,7 +877,8 @@ async def list_jobs(
             status=_visible_job_status_message(j)[0],
             abandon_available=_viewer_can_abandon_unknown(j, getattr(user, "id", None)),
             job_type=_job_type(j),
-            course_id=_job_course_uuid(j.course_id),
+            course_id=None if j.id in unavailable_drafts else _job_course_uuid(j.course_id),
+            assessment_draft_unavailable=j.id in unavailable_drafts,
             created_at=j.created_at,
             updated_at=j.updated_at,
             started_at=j.started_at,
@@ -1221,6 +1254,8 @@ async def resume_generation(
     job = await get_ai_job(db, job_id, tenant_id=str(tenant_id))
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
+    if await _assessment_draft_unavailable(db, job, job.status):
+        raise HTTPException(status_code=409, detail={"code": ASSESSMENT_DRAFT_UNAVAILABLE})
     params: dict[str, Any] = job.params if isinstance(job.params, dict) else {}
     from app.modules.ai.job_service import may_resume_retained_author
     from app.modules.ai.v3.pending_stage_transactions import has_pending

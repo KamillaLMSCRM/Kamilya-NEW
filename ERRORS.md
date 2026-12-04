@@ -11933,3 +11933,12 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: prefer the accessible saved assessment draft for both persisted assessment error codes. Preserve existing recovery for other interruptions and keep the link read-only.
 - Verification: activity tests exercise both stored error codes with a real course projection and verify the draft reason and suppressed generic resume offer.
 - Prevention: when changing a recommended action, check the corresponding saved-draft flow and assert the action at the job boundary.
+
+## AI-JOBS-005 - Interrupted assessment jobs kept references to unavailable drafts
+
+- Date: 2026-12-04.
+- Symptom: two interrupted synthetic production jobs linked to courses whose editor returned 404. History offered continuation and the detailed API retained the broken course reference.
+- Cause: draft recovery was recognized only after the draft passed the course lookup. A missing course fell through to ordinary resume eligibility.
+- Fix: distinguish an available assessment draft from an unavailable one. Explain the state in history and job details, provide a link to documents, and reject direct resume before queue admission.
+- Verification: production diagnosis reproduced the stale reference read-only. Local activity regressions cover both persisted assessment errors with and without a visible course, and the detail and resume checks cover rejection before queue admission.
+- Prevention: check available, deleted, and tenant-inaccessible draft references whenever history exposes a next action.

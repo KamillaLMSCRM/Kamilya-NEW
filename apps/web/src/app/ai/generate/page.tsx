@@ -5,6 +5,7 @@ import { contentLanguages, isCourseLanguage, type CourseLanguage } from '@/featu
 import { useLanguageStore } from '@/store/languageStore';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
 import { useT } from '@/i18n/useT';
@@ -18,6 +19,7 @@ import {
   getDuplicateDocumentConflict,
 } from '@/lib/documentCatalog';
 import type { AIGenerationJob } from '@/lib/aiGenerationJobs';
+import { labels as jobHistoryLabels } from '../jobs/copy';
 import { toast } from '@/components/ui/Toast';
 import { resolveAsyncOperationState } from '@/components/ui/AsyncOperationStatus';
 import {
@@ -1837,7 +1839,14 @@ export default function AIGeneratePage() {
               {abandonReconcileOnly ? unknownAbandonCopy.refresh : unknownAbandonCopy.action}
             </button>
           )}
-          {currentJob.status === 'reconciliation_required' ? (
+          {currentJob.assessment_draft_unavailable ? (
+            <div role="status" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-foreground">
+              <p>{jobHistoryLabels[lang].reasons.assessment_draft_unavailable}</p>
+              <Link className="mt-3 inline-flex rounded-lg border border-border px-3 py-2 font-medium text-primary" href="/documents">
+                {jobHistoryLabels[lang].actions.documents}
+              </Link>
+            </div>
+          ) : currentJob.status === 'reconciliation_required' ? (
             <div role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-foreground">
               <p>{currentJob.message}</p>
               {(currentJob.retained_response_replay_available || resumeReconciliation) && (

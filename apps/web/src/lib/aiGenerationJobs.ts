@@ -22,6 +22,7 @@ export interface AIGenerationJob {
   abandon_available?: boolean;
   retained_response_replay_available?: boolean;
   resume_available?: boolean | null;
+  assessment_draft_unavailable?: boolean;
 }
 
 export interface AIGenerationWorkflowContext {
@@ -38,6 +39,7 @@ export function selectOldestActiveCourseJob(
         job.job_type === 'course_generation'
         || (job.job_type === undefined && job.course_id !== null)
       )
+      && !job.assessment_draft_unavailable
       && (job.status === 'pending' || job.status === 'running' || job.status === 'interrupted' || job.status === 'reconciliation_required')
     ))
     .sort((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at));

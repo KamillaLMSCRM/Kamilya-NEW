@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.dialects.postgresql import dialect
 
+from app.models.ai_job import AIJob
 from app.modules.ai import router
 from app.modules.ai.job_activity import (
     ActivityPosition,
@@ -93,7 +94,8 @@ def test_activity_resume_uses_existing_engine_and_source_gates():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("error", ["assessment_coverage_incomplete", "assessment_no_valid_questions"])
-async def test_activity_prefers_saved_assessment_draft_over_resume(error):
+@pytest.mark.parametrize("course_visible", [True, False])
+async def test_activity_reports_assessment_draft_availability(error, course_visible):
     from app.modules.ai.job_activity import read_job_activity
 
     course_id = UUID("61c97630-f832-48ca-a242-33788a8f46b5")
@@ -107,12 +109,37 @@ async def test_activity_prefers_saved_assessment_draft_over_resume(error):
     # assessment draft takes precedence and remains a read-only next action.
     row.documents = ["legacy-source"]
     assert _resume_available(row, "interrupted")
-    course = SimpleNamespace(tuples=lambda: SimpleNamespace(all=lambda: [(course_id, "Assessment draft")]))
+    courses = [(course_id, "Assessment draft")] if course_visible else []
+    course = SimpleNamespace(tuples=lambda: SimpleNamespace(all=lambda: courses))
     db = SimpleNamespace(execute=AsyncMock(side_effect=[SimpleNamespace(all=lambda: [row]), course]))
     activity = await read_job_activity(db, TENANT, visible_status=router._activity_status, stream_available=True)
-    assert activity.jobs[0].reason == "assessment_draft_review"
+    assert activity.jobs[0].reason == ("assessment_draft_review" if course_visible else "assessment_draft_unavailable")
     assert not activity.jobs[0].resume_available
-    assert activity.jobs[0].course_id == course_id
+    assert activity.jobs[0].course_id == (course_id if course_visible else None)
+
+
+@pytest.mark.asyncio
+async def test_unavailable_assessment_draft_cannot_be_resumed(monkeypatch):
+    now = datetime.now(UTC)
+    course = UUID("61c97630-f832-48ca-a242-33788a8f46b5")
+    job = AIJob(
+        id="unavailable-draft", tenant_id=TENANT, user_id=TENANT, course_id=course,
+        status="interrupted", stage="interrupted", created_at=now, updated_at=now, progress=75,
+        errors=["assessment_coverage_incomplete"], params={"documents": [str(course)]},
+    )
+    db = SimpleNamespace(scalar=AsyncMock(return_value=None))
+    monkeypatch.setattr(router, "get_ai_job", AsyncMock(return_value=job))
+    dispatch = AsyncMock()
+    monkeypatch.setattr(router, "resume_interrupted_ai_job", dispatch)
+
+    detail = await router._job_response(db, job, queue_metadata={})
+    assert detail.assessment_draft_unavailable
+    assert detail.course_id is None and not detail.resume_available
+    with pytest.raises(HTTPException) as blocked:
+        await router.resume_generation(job.id, db, SimpleNamespace(tenant_id=TENANT, id=TENANT))
+    assert blocked.value.status_code == 409
+    assert blocked.value.detail == {"code": "assessment_draft_unavailable"}
+    dispatch.assert_not_awaited()
 
 
 

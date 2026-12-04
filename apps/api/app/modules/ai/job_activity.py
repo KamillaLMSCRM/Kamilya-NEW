@@ -266,10 +266,11 @@ def _reason(status: str, stage: str, errors: Any, document_error: str | None) ->
 
 
 _ASSESSMENT_DRAFT_ERRORS = ("assessment_no_valid_questions", "assessment_coverage_incomplete")
+ASSESSMENT_DRAFT_UNAVAILABLE = "assessment_draft_unavailable"
 
 
-def _has_assessment_draft(status: str, errors: Any, course_available: bool) -> bool:
-    return (status == "interrupted" and course_available and isinstance(errors, list)
+def is_assessment_draft_job(status: str, errors: Any, course_id: UUID | None) -> bool:
+    return (status == "interrupted" and course_id is not None and isinstance(errors, list)
             and any(code in errors for code in _ASSESSMENT_DRAFT_ERRORS))
 
 
@@ -365,9 +366,13 @@ async def read_job_activity(
         course_title = _title(courses.get(course_id))
         source_title = _title(source.title) if source else None
         title = _title(target.title) if target and course_id in courses else None
-        assessment_draft = _has_assessment_draft(status, row.errors, course_id in courses)
+        assessment_draft = row.kind == "course_generation" and is_assessment_draft_job(
+            status, row.errors, row.course_id,
+        )
         reason = _reason(status, row.stage, row.errors,
                          source.index_error_code if source and row.kind == "document_reindex" else None)
+        if assessment_draft:
+            reason = "assessment_draft_review" if course_id in courses else ASSESSMENT_DRAFT_UNAVAILABLE
         source_review = bool(review_available and source and source.index_status in {"ready", "partial"})
         # A multi-source hold has no persisted identity for the exact conflicting
         # document. Keep the link to the job instead of guessing from the first source.
@@ -384,7 +389,7 @@ async def read_job_activity(
             lesson_id=target.id if row.kind == "regenerate_lesson" and target and course_id in courses else None,
             course_title=course_title,
             course_id=course_id if course_id in courses else None,
-            reason="assessment_draft_review" if assessment_draft else reason,
+            reason=reason,
             resume_available=not assessment_draft and _resume_available(row, status),
             review_source_id=review_source_id,
         ))

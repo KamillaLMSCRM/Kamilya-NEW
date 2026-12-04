@@ -57,6 +57,7 @@ function nextAction(job: Job): { label: keyof Copy['actions']; href: string } | 
   if (job.kind === 'course_generation') {
     if (job.status === 'completed' && course) return { label: 'course', href: course };
     if (job.reason === 'assessment_draft_review' && course) return { label: 'reviewDraft', href: course };
+    if (job.reason === 'assessment_draft_unavailable') return { label: 'documents', href: '/documents' };
     if (job.review_source_id) return { label: 'review', href: sourceReviewHref(job.review_source_id) };
     const href = '/ai/generate?job_id=' + encodeURIComponent(job.id);
     if (job.resume_available) return { label: 'continueJob', href };
