@@ -119,7 +119,8 @@ async def test_activity_reports_assessment_draft_availability(error, course_visi
 
 
 @pytest.mark.asyncio
-async def test_unavailable_assessment_draft_cannot_be_resumed(monkeypatch):
+@pytest.mark.parametrize("course_visible", [True, False])
+async def test_assessment_draft_cannot_be_resumed(monkeypatch, course_visible):
     now = datetime.now(UTC)
     course = UUID("61c97630-f832-48ca-a242-33788a8f46b5")
     job = AIJob(
@@ -127,18 +128,19 @@ async def test_unavailable_assessment_draft_cannot_be_resumed(monkeypatch):
         status="interrupted", stage="interrupted", created_at=now, updated_at=now, progress=75,
         errors=["assessment_coverage_incomplete"], params={"documents": [str(course)]},
     )
-    db = SimpleNamespace(scalar=AsyncMock(return_value=None))
+    db = SimpleNamespace(scalar=AsyncMock(return_value=course if course_visible else None))
     monkeypatch.setattr(router, "get_ai_job", AsyncMock(return_value=job))
     dispatch = AsyncMock()
     monkeypatch.setattr(router, "resume_interrupted_ai_job", dispatch)
 
     detail = await router._job_response(db, job, queue_metadata={})
-    assert detail.assessment_draft_unavailable
-    assert detail.course_id is None and not detail.resume_available
+    assert detail.assessment_draft_unavailable == (not course_visible)
+    assert detail.course_id == (course if course_visible else None)
+    assert not detail.resume_available
     with pytest.raises(HTTPException) as blocked:
         await router.resume_generation(job.id, db, SimpleNamespace(tenant_id=TENANT, id=TENANT))
     assert blocked.value.status_code == 409
-    assert blocked.value.detail == {"code": "assessment_draft_unavailable"}
+    assert blocked.value.detail == {"code": "assessment_draft_review" if course_visible else "assessment_draft_unavailable"}
     dispatch.assert_not_awaited()
 
 

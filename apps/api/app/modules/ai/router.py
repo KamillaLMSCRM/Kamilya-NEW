@@ -51,10 +51,10 @@ from app.modules.ai.job_activity import (
     ActivityQuery,
     InvalidActivityCursorError,
     JobActivity,
-    is_assessment_draft_job,
     read_job_activity,
 )
 from app.modules.ai.job_service import (
+    ASSESSMENT_DRAFT_ERRORS,
     AIJobAdmissionLimitReachedError,
     AIJobDispatchOutcomeUnknownError,
     AIJobSubmissionUnavailableError,
@@ -63,6 +63,7 @@ from app.modules.ai.job_service import (
     build_ai_job_queue_metadata,
     get_ai_job,
     generation_resume_parameters,
+    is_assessment_draft_job,
     is_resumable_generation_job,
     quarantine_generation,
     release_generation_reservation_once,
@@ -304,6 +305,8 @@ async def _in_flight_generation_for_documents(
     db: AsyncSession,
     tenant_id: UUID,
     document_ids: list[UUID],
+    *,
+    approved_sources: list[dict[str, Any]] | None = None,
 ) -> UUID | None:
     """Find an active generation job over the same document set.
 
@@ -313,30 +316,68 @@ async def _in_flight_generation_for_documents(
     independent of document order while preserving the original order in the
     persisted job provenance.
     """
+    from app.modules.ai.v3.final_save_contract import INTENT_KEY, RECEIPT_KEY, SOURCE_FIRST_KEYS
+    from app.modules.ai.v3.pending_stage_transactions import KEY as PENDING_KEY
+    from app.modules.source_editorial_review.domain import SOURCE_PINS
+
     wanted = [str(document_id) for document_id in document_ids]
-    statement = text(
-        "SELECT id FROM ai_jobs "
-        "WHERE tenant_id = :tenant_id "
-        "AND status IN ('pending', 'running', 'interrupted') "
-        # A durable assessment-review draft is a terminal review outcome, not
-        # an unfinished worker checkpoint. Keep it intact and allow the normal
-        # source-reuse confirmation flow to create an independent draft.
-        "AND NOT (status = 'interrupted' AND course_id IS NOT NULL "
-        "AND COALESCE(params->'source_analysis'->>'generation_engine', '') = 'evidence_v2' "
-        "AND COALESCE(params->'source_analysis'->>'analysis_mode', '') = 'direct_source' "
-        "AND COALESCE(params->'completion'->>'outcome', '') IN "
-        "('assessment_no_valid_questions', 'assessment_coverage_incomplete')) "
-        "AND jsonb_typeof(params->'documents') = 'array' "
-        "AND params->'documents' @> CAST(:documents AS jsonb) "
-        "AND params->'documents' <@ CAST(:documents AS jsonb) "
-        "ORDER BY created_at DESC LIMIT 1"
-    )
+    # A draft awaiting review is settled. A hold for source review stops
+    # blocking when an approved edition changes. Uncertain provider or save
+    # outcomes keep blocking in both cases.
+    statement = text("""
+        SELECT id FROM ai_jobs
+        WHERE tenant_id = :tenant_id
+          AND status IN ('pending', 'running', 'interrupted')
+          AND jsonb_typeof(params->'documents') = 'array'
+          AND params->'documents' @> CAST(:documents AS jsonb)
+          AND params->'documents' <@ CAST(:documents AS jsonb)
+          AND NOT (
+            status = 'interrupted'
+            AND (
+                result IS NULL OR jsonb_typeof(CAST(result AS jsonb)) = 'null'
+                OR (jsonb_typeof(CAST(result AS jsonb)) = 'object' AND NOT (CAST(result AS jsonb) ?| CAST(:protected_keys AS text[])))
+            )
+            AND (
+                (course_id IS NOT NULL AND (
+                    (COALESCE(params->'source_analysis'->>'generation_engine', '') = 'evidence_v2'
+                     AND COALESCE(params->'source_analysis'->>'analysis_mode', '') = 'direct_source'
+                     AND COALESCE(params->'completion'->>'outcome', '') = ANY(CAST(:assessment_errors AS text[])))
+                    OR (COALESCE(params->'source_analysis'->>'generation_engine', '') = :current_engine
+                        AND COALESCE(
+                            jsonb_typeof(CAST(errors AS jsonb)) = 'array'
+                            AND CAST(errors AS jsonb) ?| CAST(:assessment_errors AS text[]), false))
+                ))
+                OR (
+                    course_id IS NULL
+                    AND COALESCE(params->'source_analysis'->>'generation_engine', '') = :current_engine
+                    AND COALESCE(
+                        jsonb_typeof(CAST(errors AS jsonb)) = 'array'
+                        AND CAST(errors AS jsonb) ? 'source_reference_review_required', false)
+                    AND NOT COALESCE(CAST(result AS jsonb) ? CAST(:receipt_key AS text), false)
+                    AND jsonb_array_length(CAST(:approved_sources AS jsonb)) > 0
+                    AND NOT (
+                        COALESCE(params->'source_analysis'->CAST(:pins_key AS text), '[]'::jsonb)
+                            @> CAST(:approved_sources AS jsonb)
+                        AND COALESCE(params->'source_analysis'->CAST(:pins_key AS text), '[]'::jsonb)
+                            <@ CAST(:approved_sources AS jsonb)
+                    )
+                )
+            )
+          )
+        ORDER BY created_at DESC LIMIT 1
+    """)
     row = (
         await db.execute(
             statement,
             {
                 "tenant_id": str(tenant_id),
                 "documents": json.dumps(wanted),
+                "current_engine": CURRENT_GENERATION_ENGINE,
+                "assessment_errors": list(ASSESSMENT_DRAFT_ERRORS),
+                "protected_keys": [PENDING_KEY, INTENT_KEY, *SOURCE_FIRST_KEYS],
+                "receipt_key": RECEIPT_KEY,
+                "approved_sources": json.dumps(approved_sources or []),
+                "pins_key": SOURCE_PINS,
             },
         )
     ).first()
@@ -719,7 +760,7 @@ async def submit_course_generation(
             {"tenant_id": str(user.tenant_id)},
         )
         in_flight_job_id = await _in_flight_generation_for_documents(
-            db, tenant_id, req.documents
+            db, tenant_id, req.documents, approved_sources=source_pins,
         )
         if in_flight_job_id:
             raise HTTPException(
@@ -1268,6 +1309,8 @@ async def resume_generation(
         raise HTTPException(status_code=409, detail={"code": "v3_stage_pending_or_unknown"})
     if await _assessment_draft_unavailable(db, job, job.status):
         raise HTTPException(status_code=409, detail={"code": ASSESSMENT_DRAFT_UNAVAILABLE})
+    if is_assessment_draft_job(job.status, getattr(job, "errors", None), _job_course_uuid(getattr(job, "course_id", None))):
+        raise HTTPException(status_code=409, detail={"code": "assessment_draft_review"})
     if not job_uses_current_generation_engine(job):
         raise HTTPException(
             status_code=409,

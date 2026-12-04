@@ -31,6 +31,7 @@ TENANT_AI_ACTIVE_LIMIT_SETTING = "ai_max_active_jobs"
 DEFAULT_AI_WORKER_CONCURRENCY = 2
 DEFAULT_HISTORICAL_JOB_SECONDS = 510
 ACTIVE_AI_JOB_STATUSES = frozenset({"pending", "running"})
+ASSESSMENT_DRAFT_ERRORS = ("assessment_no_valid_questions", "assessment_coverage_incomplete")
 GENERATION_INTERRUPTED_MESSAGE = (
     "Генерация приостановлена и может быть продолжена без повторной обработки готовых частей"
 )
@@ -741,12 +742,18 @@ def generation_resume_parameters(params: Any) -> tuple[list[Any], dict[str, Any]
     return documents, structure
 
 
+def is_assessment_draft_job(status: Any, errors: Any, course_id: Any) -> bool:
+    return (status == "interrupted" and course_id is not None and isinstance(errors, list)
+            and any(code in errors for code in ASSESSMENT_DRAFT_ERRORS))
+
+
 def is_resumable_generation_job(job: AIJob) -> bool:
     """Only explicit evidence_v2 interruptions can be resumed."""
     from app.modules.ai.v3.pending_stage_transactions import has_pending
 
     return bool(job.status == "interrupted" and job_uses_current_generation_engine(job)
                 and not (isinstance(getattr(job, "errors", None), list) and "source_reference_review_required" in job.errors)
+                and not is_assessment_draft_job(job.status, getattr(job, "errors", None), getattr(job, "course_id", None))
                 and not has_pending(getattr(job, "result", None)))
 
 
@@ -904,6 +911,8 @@ async def resume_interrupted_ai_job(
     )
     if locked is None:
         raise AIJobSubmissionUnavailableError("AI job was not found")
+    if is_assessment_draft_job(locked.status, getattr(locked, "errors", None), getattr(locked, "course_id", None)):
+        raise AIJobSubmissionUnavailableError("The saved assessment draft requires review")
     if not job_uses_current_generation_engine(locked):
         raise AIJobSubmissionUnavailableError(RETIRED_GENERATION_ENGINE_MESSAGE)
     from app.modules.ai.v3.retained_author_replay import AUTHORIZATION_KEY, AUTHORIZATION_POLICY, owned_candidate

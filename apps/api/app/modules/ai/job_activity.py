@@ -16,7 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.ai_job import AIJob
 from app.models.document import Document
-from app.modules.ai.job_service import generation_resume_parameters, is_resumable_generation_job
+from app.modules.ai.job_service import (
+    generation_resume_parameters,
+    is_assessment_draft_job,
+    is_resumable_generation_job,
+)
 from app.modules.ai.v3.final_save_contract import INTENT_KEY, RECEIPT_KEY, SOURCE_FIRST_KEYS
 from app.modules.ai.v3.pending_stage_transactions import KEY as PENDING_KEY
 from app.modules.ai.v3.pending_stage_transactions import pending_sql_predicate
@@ -265,13 +269,7 @@ def _reason(status: str, stage: str, errors: Any, document_error: str | None) ->
     return "details_unavailable"
 
 
-_ASSESSMENT_DRAFT_ERRORS = ("assessment_no_valid_questions", "assessment_coverage_incomplete")
 ASSESSMENT_DRAFT_UNAVAILABLE = "assessment_draft_unavailable"
-
-
-def is_assessment_draft_job(status: str, errors: Any, course_id: UUID | None) -> bool:
-    return (status == "interrupted" and course_id is not None and isinstance(errors, list)
-            and any(code in errors for code in _ASSESSMENT_DRAFT_ERRORS))
 
 
 def _resume_available(row: Any, status: str) -> bool:

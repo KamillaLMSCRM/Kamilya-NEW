@@ -125,7 +125,7 @@ async def test_practical_admission_rejects_unused_extraction_parent_before_quota
 
 
 @pytest.mark.asyncio
-async def test_in_flight_query_excludes_only_saved_v2_assessment_review_interruptions():
+async def test_in_flight_query_scopes_documents_and_fences_unsafe_recovery():
     document_id = uuid4()
     tenant_id = uuid4()
     db = SimpleNamespace(
@@ -150,17 +150,17 @@ async def test_in_flight_query_excludes_only_saved_v2_assessment_review_interrup
         r"(?:params->'source_analysis'->>'generation_engine'|params\s*#>>\s*'\{source_analysis,generation_engine\}')(?:\s*,\s*''\))?\s*=\s*'evidence_v2'",
         sql,
     )
-    assert re.search(
-        r"(?:params->'completion'->>'outcome'|params\s*#>>\s*'\{completion,outcome\}')(?:\s*,\s*''\))?\s+IN\s*\('assessment_no_valid_questions',\s*'assessment_coverage_incomplete'\)",
-        sql,
-    )
+    assert "COALESCE(params->'completion'->>'outcome', '') = ANY(CAST(:assessment_errors AS text[]))" in sql
     assert "jsonb_typeof(params->'documents') = 'array'" in sql
     assert "tenant_id = :tenant_id" in sql
     assert "params->'documents' @> CAST(:documents AS jsonb)" in sql
     assert "params->'documents' <@ CAST(:documents AS jsonb)" in sql
-    assert db.execute.await_args.args[1] == {
-        "tenant_id": str(tenant_id), "documents": json.dumps([str(document_id)]),
-    }
+    params = db.execute.await_args.args[1]
+    assert params["tenant_id"] == str(tenant_id)
+    assert params["documents"] == json.dumps([str(document_id)])
+    assert params["assessment_errors"] == ["assessment_no_valid_questions", "assessment_coverage_incomplete"]
+    assert params["approved_sources"] == "[]"
+    assert "v3_pending_stages" in params["protected_keys"]
 
 
 @pytest.mark.asyncio

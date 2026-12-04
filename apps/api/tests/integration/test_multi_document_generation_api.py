@@ -583,6 +583,58 @@ async def test_in_flight_generation_only_excludes_valid_saved_assessment_review_
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "case,expected_blocking",
+    [
+        ("available_draft", False),
+        ("deleted_draft", False),
+        ("awaiting_provider", True),
+        ("pending_save", True),
+        ("unchanged_approval", True),
+        ("missing_approval", True),
+        ("changed_approval", False),
+        ("unfinished_work", True),
+    ],
+)
+async def test_v3_admission_distinguishes_recoverable_and_settled_jobs(
+    db_session, make_tenant, make_user, make_document, make_course, case, expected_blocking,
+):
+    from app.models.ai_job import AIJob
+    from app.modules.ai.router import _in_flight_generation_for_documents
+    from app.modules.source_editorial_review.domain import SOURCE_PINS
+
+    tenant = await make_tenant(name="Recovery admission", slug=f"recovery-{uuid4().hex[:8]}")
+    actor = await make_user(tenant, role="methodologist")
+    document = await make_document(tenant, actor)
+    approval = {"document_id": str(document.id), "approval_id": str(uuid4())}
+    new_approval = {**approval, "approval_id": str(uuid4())}
+    draft_cases = {"available_draft", "deleted_draft", "awaiting_provider", "pending_save"}
+    course_id = None
+    if case == "available_draft":
+        course_id = (await make_course(tenant, actor, title="Draft to review")).id
+    elif case in draft_cases:
+        course_id = uuid4()
+    reason = ("assessment_coverage_incomplete" if case in draft_cases else
+              "generation_interrupted" if case == "unfinished_work" else "source_reference_review_required")
+    result = {"v3_pending_stages": None} if case == "awaiting_provider" else {}
+    if case == "pending_save":
+        result["v3_final_save_intent"] = {}
+    job = AIJob(
+        id=str(uuid4()), tenant_id=tenant.id, user_id=actor.id, course_id=course_id,
+        status="interrupted", stage="interrupted", errors=[reason], result=result,
+        params={"documents": [str(document.id)], "source_analysis": {
+            "generation_engine": "evidence_v3", "analysis_mode": "direct_source", SOURCE_PINS: [approval],
+        }},
+    )
+    db_session.add(job)
+    await db_session.flush()
+
+    approved = None if case == "missing_approval" else [approval if case == "unchanged_approval" else new_approval]
+    found = await _in_flight_generation_for_documents(db_session, tenant.id, [document.id], approved_sources=approved)
+    assert (str(found) == job.id) is expected_blocking
+
+
+@pytest.mark.asyncio
 async def test_concurrent_identical_submissions_create_exactly_one_job(monkeypatch):
     """Two near-simultaneous identical HTTP submissions must admit at most
     one generation job: the admission check + insert is serialized by a

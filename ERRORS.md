@@ -11943,3 +11943,12 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Verification: production diagnosis reproduced the stale reference read-only. Local activity regressions cover both persisted assessment errors with and without a visible course, and the detail and resume checks cover rejection before queue admission.
 - Prevention: check available, deleted, and tenant-inaccessible draft references whenever history exposes a next action.
 - Release follow-up: CI 47346289393 found three pending-provider fence regressions in the first candidate. The new lookup ran before reconciliation and assumed a course field for partial job records. Keep the existing pending-provider decision first and include the pending lifecycle tests in draft-recovery checks.
+
+## AI-JOBS-006 - Settled draft and source-review holds blocked fresh admission
+
+- Date: 2026-12-04.
+- Symptom: the same-source guard counted current-engine assessment drafts and source-review holds as in-flight even when the next action was review or explicitly preparing a fresh course from a newly approved edition.
+- Cause: the guard recognized only the legacy V2 assessment completion and did not distinguish an unchanged approval from a new immutable approval.
+- Fix: current-engine assessment outcomes with a draft reference allow independent admission. Source-review holds only release the document set after a new approval. Pending provider responses and unresolved commits remain fenced. Draft review never dispatches a resume.
+- Verification: read-only DEV reproduction on 0.11.188 and admission, pending-provider, retry and saved-checkpoint regressions.
+- Prevention: check both generations of stored job metadata and separate terminal review from resumable work before changing the same-source guard.
