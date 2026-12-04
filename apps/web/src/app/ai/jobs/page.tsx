@@ -1,30 +1,87 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useT } from '@/i18n/useT';
 import { useAuthStore } from '@/store/authStore';
 import { api } from '@/lib/api';
-import type { AIGenerationJob } from '@/lib/aiGenerationJobs';
+import { readStatusEventStream } from '@/lib/statusEventStream';
 import { getCourseCatalogCopy } from '@/features/course-catalog/copy';
+import { sourceReviewHref } from '@/features/source-editorial-review/contract';
 import { LoadError } from '@/components/ui/LoadError';
 import { WorkspacePage } from '@/features/workspace-design';
+import { labels } from './copy';
 
-const labels = {
-  ru: { open: 'Открыть задание', empty: 'Заданий пока нет', limit: 'До 20 последних заданий', unknown: 'Статус уточняется',
-    pending: 'В очереди', running: 'В работе', completed: 'Готово', failed: 'Ошибка', cancelled: 'Отменено',
-    interrupted: 'Прервано', reconciliation_required: 'Ожидает сверки' },
-  kk: { open: 'Тапсырманы ашу', empty: 'Әзірге тапсырмалар жоқ', limit: 'Соңғы 20 тапсырмаға дейін', unknown: 'Күйі анықталуда',
-    pending: 'Кезекте', running: 'Орындалуда', completed: 'Дайын', failed: 'Қате', cancelled: 'Бас тартылды',
-    interrupted: 'Үзілді', reconciliation_required: 'Тексеруді күтуде' },
-  en: { open: 'Open job', empty: 'No generation jobs yet', limit: 'Up to 20 recent jobs', unknown: 'Status pending',
-    pending: 'Queued', running: 'Running', completed: 'Completed', failed: 'Failed', cancelled: 'Cancelled',
-    interrupted: 'Interrupted', reconciliation_required: 'Reconciliation required' },
+type Copy = typeof labels[keyof typeof labels];
+type Filter = keyof Copy['filters'];
+type Job = {
+  id: string;
+  kind: keyof Copy['kind'];
+  status: string;
+  stage: string | null;
+  progress: number;
+  created_at: string | null;
+  title: string | null;
+  source_title: string | null;
+  source_id: string | null;
+  source_review_available: boolean;
+  lesson_id: string | null;
+  course_title: string | null;
+  course_id: string | null;
+  reason: keyof Copy['reasons'] | null;
 };
+type Activity = { jobs: Job[]; stream_available: boolean };
+
+const PATH = '/v1/ai/job-activity';
+const POLL_MS = 5000;
+const RECONNECT_MS = 30000;
+const stages: Record<string, keyof Copy['stages']> = {
+  queued: 'queued', document_processing: 'documents', extraction: 'documents',
+  source_processing: 'documents', ingestion: 'documents', architect: 'architect', evidence_plan: 'architect',
+  content_generation: 'content', realization: 'content', lesson_cycle: 'content',
+  quality: 'quality', quality_check: 'quality', assessment: 'assessment',
+  saving: 'saving', indexing: 'embedding', embedding: 'embedding',
+};
+
+function group(status: string): Exclude<Filter, 'all'> {
+  if (status === 'pending' || status === 'running') return 'active';
+  if (['completed', 'cancelled', 'abandoned'].includes(status)) return 'done';
+  return 'attention';
+}
+
+function nextAction(job: Job): { label: keyof Copy['actions']; href: string } | null {
+  const source = job.source_id && encodeURIComponent(job.source_id);
+  const course = job.course_id && '/courses/' + encodeURIComponent(job.course_id) + '/edit';
+  if (job.kind === 'course_generation') {
+    if (job.status === 'completed' && course) return { label: 'course', href: course };
+    return { label: group(job.status) === 'active' ? 'progress' : 'checkJob',
+      href: '/ai/generate?job_id=' + encodeURIComponent(job.id) };
+  }
+  if (job.kind === 'document_reindex' && source) {
+    if (job.status === 'completed' && job.source_review_available) {
+      return { label: 'review', href: sourceReviewHref(source) };
+    }
+    return { label: 'document', href: '/documents?document_id=' + source };
+  }
+  if (course && job.status === 'completed' && job.lesson_id) {
+    return { label: 'lesson', href: course + '?lessonId=' + encodeURIComponent(job.lesson_id) };
+  }
+  return course ? { label: 'course', href: course } : null;
+}
+
+function parseActivity(payload: unknown): Activity {
+  const snapshot = payload as Activity | null;
+  if (!snapshot || typeof snapshot.stream_available !== 'boolean' || !Array.isArray(snapshot.jobs)
+    || snapshot.jobs.length > 20 || snapshot.jobs.some(job => !job || typeof job.id !== 'string'
+      || !Object.hasOwn(labels.ru.kind, job.kind) || typeof job.status !== 'string')) {
+    throw new Error('job_activity_snapshot_invalid');
+  }
+  return snapshot;
+}
 
 export default function GenerationJobsPage() {
   const { user, sessionEpoch } = useAuthStore();
-  if (!user || !['methodologist', 'admin', 'superadmin'].includes(user.role)) return null;
+  if (!user || !['methodologist', 'superadmin'].includes(user.role)) return null;
   return <GenerationJobs key={JSON.stringify([user.tenant_id, user.user_id, sessionEpoch])} />;
 }
 
@@ -32,39 +89,103 @@ function GenerationJobs() {
   const { lang, t } = useT();
   const copy = labels[lang] ?? labels.ru;
   const catalog = getCourseCatalogCopy(lang);
-  const [jobs, setJobs] = useState<AIGenerationJob[]>();
+  const [jobs, setJobs] = useState<Job[]>();
+  const [filter, setFilter] = useState<Filter>('all');
   const [failed, setFailed] = useState(false);
   const [request, setRequest] = useState(0);
+  const reconnectAt = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    setFailed(false);
-    void api.get<AIGenerationJob[]>('/v1/ai/jobs', { signal: controller.signal }).then(({ data }) => {
-      if (!controller.signal.aborted) setJobs(data.filter(job => job.job_type === 'course_generation' || (!job.job_type && job.course_id)));
-    }).catch(() => {
-      if (!controller.signal.aborted) setFailed(true);
-    });
-    return () => controller.abort();
+    const { signal } = controller;
+    let timer: number | undefined;
+    const apply = (snapshot: Activity) => {
+      if (signal.aborted) return false;
+      setJobs(snapshot.jobs);
+      setFailed(false);
+      return true;
+    };
+
+    async function update() {
+      try {
+        const { data } = await api.get<Activity>(PATH, { signal });
+        const current = parseActivity(data);
+        if (!apply(current)) return;
+        if (current.stream_available && Date.now() >= reconnectAt.current) {
+          try {
+            await readStatusEventStream(PATH + '/events', signal, parseActivity, apply);
+          } catch {
+            // Resume with the same read endpoint if the stream is interrupted.
+          }
+          if (signal.aborted) return;
+          reconnectAt.current = Date.now() + RECONNECT_MS;
+          timer = window.setTimeout(update, 0);
+          return;
+        }
+      } catch {
+        if (!signal.aborted) setFailed(true);
+      }
+      if (!signal.aborted) timer = window.setTimeout(update, POLL_MS);
+    }
+
+    void update();
+    return () => { controller.abort(); window.clearTimeout(timer); };
   }, [request]);
 
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
+  const visible = jobs?.filter(job => filter === 'all' || filter === group(job.status));
+  const retry = () => { reconnectAt.current = 0; setRequest(value => value + 1); };
   return <WorkspacePage id="ai-generation-jobs" className="mx-auto max-w-5xl" title={catalog.generationJobs} actions={
     <Link className="rounded-xl bg-primary px-4 py-2 text-primary-foreground" href="/ai/generate?new=1">{catalog.createFromDocuments}</Link>
   }>
-    {failed ? <LoadError title={t('common.loadFailed')} retryLabel={t('common.retry')} onRetry={() => setRequest(value => value + 1)} />
-      : !jobs ? <p role="status">{t('common.loading')}</p>
-      : !jobs.length ? <p className="rounded-xl border border-border bg-card p-5">{copy.empty}</p>
-      : <>
-        <p className="text-sm text-muted-foreground">{copy.limit}</p>
-        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-          {jobs.map(job => <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div>
-              <p className="font-medium">{copy[job.status as keyof typeof copy] ?? copy.unknown}</p>
-              <p className="text-sm text-muted-foreground"><time dateTime={job.created_at}>{date.format(new Date(job.created_at))}</time> · {job.id.slice(0, 8)}</p>
-            </div>
-            <Link className="rounded-lg border border-border px-3 py-2 text-primary" href={'/ai/generate?job_id=' + encodeURIComponent(job.id)}>{copy.open}</Link>
-          </li>)}
-        </ul>
-      </>}
+    {failed && !jobs && <LoadError title={t('common.loadFailed')} retryLabel={t('common.retry')} onRetry={retry} />}
+    {!jobs && !failed && <p role="status">{t('common.loading')}</p>}
+    {jobs && <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label={catalog.generationJobs} className="flex flex-wrap gap-2">
+          {(Object.keys(copy.filters) as Filter[]).map(value => <button
+            type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}
+            className={'min-h-10 rounded-lg border px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-ring '
+              + (filter === value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted')}
+          >{copy.filters[value]}</button>)}
+        </div>
+        {jobs.length === 20 && <p className="text-sm text-muted-foreground">{copy.limit}</p>}
+      </div>
+      {failed && <p role="status" className="rounded-xl border border-border bg-muted p-3 text-sm">{copy.stale}</p>}
+      {!visible?.length ? <p className="rounded-xl border border-border bg-card p-5">{jobs.length ? copy.noMatches : copy.empty}</p>
+        : <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+          {visible.map(job => <JobRow key={job.id} job={job} copy={copy} date={date} />)}
+        </ul>}
+    </>}
   </WorkspacePage>;
+}
+
+function JobRow({ job, copy, date }: { job: Job; copy: Copy; date: Intl.DateTimeFormat }) {
+  const status = Object.hasOwn(copy.status, job.status) ? copy.status[job.status as keyof Copy['status']] : copy.status.unknown;
+  const kind = copy.kind[job.kind];
+  const stage = job.stage && Object.hasOwn(stages, job.stage) ? copy.stages[stages[job.stage]] : null;
+  const action = nextAction(job);
+  const reason = job.reason && Object.hasOwn(copy.reasons, job.reason) ? copy.reasons[job.reason] : null;
+  const context = [...new Set([job.course_title, job.source_title])].filter(value => value && value !== job.title);
+  const active = group(job.status) === 'active';
+  return <li className="grid min-w-0 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+    <div className="min-w-0 space-y-1">
+      <p className="break-words font-semibold">{job.title || kind}</p>
+      {context.length > 0 && <p className="break-words text-sm text-muted-foreground">{context.join(' · ')}</p>}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+        {job.title && <span>{kind}</span>}
+        <span className={'rounded-full px-2 py-0.5 text-xs font-medium '
+          + (group(job.status) === 'attention' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-foreground')}>{status}</span>
+        {stage && !(job.stage === 'queued' && job.status === 'pending') && <span>{stage}</span>}
+        {active && <span>{job.progress}%</span>}
+      </div>
+      {reason && <p className="text-sm">{reason}</p>}
+      <p className="text-xs text-muted-foreground">
+        {job.created_at && <><time dateTime={job.created_at}>{date.format(new Date(job.created_at))}</time> · </>}
+        {job.id.slice(0, 8)}
+      </p>
+    </div>
+    {action && <Link className="w-fit rounded-lg border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-muted"
+      href={action.href}>{copy.actions[action.label]}</Link>}
+  </li>;
 }

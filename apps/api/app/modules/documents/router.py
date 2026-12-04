@@ -246,6 +246,7 @@ async def list_documents(
 @router.get("/catalog", response_model=DocumentCatalogResponse)
 async def catalog_documents(
     q: Annotated[str | None, Query(max_length=200)] = None,
+    document_id: uuid.UUID | None = None,
     category: DocumentCategory | None = None,
     index_status: DocumentIndexStatus | None = None,
     lifecycle_status: DocumentLifecycleStatus = "active",
@@ -265,6 +266,7 @@ async def catalog_documents(
             user.tenant_id,
             CatalogFilters(
                 q=q,
+                document_id=document_id,
                 category=category,
                 index_status=index_status,
                 lifecycle_status=lifecycle_status,

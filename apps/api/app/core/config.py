@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     METHODOLOGIST_LESSON_CORRECTION_ENABLED: bool = False
     AI_JOB_STATUS_SSE_ENABLED: bool = False
     AI_OPERATION_STATUS_SSE_ENABLED: bool = False
+    AI_JOB_ACTIVITY_SSE_ENABLED: bool = False
     SOURCE_REVIEW_STATUS_SSE_ENABLED: bool = False
     AI_LESSON_CYCLE_DEV_ENABLED: bool = False
     AI_LESSON_CYCLE_DEV_TENANTS: list[str] = Field(default_factory=list)

@@ -53,6 +53,7 @@ class CatalogFilters:
     cursor: str | None = None
     limit: int = 25
     include_usages_summary: bool = False
+    document_id: UUID | None = None
 
 
 def _usage_cursor(index: int) -> str:
@@ -489,6 +490,8 @@ async def list_catalog(
         Document.lifecycle_status == filters.lifecycle_status,
     )
 
+    if filters.document_id is not None:
+        statement = statement.where(Document.id == filters.document_id)
     if filters.q:
         pattern = f"%{_escape_search(filters.q.strip())}%"
         statement = statement.where(

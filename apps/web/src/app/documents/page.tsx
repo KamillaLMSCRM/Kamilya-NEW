@@ -136,12 +136,23 @@ function ScopedDocumentsPage() {
   const [loadError, setLoadError] = useState('');
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
+  const [documentId, setDocumentId] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const id = new URLSearchParams(window.location.search).get('document_id');
+    return id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : null;
+  });
+  const clearDocumentFocus = () => {
+    setDocumentId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('document_id');
+    window.history.replaceState(window.history.state, '', url);
+  };
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
   const [categoryFilter, setCategoryFilter] = useState<'all' | DocumentCategory>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | DocumentIndexStatus>('all');
   const [lifecycleFilter, setLifecycleFilter] = useState<DocumentLifecycleStatus>('active');
-  const hasCatalogFilters = Boolean(search.trim()) || categoryFilter !== 'all' || statusFilter !== 'all';
+  const hasCatalogFilters = Boolean(documentId || search.trim()) || categoryFilter !== 'all' || statusFilter !== 'all';
   const emptyTitle = hasCatalogFilters ? t('documents.noMatches')
     : lifecycleFilter === 'delete_failed' ? t('documents.noAttention')
     : lifecycleFilter === 'deletion_pending' ? t('documents.noneDeleting')
@@ -189,6 +200,7 @@ function ScopedDocumentsPage() {
         limit: String(PAGE_SIZE),
         include: 'usages_summary',
       });
+      if (documentId) params.set('document_id', documentId);
       if (debouncedSearch.trim()) params.set('q', debouncedSearch.trim());
       if (categoryFilter !== 'all') params.set('category', categoryFilter);
       if (statusFilter !== 'all') params.set('index_status', statusFilter);
@@ -206,7 +218,7 @@ function ScopedDocumentsPage() {
     } finally {
       if (alive.current) { setLoading(false); setLoadingMore(false); }
     }
-  }, [categoryFilter, debouncedSearch, lifecycleFilter, statusFilter, t]);
+  }, [categoryFilter, debouncedSearch, documentId, lifecycleFilter, statusFilter, t]);
 
   useEffect(() => {
     void fetchDocuments();
@@ -667,6 +679,10 @@ function ScopedDocumentsPage() {
         ))}
       </div>
 
+      {documentId && <button type="button" onClick={clearDocumentFocus}
+        className="w-fit rounded-lg border border-border px-3 py-2 text-sm text-primary hover:bg-muted">
+        {t('documents.clearFilters')}
+      </button>}
       <div className="grid w-full min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(240px,1fr)_minmax(160px,220px)_minmax(160px,220px)]">
         <label className="relative min-w-0 md:col-span-2 xl:col-span-1">
           <span className="sr-only">{t('documents.search')}</span>
@@ -727,7 +743,7 @@ function ScopedDocumentsPage() {
           <p className="text-xs text-muted-foreground">{emptyHint}</p>
           {(hasCatalogFilters || lifecycleFilter !== 'active') && (
             <button type="button" className="mt-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
-              onClick={() => { setSearch(''); setCategoryFilter('all'); setStatusFilter('all'); setLifecycleFilter('active'); }}>
+              onClick={() => { if (documentId) clearDocumentFocus(); setSearch(''); setCategoryFilter('all'); setStatusFilter('all'); setLifecycleFilter('active'); }}>
               {t('documents.clearFilters')}
             </button>
           )}

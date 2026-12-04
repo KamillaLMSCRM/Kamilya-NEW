@@ -7,12 +7,13 @@ import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import datetime, timezone
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, TypeVar, cast
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
+from pydantic import BaseModel
 from sqlalchemy import or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,6 +43,7 @@ from app.modules.ai.generation_engine import (
     RETIRED_GENERATION_ENGINE_MESSAGE,
     job_uses_current_generation_engine,
 )
+from app.modules.ai.job_activity import OPERATION_TYPES, JobActivity, read_job_activity
 from app.modules.ai.job_service import (
     AIJobAdmissionLimitReachedError,
     AIJobDispatchOutcomeUnknownError,
@@ -477,13 +479,10 @@ def _job_type(job: AIJob) -> str:
     return str(action) if action else "other"
 
 
-_STREAMED_OPERATION_TYPES = frozenset(("document_reindex", "regenerate_lesson", "regenerate_module"))
-
-
 def _job_stream_enabled(settings: Settings, job_type: str) -> bool:
     if job_type == "course_generation":
         return settings.AI_JOB_STATUS_SSE_ENABLED
-    return job_type in _STREAMED_OPERATION_TYPES and settings.AI_OPERATION_STATUS_SSE_ENABLED
+    return job_type in OPERATION_TYPES and settings.AI_OPERATION_STATUS_SSE_ENABLED
 
 
 @router.post("/generate-course", response_model=AIJobResponse, status_code=202)
@@ -856,6 +855,58 @@ async def list_jobs(
     ]
 
 
+def _activity_status(job: AIJob) -> str:
+    return _visible_job_status_message(job)[0]
+
+
+@tenant_router.get("/job-activity", response_model=JobActivity)
+async def get_job_activity(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[User, Depends(require_ai_job_access)],
+) -> JobActivity:
+    return await read_job_activity(
+        db, cast(UUID, user.tenant_id), visible_status=_activity_status,
+        stream_available=get_settings().AI_JOB_ACTIVITY_SSE_ENABLED,
+    )
+
+
+@router.get("/job-activity/events")
+async def job_activity_events(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security)],
+) -> StreamingResponse:
+    if not get_settings().AI_JOB_ACTIVITY_SSE_ENABLED:
+        raise HTTPException(404, "Job activity stream unavailable")
+    if credentials is None:
+        raise HTTPException(401, "Authentication required", headers={"WWW-Authenticate": "Bearer"})
+
+    claims = decode_token(credentials.credentials)
+    raw_tenant = claims.get("tenant_id")
+    if claims.get("type") != "access" or not isinstance(raw_tenant, str):
+        raise HTTPException(404, "Job activity not found")
+    try:
+        tenant_id = UUID(raw_tenant)
+    except ValueError:
+        raise HTTPException(404, "Job activity not found") from None
+
+    async def read() -> JobActivity:
+        async with async_session_factory() as session:
+            viewer = await get_current_active_user(await get_current_user(credentials, session), session)
+            await require_ai_job_access(viewer)
+            if viewer.tenant_id != tenant_id:
+                raise HTTPException(404, "Job activity not found")
+            return await read_job_activity(
+                session, tenant_id, visible_status=_activity_status, stream_available=True,
+            )
+
+    updates = cast(JobStatusUpdates | None, getattr(request.app.state, "job_status_updates", None))
+    if updates is None or not updates.ready.is_set():
+        raise HTTPException(503, "Job activity stream unavailable")
+    return await _job_event_response(
+        updates, tenant_id, credentials.credentials, f"job-activity:{tenant_id}", read,
+    )
+
+
 @router.get("/jobs/{job_id}", response_model=AIJobResponse)
 async def get_job(
     job_id: str,
@@ -921,9 +972,27 @@ async def job_status_events(
             current.status_stream_available = True
             return current
 
+    return await _job_event_response(
+        updates, tenant_id, credentials.credentials, job_id, read,
+        terminal=lambda snapshot: snapshot.status not in ACTIVE_STATUSES,
+    )
+
+
+JobSnapshot = TypeVar("JobSnapshot", bound=BaseModel)
+
+
+async def _job_event_response(
+    updates: JobStatusUpdates,
+    tenant_id: UUID,
+    token: str,
+    resource_id: str,
+    read: Callable[[], Awaitable[JobSnapshot]],
+    *,
+    terminal: Callable[[JobSnapshot], bool] | None = None,
+) -> StreamingResponse:
     generation_at_read = updates.generation
     try:
-        initial = await updates.snapshot(credentials.credentials, job_id, read, opening=True)
+        initial = await updates.snapshot(token, resource_id, read, opening=True)
     except TimeoutError:
         raise HTTPException(503, "Job status stream unavailable") from None
 
@@ -934,7 +1003,7 @@ async def job_status_events(
                 current = initial
                 if updates.generation != generation_at_read:
                     changed.clear()
-                    current = await updates.snapshot(credentials.credentials, job_id, read)
+                    current = await updates.snapshot(token, resource_id, read)
                 while updates.ready.is_set():
                     payload = current.model_dump_json()
                     if payload != previous:
@@ -942,7 +1011,7 @@ async def job_status_events(
                         previous = payload
                     else:
                         yield ": heartbeat\n\n"
-                    if current.status not in ACTIVE_STATUSES:
+                    if terminal is not None and terminal(current):
                         return
                     try:
                         await asyncio.wait_for(changed.wait(), RECHECK_SECONDS)
@@ -952,7 +1021,7 @@ async def job_status_events(
                     if not updates.ready.is_set():
                         return
                     changed.clear()
-                    current = await updates.snapshot(credentials.credentials, job_id, read)
+                    current = await updates.snapshot(token, resource_id, read)
         except HTTPException:
             # An expired or revoked grant closes the stream. The normal client
             # request handles refresh and role changes.

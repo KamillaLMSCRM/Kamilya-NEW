@@ -6,15 +6,13 @@ from collections import defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from hashlib import sha256
-from typing import Any, Generic, TypeVar
+from typing import Any, TypeVar, cast
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
-
-from app.modules.ai.schemas import AIJobResponse
 
 logger = logging.getLogger(__name__)
 CHANNEL = "kamilya_ai_job_status"
@@ -34,7 +32,7 @@ SELECT EXISTS (
 Snapshot = TypeVar("Snapshot")
 
 
-class PostgresStatusUpdates(Generic[Snapshot]):
+class PostgresStatusUpdates:
     """Coalesce authorized snapshot reads after committed PostgreSQL changes."""
 
     def __init__(self, database_url: str, *, channel: str, trigger_check: str, connection_name: str) -> None:
@@ -45,12 +43,12 @@ class PostgresStatusUpdates(Generic[Snapshot]):
         # example ssl) are translated into asyncpg arguments by SQLAlchemy.
         self.engine = create_async_engine(database_url, poolclass=NullPool)
         self.subscribers: dict[str, set[asyncio.Event]] = defaultdict(set)
-        self.in_flight: dict[tuple[bytes, str, int], asyncio.Task[Snapshot]] = {}
+        self.in_flight: dict[tuple[bytes, str, int], asyncio.Task[Any]] = {}
         self.ready = asyncio.Event()
         self.generation = 0
         self.listener: asyncio.Task[None] | None = None
 
-    def start(self, *additional: "PostgresStatusUpdates[Any]") -> None:
+    def start(self, *additional: "PostgresStatusUpdates") -> None:
         if self.listener is None:
             self.listener = asyncio.create_task(self._listen((self, *additional)))
 
@@ -96,7 +94,7 @@ class PostgresStatusUpdates(Generic[Snapshot]):
     def _receive(self, _conn: object, _pid: int, _channel: str, scope: str) -> None:
         self.notify_tenant(scope)
 
-    async def _listen(self, channels: tuple["PostgresStatusUpdates[Any]", ...]) -> None:
+    async def _listen(self, channels: tuple["PostgresStatusUpdates", ...]) -> None:
         while True:
             disconnected = asyncio.Event()
             try:
@@ -146,11 +144,11 @@ class PostgresStatusUpdates(Generic[Snapshot]):
             self.in_flight[key] = task
             # A disconnected subscriber may leave a read finishing on its own.
             task.add_done_callback(lambda done: None if done.cancelled() else done.exception())
-        return await asyncio.shield(task)
+        return await asyncio.shield(cast(asyncio.Task[Snapshot], task))
 
 
 
-class JobStatusUpdates(PostgresStatusUpdates[AIJobResponse]):
+class JobStatusUpdates(PostgresStatusUpdates):
     """One generation listener per API process; existing tenant-wide queue wakeups."""
 
     def __init__(self, database_url: str) -> None:

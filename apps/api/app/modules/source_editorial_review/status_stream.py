@@ -33,7 +33,7 @@ class ReviewStatusSnapshot(BaseModel):
     status_stream_available: bool
 
 
-class SourceReviewStatusUpdates(PostgresStatusUpdates[ReviewStatusSnapshot]):
+class SourceReviewStatusUpdates(PostgresStatusUpdates):
     def __init__(self, database_url: str) -> None:
         super().__init__(database_url, channel=CHANNEL, trigger_check=TRIGGER_CHECK,
                          connection_name="kamilya-source-review-sse")
