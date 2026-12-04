@@ -11914,3 +11914,13 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: recognize that exact partial checkpoint as active in the catalog lookup, status watchers and legacy list refresh. Match the job to the current document revision and stop tracking a settled partial result.
 - Verification: desktop DEV reproduced the missing final catalog refresh during reindex even though the worker persisted a final ready index. The local regression covers the intermediate and settled partial states.
 - Prevention: exercise reload while the worker is between the text checkpoint and the final vector commit.
+
+
+## AI-OP-SSE-004 - The tenant helper import changed unrelated cancellation test binding
+
+- Date: 2026-12-04
+- Symptom: the 0.11.184 CI unit job failed ten cancellation and reservation cleanup cases after the regeneration RLS fix.
+- Cause: hoisting the tenant setter to the router module made pre-existing cancellation paths retain an early bound function while the tests patch the helper on its owning module.
+- Fix: retain the original imports in cancellation handlers. New regeneration paths also resolve the same helper on its owning module.
+- Verification: CI run 47291053472 isolated the entire failure set to test_generation_reservation_lock_order. After restoring the import, all 157 focused Python checks passed, including the ten affected cases and the regeneration and stream contracts.
+- Prevention: include cancellation, worker progress writes and regeneration in the focused regression selection when changing the tenant binding.
