@@ -335,13 +335,15 @@ class TestTelegramWebhook:
 
     def test_start_command_does_not_500(self, client):
         """The /start branch responds 200 before touching the DB."""
-        resp = client.post(
-            "/api/v1/telegram/webhook",
-            json=_telegram_update("/start"),
-            headers=WEBHOOK_HEADERS,
-        )
+        with patch("app.modules.auth.telegram.send_telegram_message", new_callable=AsyncMock) as send_message:
+            resp = client.post(
+                "/api/v1/telegram/webhook",
+                json=_telegram_update("/start"),
+                headers=WEBHOOK_HEADERS,
+            )
         assert resp.status_code == 200
         assert resp.json() == {"ok": True}
+        send_message.assert_awaited_once()
 
     def test_unknown_six_digit_code_replies_not_bound(self, client):
         """When the candidate lookup returns no user, bot replies with
