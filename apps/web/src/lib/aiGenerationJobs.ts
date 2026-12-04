@@ -1,6 +1,7 @@
 export interface AIGenerationJob {
   id: string;
   status: string;
+  status_stream_available?: boolean;
   job_type?: string;
   course_id: string | null;
   created_at: string;

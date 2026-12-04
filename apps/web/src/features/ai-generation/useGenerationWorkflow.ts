@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { getAuthSessionEpoch, subscribeAuth } from '@/lib/auth';
 import {
   selectOldestActiveCourseJob,
   type AIGenerationJob,
@@ -12,6 +13,7 @@ import {
   initialGenerationWorkflowState,
   type GenerationWorkflowAction,
 } from './generationWorkflow';
+import { readJobStatusStream } from './jobStatusStream';
 
 const activeJobStorageKey = 'ai_active_job_id';
 const workflowContextStorageKey = 'ai_generation_workflow_context';
@@ -67,6 +69,8 @@ export function useGenerationWorkflow(
   const workflowEpoch = useRef(0);
   const requestedJobRef = useRef(requestedJobId);
   requestedJobRef.current = requestedJobId;
+  const currentJobRef = useRef(state.currentJob);
+  currentJobRef.current = state.currentJob;
   const [requestedJobMissing, setRequestedJobMissing] = useState(false);
 
   useEffect(() => {
@@ -203,22 +207,37 @@ export function useGenerationWorkflow(
     dispatch({ type: 'job_started', job, programId });
   }, [requestedProgramId, state.programId]);
 
-  const refreshJob = useCallback(async () => {
-    if (!state.currentJob) return;
-    const epoch = workflowEpoch.current;
-    const requestKey = getRequestKeyRef.current?.();
-    const selectedJobId = requestedJobRef.current;
-    const response = await api.get<AIGenerationJob>(`/v1/ai/jobs/${state.currentJob.id}`);
-    if (!mountedRef.current || epoch !== workflowEpoch.current || selectedJobId !== requestedJobRef.current
-        || (requestKey !== undefined && getRequestKeyRef.current?.() !== requestKey)) return;
-    const job = response.data;
-    if (job.id !== state.currentJob.id) throw new Error('refresh_job_identity_mismatch');
+  const applyObservedJob = useCallback((job: AIGenerationJob) => {
     dispatch(actionForPolledJob(job));
     if (!isRestorable(job)) {
       localStorage.removeItem(activeJobStorageKey);
       clearWorkflowContext();
     }
-  }, [state.currentJob]);
+  }, []);
+
+  const fetchObservedJob = useCallback(async (signal?: AbortSignal) => {
+    const target = currentJobRef.current;
+    if (!target) return;
+    const epoch = workflowEpoch.current;
+    const authEpoch = getAuthSessionEpoch();
+    const requestKey = getRequestKeyRef.current?.();
+    const selectedJobId = requestedJobRef.current;
+    const path = `/v1/ai/jobs/${target.id}`;
+    const response = await (signal
+      ? api.get<AIGenerationJob>(path, { signal })
+      : api.get<AIGenerationJob>(path));
+    if (!mountedRef.current || epoch !== workflowEpoch.current || selectedJobId !== requestedJobRef.current
+        || authEpoch !== getAuthSessionEpoch() || signal?.aborted
+        || (requestKey !== undefined && getRequestKeyRef.current?.() !== requestKey)) return;
+    const job = response.data;
+    if (job.id !== target.id) throw new Error('refresh_job_identity_mismatch');
+    applyObservedJob(job);
+    return job;
+  }, [applyObservedJob]);
+
+  const refreshJob = useCallback(async () => {
+    await fetchObservedJob();
+  }, [fetchObservedJob]);
 
   const cancelJob = useCallback(async () => {
     if (!state.currentJob) return;
@@ -323,16 +342,55 @@ export function useGenerationWorkflow(
     dispatch({ type: 'job_cleared' });
   }, []);
 
+  const watchedJobId = state.currentJob && isActive(state.currentJob) ? state.currentJob.id : null;
+  const advertisedStream = state.currentJob?.status_stream_available === true;
+  const watchedEpoch = workflowEpoch.current;
   useEffect(() => {
-    const job = state.currentJob;
-    if (!job || !isActive(job)) return;
-    const interval = window.setInterval(() => {
-      void refreshJob().catch(() => {
-        // Keep polling through transient network failures.
-      });
-    }, 3000);
-    return () => window.clearInterval(interval);
-  }, [refreshJob, state.currentJob]);
+    if (!watchedJobId) return;
+    const jobId = watchedJobId;
+    const abort = new AbortController();
+    const authEpoch = getAuthSessionEpoch();
+    const requestKey = getRequestKeyRef.current?.();
+    const selection = requestedJobRef.current;
+    let timer: number | undefined;
+    let finished = false;
+    const isCurrent = () => !abort.signal.aborted && mountedRef.current
+      && watchedEpoch === workflowEpoch.current && authEpoch === getAuthSessionEpoch()
+      && selection === requestedJobRef.current && requestKey === getRequestKeyRef.current?.();
+    const unsubscribe = subscribeAuth(() => {
+      if (authEpoch !== getAuthSessionEpoch()) abort.abort();
+    });
+    async function watch() {
+      if (!isCurrent() || finished) return;
+      if (advertisedStream) {
+        try {
+          await readJobStatusStream(jobId, abort.signal, (job) => {
+            if (!isCurrent()) return false;
+            applyObservedJob(job);
+            finished = !isActive(job);
+            return !finished;
+          });
+        } catch {
+          // The canonical GET below also handles token refresh and flag rollback.
+        }
+      }
+      if (!isCurrent() || finished) return;
+      try {
+        const next = await fetchObservedJob(abort.signal);
+        if (next && !isActive(next)) return;
+      } catch {
+        // Reconnect or retry the snapshot after a temporary transport failure.
+      }
+      if (isCurrent()) timer = window.setTimeout(() => void watch(), 3000);
+    }
+    if (advertisedStream) void watch();
+    else timer = window.setTimeout(() => void watch(), 3000);
+    return () => {
+      unsubscribe();
+      abort.abort();
+      window.clearTimeout(timer);
+    };
+  }, [advertisedStream, applyObservedJob, fetchObservedJob, requestedJobId, watchedEpoch, watchedJobId]);
 
   return {
     ...state,

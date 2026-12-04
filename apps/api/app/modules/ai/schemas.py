@@ -177,6 +177,7 @@ class DocumentCompatibilityResponse(BaseModel):
 class AIJobResponse(BaseModel):
     id: str
     status: str
+    status_stream_available: bool = False
     retained_response_replay_available: bool = False
     abandon_available: bool = False
     job_type: str = "other"

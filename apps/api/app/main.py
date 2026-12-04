@@ -187,8 +187,12 @@ async def lifespan(app: FastAPI):
     from app.core import debug_log_buffer
 
     debug_log_buffer.install()
-    yield
-    # --- shutdown ---
+    try:
+        yield
+    finally:
+        updates = getattr(app.state, "job_status_updates", None)
+        if updates is not None:
+            await updates.close()
 
 
 app = FastAPI(

@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     SOURCE_EDITORIAL_REVIEW_ENABLED: bool | None = None
     METHODOLOGIST_DOCUMENT_DRAFT_ENABLED: bool = False
     METHODOLOGIST_LESSON_CORRECTION_ENABLED: bool = False
+    AI_JOB_STATUS_SSE_ENABLED: bool = False
     AI_LESSON_CYCLE_DEV_ENABLED: bool = False
     AI_LESSON_CYCLE_DEV_TENANTS: list[str] = Field(default_factory=list)
     AI_QA_LUNA_DEV_ENABLED: bool = False
