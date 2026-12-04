@@ -11856,3 +11856,13 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: restore the previous DEV routes and migration, then compose the candidate overlay from the exact running DEV source with the intended delta. Verify the effective module and route inside the candidate before switching.
 - Verification: restored the previous DEV API and schema 0196. Reapplied 0197 in the corrected DEV deployment, verified the mounted source and observed HTTP 401 from the new route before switching.
 - Prevention: treat the environment release SHA as identity metadata. Require a route-specific request and a mounted-source check for native DEV overlays before browser acceptance.
+
+
+## AI-JOB-SSE-001 - A production DSN option was interpreted as a PostgreSQL setting
+
+- Date: 2026-12-04.
+- Symptom: the status stream stayed unavailable in production 0.11.181 while ordinary status reads remained available.
+- Cause: the notification listener passed the SQLAlchemy URL to asyncpg directly. asyncpg interpreted the production DSN option ssl as a session parameter and PostgreSQL returned SQLSTATE 55P02.
+- Fix: open the listener through the same SQLAlchemy dialect as application requests, using one dedicated, non-pooled connection. Keep the existing timer and REST fallback.
+- Verification: the production connection probe isolated SQLSTATE 55P02 and identified the ssl option. The focused test checks the driver argument produced from the equivalent URL.
+- Prevention: exercise the actual connection code in DEV with the production DSN option shape, including readiness of the LISTEN session, before changing traffic.

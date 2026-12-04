@@ -4,12 +4,14 @@ import asyncio
 import logging
 from collections import defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from hashlib import sha256
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
-from sqlalchemy.engine import make_url
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 
 from app.modules.ai.schemas import AIJobResponse
 
@@ -32,7 +34,9 @@ class JobStatusUpdates:
     """One listener per API process. PostgreSQL remains the status authority."""
 
     def __init__(self, database_url: str) -> None:
-        self.dsn = make_url(database_url).set(drivername="postgresql").render_as_string(hide_password=False)
+        # Use the same dialect as normal API requests. Its DSN options (for
+        # example ssl) are translated into asyncpg arguments by SQLAlchemy.
+        self.engine = create_async_engine(database_url, poolclass=NullPool)
         self.subscribers: dict[str, set[asyncio.Event]] = defaultdict(set)
         self.in_flight: dict[tuple[bytes, str, int], asyncio.Task[AIJobResponse]] = {}
         self.ready = asyncio.Event()
@@ -65,6 +69,7 @@ class JobStatusUpdates:
             await asyncio.gather(self.listener, return_exceptions=True)
             self.listener = None
             self.ready.clear()
+        await self.engine.dispose()
 
     def notify_tenant(self, tenant: str) -> None:
         self.generation += 1
@@ -73,26 +78,27 @@ class JobStatusUpdates:
 
     async def _listen(self) -> None:
         while True:
-            connection = None
             disconnected = asyncio.Event()
             try:
-                connection = await asyncpg.connect(
-                    self.dsn, timeout=2, server_settings={"application_name": "kamilya-job-status-sse"},
-                )
-                if not await connection.fetchval(TRIGGER_CHECK):
-                    raise RuntimeError("Job status notification trigger unavailable")
-                connection.add_termination_listener(lambda _, signal=disconnected: signal.set())
-                await connection.add_listener(CHANNEL, lambda _conn, _pid, _channel, payload: self.notify_tenant(payload))
-                self.generation += 1
-                self.ready.set()
-                for tenant in self.subscribers:
-                    self.notify_tenant(tenant)
-                await disconnected.wait()
-            except (OSError, TimeoutError, asyncpg.PostgresError, RuntimeError):
+                async with AsyncExitStack() as stack:
+                    async with asyncio.timeout(3):
+                        lease = await stack.enter_async_context(self.engine.connect())
+                        driver = (await lease.get_raw_connection()).driver_connection
+                        await driver.execute("SET application_name = 'kamilya-job-status-sse'")
+                        if not await driver.fetchval(TRIGGER_CHECK):
+                            raise RuntimeError("Job status notification trigger unavailable")
+                        driver.add_termination_listener(lambda _, signal=disconnected: signal.set())
+                        await driver.add_listener(
+                            CHANNEL, lambda _conn, _pid, _channel, payload: self.notify_tenant(payload)
+                        )
+                    self.generation += 1
+                    self.ready.set()
+                    for tenant in self.subscribers:
+                        self.notify_tenant(tenant)
+                    await disconnected.wait()
+            except (OSError, TimeoutError, SQLAlchemyError, asyncpg.PostgresError, asyncpg.InterfaceError, RuntimeError):
                 logger.warning("ai_job_status_notification_listener_unavailable")
             finally:
-                if connection is not None:
-                    connection.terminate()
                 if self.listener is asyncio.current_task():
                     self.ready.clear()
                     for tenant in self.subscribers:

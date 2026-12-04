@@ -10,6 +10,12 @@ from app.modules.ai import router as ai_router_module
 from app.modules.ai.job_status_stream import JobStatusUpdates
 
 
+def test_notification_connection_uses_driver_ssl_option():
+    updates = JobStatusUpdates("postgresql+asyncpg://localhost/test?ssl=disable")
+    _, kwargs = updates.engine.dialect.create_connect_args(updates.engine.url)
+    assert kwargs["ssl"] == "disable"
+
+
 @pytest.mark.asyncio
 async def test_stream_shares_only_identical_inflight_reads():
     import asyncio
