@@ -91,6 +91,30 @@ def test_activity_resume_uses_existing_engine_and_source_gates():
     row.engine = "unsupported"
     assert not _resume_available(row, "interrupted")
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", ["assessment_coverage_incomplete", "assessment_no_valid_questions"])
+async def test_activity_prefers_saved_assessment_draft_over_resume(error):
+    from app.modules.ai.job_activity import read_job_activity
+
+    course_id = UUID("61c97630-f832-48ca-a242-33788a8f46b5")
+    row = SimpleNamespace(
+        id="draft-recovery", kind="course_generation", status="interrupted", stage="interrupted",
+        errors=[error], course_id=course_id, documents=[], document_id=None, module_id=None,
+        lesson_id=None, has_hold=False, has_structure=True, progress=75, created_at=None,
+        analysis_mode="direct_source", engine="evidence_v3",
+    )
+    # A normal interruption with these parameters could be resumed. The saved
+    # assessment draft takes precedence and remains a read-only next action.
+    row.documents = ["legacy-source"]
+    assert _resume_available(row, "interrupted")
+    course = SimpleNamespace(tuples=lambda: SimpleNamespace(all=lambda: [(course_id, "Assessment draft")]))
+    db = SimpleNamespace(execute=AsyncMock(side_effect=[SimpleNamespace(all=lambda: [row]), course]))
+    activity = await read_job_activity(db, TENANT, visible_status=router._activity_status, stream_available=True)
+    assert activity.jobs[0].reason == "assessment_draft_review"
+    assert not activity.jobs[0].resume_available
+    assert activity.jobs[0].course_id == course_id
+
+
 
 def test_activity_reason_exposes_only_recognized_codes():
     assert _reason("failed", "failed", [{"code": "source_blob_missing", "message": "private URL"}], None) == "source_blob_missing"

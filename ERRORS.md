@@ -11924,3 +11924,12 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: retain the original imports in cancellation handlers. New regeneration paths also resolve the same helper on its owning module.
 - Verification: CI run 47291053472 isolated the entire failure set to test_generation_reservation_lock_order. After restoring the import, all 157 focused Python checks passed, including the ten affected cases and the regeneration and stream contracts.
 - Prevention: include cancellation, worker progress writes and regeneration in the focused regression selection when changing the tenant binding.
+
+## AI-JOBS-004 - Assessment draft used the generic resume action in history
+
+- Date: 2026-12-04.
+- Symptom: production 0.11.186 advertised continuation for two interrupted QA jobs with assessment coverage failures and saved draft courses. The wizard opened the draft review action instead.
+- Cause: the activity projection used ordinary resume eligibility before classifying the saved assessment draft.
+- Fix: prefer the accessible saved assessment draft for both persisted assessment error codes. Preserve existing recovery for other interruptions and keep the link read-only.
+- Verification: activity tests exercise both stored error codes with a real course projection and verify the draft reason and suppressed generic resume offer.
+- Prevention: when changing a recommended action, check the corresponding saved-draft flow and assert the action at the job boundary.
