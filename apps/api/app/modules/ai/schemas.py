@@ -179,6 +179,7 @@ class AIJobResponse(BaseModel):
     status: str
     status_stream_available: bool = False
     retained_response_replay_available: bool = False
+    resume_available: bool | None = None
     abandon_available: bool = False
     job_type: str = "other"
     course_id: UUID | None

@@ -21,6 +21,7 @@ export interface AIGenerationJob {
   tenant_active_limit: number | null;
   abandon_available?: boolean;
   retained_response_replay_available?: boolean;
+  resume_available?: boolean | null;
 }
 
 export interface AIGenerationWorkflowContext {

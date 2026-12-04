@@ -148,7 +148,7 @@ def test_source_review_stream_keeps_previous_release_compatible():
     assert manifest.migration.rollback_compatible
 
 
-@pytest.mark.parametrize("version", ["0.11.184", "0.11.185"])
+@pytest.mark.parametrize("version", ["0.11.184", "0.11.185", "0.11.186"])
 def test_operation_status_stream_keeps_0198_without_migration(version):
     manifest = versioned_manifest(version, release_sha=NEW_SHA, image=NEW_IMAGE,
                                   previous_release_sha=OLD_SHA, previous_image=OLD_IMAGE)

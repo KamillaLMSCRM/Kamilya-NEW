@@ -1857,7 +1857,7 @@ export default function AIGeneratePage() {
             stages={stages}
             title={t('ai.progress')}
             labels={{ queued: t('asyncOperation.queued'), running: t('asyncOperation.running'), completed: t('asyncOperation.completed'), failed: t('asyncOperation.failed'), cancelled: t('asyncOperation.cancelled'), interrupted: savedAssessmentDraftId ? t('ai.assessmentNeedsReview') : t('asyncOperation.interrupted'), stalled: t('asyncOperation.stalled') }}
-            retryLabel={savedAssessmentDraftId ? t('ai.openSavedDraft') : resumeReconciliation ? (lang === 'ru' ? 'Проверить статус' : lang === 'kk' ? 'Күйін тексеру' : 'Check status') : currentJob.status === 'interrupted' ? t('asyncOperation.continue') : resolveAsyncOperationState(currentJob) === 'failed' ? t('ai.newCourse') : t('asyncOperation.retry')}
+            retryLabel={savedAssessmentDraftId ? t('ai.openSavedDraft') : resumeReconciliation ? (lang === 'ru' ? 'Проверить статус' : lang === 'kk' ? 'Күйін тексеру' : 'Check status') : currentJob.status === 'interrupted' ? (currentJob.resume_available === false ? t('asyncOperation.checkAgain') : t('asyncOperation.continue')) : resolveAsyncOperationState(currentJob) === 'failed' ? t('ai.newCourse') : t('asyncOperation.retry')}
             checkAgainLabel={t('asyncOperation.checkAgain')}
             cancelLabel={savedAssessmentDraftId ? t('ai.newCourse') : t('asyncOperation.cancel')}
             cancelQueuedLabel={t('asyncOperation.cancelQueued')}
@@ -1867,7 +1867,7 @@ export default function AIGeneratePage() {
             estimatedWait={t('ai.estimatedWait', { minutes: Math.max(1, Math.ceil((currentJob.estimated_wait_seconds ?? 0) / 60)) })}
             queueEstimateHint={t('ai.queueEstimateHint')}
             completedUnitsLabel={t('ai.savedLessonsProgress')}
-            onRetry={savedAssessmentDraftId ? () => router.push(`/courses/${savedAssessmentDraftId}/edit`) : resumeReconciliation ? () => void resumeJob().catch(() => toast.error(t('common.loadFailed'))) : currentJob.status === 'interrupted' ? () => void resumeJob().catch(() => toast.error(t('common.loadFailed'))) : resolveAsyncOperationState(currentJob) === 'stalled' ? () => void refreshJob().catch(() => toast.error(t('common.loadFailed'))) : retryGeneration}
+            onRetry={savedAssessmentDraftId ? () => router.push(`/courses/${savedAssessmentDraftId}/edit`) : resumeReconciliation ? () => void resumeJob().catch(() => toast.error(t('common.loadFailed'))) : currentJob.status === 'interrupted' ? () => void (currentJob.resume_available === false ? refreshJob() : resumeJob()).catch(() => toast.error(t('common.loadFailed'))) : resolveAsyncOperationState(currentJob) === 'stalled' ? () => void refreshJob().catch(() => toast.error(t('common.loadFailed'))) : retryGeneration}
             onCancel={savedAssessmentDraftId
               ? createNewCourse
               : currentJob.abandon_available || resumeReconciliation

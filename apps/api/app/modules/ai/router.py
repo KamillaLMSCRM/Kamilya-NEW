@@ -43,7 +43,9 @@ from app.modules.ai.generation_engine import (
     RETIRED_GENERATION_ENGINE_MESSAGE,
     job_uses_current_generation_engine,
 )
-from app.modules.ai.job_activity import OPERATION_TYPES, JobActivity, read_job_activity
+from app.modules.ai.job_activity import (
+    OPERATION_TYPES, ActivityFilter, ActivityPosition, ActivityQuery, InvalidActivityCursorError, JobActivity, read_job_activity,
+)
 from app.modules.ai.job_service import (
     AIJobAdmissionLimitReachedError,
     AIJobDispatchOutcomeUnknownError,
@@ -52,6 +54,7 @@ from app.modules.ai.job_service import (
     abandon_unknown_generation,
     build_ai_job_queue_metadata,
     get_ai_job,
+    generation_resume_parameters,
     is_resumable_generation_job,
     quarantine_generation,
     release_generation_reservation_once,
@@ -453,6 +456,7 @@ async def _job_response(
         id=job.id,
         status=visible_status,
         retained_response_replay_available=replay_available,
+        resume_available=is_resumable_generation_job(job) and generation_resume_parameters(job.params) is not None,
         abandon_available=_viewer_can_abandon_unknown(job, viewer_id),
         job_type=_job_type(job),
         course_id=_job_course_uuid(job.course_id),
@@ -859,14 +863,26 @@ def _activity_status(job: AIJob) -> str:
     return _visible_job_status_message(job)[0]
 
 
+def _activity_query(view: ActivityFilter, q: str, cursor: str | None) -> ActivityQuery:
+    try:
+        after = ActivityPosition.decode(cursor) if cursor is not None else None
+    except InvalidActivityCursorError:
+        raise HTTPException(422, detail={"code": "invalid_job_activity_cursor"}) from None
+    return ActivityQuery(view, q.strip(), after)
+
+
 @tenant_router.get("/job-activity", response_model=JobActivity)
 async def get_job_activity(
     db: Annotated[AsyncSession, Depends(get_db)],
     user: Annotated[User, Depends(require_ai_job_access)],
+    view: ActivityFilter = "all",
+    q: Annotated[str, Query(max_length=160)] = "",
+    cursor: Annotated[str | None, Query(max_length=400)] = None,
 ) -> JobActivity:
     return await read_job_activity(
         db, cast(UUID, user.tenant_id), visible_status=_activity_status,
         stream_available=get_settings().AI_JOB_ACTIVITY_SSE_ENABLED,
+        query=_activity_query(view, q, cursor),
     )
 
 
@@ -874,6 +890,9 @@ async def get_job_activity(
 async def job_activity_events(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security)],
+    view: ActivityFilter = "all",
+    q: Annotated[str, Query(max_length=160)] = "",
+    cursor: Annotated[str | None, Query(max_length=400)] = None,
 ) -> StreamingResponse:
     if not get_settings().AI_JOB_ACTIVITY_SSE_ENABLED:
         raise HTTPException(404, "Job activity stream unavailable")
@@ -889,6 +908,8 @@ async def job_activity_events(
     except ValueError:
         raise HTTPException(404, "Job activity not found") from None
 
+    query = _activity_query(view, q, cursor)
+
     async def read() -> JobActivity:
         async with async_session_factory() as session:
             viewer = await get_current_active_user(await get_current_user(credentials, session), session)
@@ -896,14 +917,15 @@ async def job_activity_events(
             if viewer.tenant_id != tenant_id:
                 raise HTTPException(404, "Job activity not found")
             return await read_job_activity(
-                session, tenant_id, visible_status=_activity_status, stream_available=True,
+                session, tenant_id, visible_status=_activity_status, stream_available=True, query=query,
             )
 
     updates = cast(JobStatusUpdates | None, getattr(request.app.state, "job_status_updates", None))
     if updates is None or not updates.ready.is_set():
         raise HTTPException(503, "Job activity stream unavailable")
+    resource_id = "job-activity:" + json.dumps((str(tenant_id), view, query.search, cursor))
     return await _job_event_response(
-        updates, tenant_id, credentials.credentials, f"job-activity:{tenant_id}", read,
+        updates, tenant_id, credentials.credentials, resource_id, read,
     )
 
 
@@ -1222,10 +1244,10 @@ async def resume_generation(
         )
     if not is_resumable_generation_job(job) and replay_candidate is None and explicit_candidate is None:
         raise HTTPException(status_code=409, detail="Job is not resumable")
-    documents = params.get("documents")
-    course_structure = params.get("course_structure")
-    if not isinstance(documents, list) or not documents or not isinstance(course_structure, dict):
+    resume_parameters = generation_resume_parameters(params)
+    if resume_parameters is None:
         raise HTTPException(status_code=409, detail="Generation parameters are incomplete")
+    documents, course_structure = resume_parameters
 
     settings = get_settings()
     active_limit = await resolve_tenant_ai_active_limit(

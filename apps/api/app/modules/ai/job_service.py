@@ -731,6 +731,16 @@ async def interrupt_claimed_generation_execution(
     return bool(getattr(result, "rowcount", 0))
 
 
+def generation_resume_parameters(params: Any) -> tuple[list[Any], dict[str, Any]] | None:
+    if not isinstance(params, dict):
+        return None
+    documents = params.get("documents")
+    structure = params.get("course_structure")
+    if not isinstance(documents, list) or not documents or not isinstance(structure, dict):
+        return None
+    return documents, structure
+
+
 def is_resumable_generation_job(job: AIJob) -> bool:
     """Only explicit evidence_v2 interruptions can be resumed."""
     from app.modules.ai.v3.pending_stage_transactions import has_pending

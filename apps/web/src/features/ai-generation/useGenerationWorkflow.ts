@@ -266,6 +266,7 @@ export function useGenerationWorkflow(
       resumePostingRef.current = null;
       resumeRequestKeyRef.current = undefined;
     }
+    if (state.currentJob.status === 'interrupted' && state.currentJob.resume_available === false) return;
     if (state.currentJob.status !== 'interrupted'
         && !(state.currentJob.status === 'reconciliation_required'
           && (state.currentJob.retained_response_replay_available === true || resumeAttemptRef.current === jobId))) return;

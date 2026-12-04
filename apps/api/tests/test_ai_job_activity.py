@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import UUID
@@ -9,7 +10,16 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.dialects.postgresql import dialect
 
 from app.modules.ai import router
-from app.modules.ai.job_activity import JobActivity, _job_projection, _reason
+from app.modules.ai.job_activity import (
+    ActivityPosition,
+    ActivityQuery,
+    InvalidActivityCursorError,
+    JobActivity,
+    _job_projection,
+    _page_rows,
+    _reason,
+    _resume_available,
+)
 from app.modules.ai.job_status_stream import JobStatusUpdates
 
 TENANT = UUID("13fa56d1-d775-4c04-b369-04183b5e9580")
@@ -25,6 +35,61 @@ def test_activity_excludes_full_job_payloads():
     assert "ai_jobs.message" not in statement
     assert "json_typeof(" not in statement
     assert "jsonb_typeof(CAST(" in statement
+
+
+
+def test_activity_cursor_round_trip_for_new_and_legacy_jobs():
+    for date in (None, datetime(2026, 12, 4, 13, tzinfo=UTC)):
+        value = ActivityPosition(date, "job-with-legacy-id")
+        assert ActivityPosition.decode(value.encode()) == value
+        sql = str(_job_projection(TENANT, ActivityQuery(after=value)).compile(dialect=dialect()))
+        assert "ai_jobs.id <" in sql
+        assert "ai_jobs.created_at IS NULL" in sql
+    for invalid in ("", "++++!", ActivityPosition(datetime(2026, 12, 4), "job").encode()):
+        with pytest.raises(InvalidActivityCursorError):
+            ActivityPosition.decode(invalid)
+
+
+def test_activity_search_binds_scope_and_escapes_wildcards():
+    statement = _job_projection(TENANT, ActivityQuery("attention", "J%_!"))
+    compiled = statement.compile(dialect=dialect())
+    assert str(compiled).count("EXISTS") == 4
+    assert "%J!%!_!!%" in compiled.params.values()
+    assert "failed" not in str(compiled)
+    assert str(compiled).index("WHERE") < str(compiled).index("LIMIT")
+
+
+@pytest.mark.asyncio
+async def test_activity_filter_scans_past_unverified_pending_markers():
+    def row(number, **changes):
+        return SimpleNamespace(**dict({
+            "id": f"job-{number:02d}", "status": "pending", "has_hold": True, "has_marker": False,
+            "delivery_id": None, "has_commit": False, "stage": "queued", "user_id": None,
+            "course_id": None, "errors": None, "replay": None, "abandonment": None,
+            "quarantine": None, "source_analysis": None, "created_at": None,
+        }, **changes))
+
+    db = SimpleNamespace(execute=AsyncMock(side_effect=[
+        SimpleNamespace(all=lambda: [row(i) for i in range(30, 9, -1)]),
+        SimpleNamespace(all=lambda: [row(9, has_hold=False)]),
+    ]))
+    result = await _page_rows(db, TENANT, ActivityQuery("active"), router._activity_status)
+    assert [(job.id, state) for job, state in result] == [("job-09", "pending")]
+    assert db.execute.await_count == 2
+
+
+def test_activity_resume_uses_existing_engine_and_source_gates():
+    row = SimpleNamespace(kind="course_generation", status="interrupted", has_hold=False, has_structure=True,
+                          documents=["source"], engine="evidence_v3", analysis_mode="direct_source", errors=[])
+    assert _resume_available(row, "interrupted")
+    row.errors = ["source_reference_review_required"]
+    assert not _resume_available(row, "interrupted")
+    row.errors = []
+    row.has_hold = True
+    assert not _resume_available(row, "interrupted")
+    row.has_hold = False
+    row.engine = "unsupported"
+    assert not _resume_available(row, "interrupted")
 
 
 def test_activity_reason_exposes_only_recognized_codes():
