@@ -78,7 +78,8 @@ def _title(value: str | None) -> str | None:
 def _job_projection(tenant_id: UUID) -> Select[Any]:
     params = AIJob.params
     result = AIJob.result
-    course_generation = func.json_typeof(params["documents"]) == "array"
+    # Deployed databases already use JSONB; older schemas used JSON.
+    course_generation = func.jsonb_typeof(cast(params["documents"], JSONB)) == "array"
     needs_hold = (AIJob.status != "running") & pending_sql_predicate()
     has_stop_marker = or_(
         params["generation_abandonment"].as_string().is_not(None),
@@ -96,7 +97,7 @@ def _job_projection(tenant_id: UUID) -> Select[Any]:
             params["module_id"].label("module_id"),
             params["lesson_id"].label("lesson_id"),
             needs_hold.label("has_hold"),
-            case((needs_hold, func.json_typeof(result[PENDING_KEY]).is_not(None)), else_=False).label("has_marker"),
+            case((needs_hold, func.jsonb_typeof(cast(result[PENDING_KEY], JSONB)).is_not(None)), else_=False).label("has_marker"),
             case((needs_hold, result[PENDING_KEY]), else_=None).label("pending_marker"),
             case((needs_hold & (AIJob.status == "pending"), result["delivery_task_id"]), else_=None).label("delivery_id"),
             case((needs_hold & (AIJob.status == "pending"), params[AUTHORIZATION_KEY]), else_=None).label("replay"),

@@ -23,6 +23,8 @@ def test_activity_excludes_full_job_payloads():
     assert "ai_jobs.params," not in statement
     assert "ai_jobs.result," not in statement
     assert "ai_jobs.message" not in statement
+    assert "json_typeof(" not in statement
+    assert "jsonb_typeof(CAST(" in statement
 
 
 def test_activity_reason_exposes_only_recognized_codes():
