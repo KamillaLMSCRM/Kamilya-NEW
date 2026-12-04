@@ -6,7 +6,7 @@ from collections import defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from hashlib import sha256
-from typing import Generic, TypeVar
+from typing import Any, Generic, TypeVar
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
@@ -50,9 +50,9 @@ class PostgresStatusUpdates(Generic[Snapshot]):
         self.generation = 0
         self.listener: asyncio.Task[None] | None = None
 
-    def start(self) -> None:
+    def start(self, *additional: "PostgresStatusUpdates[Any]") -> None:
         if self.listener is None:
-            self.listener = asyncio.create_task(self._listen())
+            self.listener = asyncio.create_task(self._listen((self, *additional)))
 
     @asynccontextmanager
     async def subscribe(self, scope: str | UUID) -> AsyncIterator[asyncio.Event]:
@@ -83,7 +83,20 @@ class PostgresStatusUpdates(Generic[Snapshot]):
         for subscriber in self.subscribers.get(tenant, ()):
             subscriber.set()
 
-    async def _listen(self) -> None:
+    def _set_connection_ready(self, ready: bool) -> None:
+        if ready:
+            self.ready.set()
+        else:
+            self.ready.clear()
+        self.generation += 1
+        for subscribers in self.subscribers.values():
+            for changed in subscribers:
+                changed.set()
+
+    def _receive(self, _conn: object, _pid: int, _channel: str, scope: str) -> None:
+        self.notify_tenant(scope)
+
+    async def _listen(self, channels: tuple["PostgresStatusUpdates[Any]", ...]) -> None:
         while True:
             disconnected = asyncio.Event()
             try:
@@ -94,24 +107,22 @@ class PostgresStatusUpdates(Generic[Snapshot]):
                         if driver is None:
                             raise RuntimeError("PostgreSQL notification connection unavailable")
                         await driver.execute("SELECT set_config('application_name', $1, false)", self.connection_name)
-                        if not await driver.fetchval(self.trigger_check):
-                            raise RuntimeError("Job status notification trigger unavailable")
                         driver.add_termination_listener(lambda _, signal=disconnected: signal.set())
-                        await driver.add_listener(
-                            self.channel, lambda _conn, _pid, _channel, payload: self.notify_tenant(payload)
-                        )
-                    self.generation += 1
-                    self.ready.set()
-                    for tenant in self.subscribers:
-                        self.notify_tenant(tenant)
+                        for updates in channels:
+                            if not await driver.fetchval(updates.trigger_check):
+                                logger.warning("status_notification_trigger_unavailable channel=%s", updates.channel)
+                                continue
+                            await driver.add_listener(updates.channel, updates._receive)
+                            updates._set_connection_ready(True)
+                    if not any(updates.ready.is_set() for updates in channels):
+                        raise RuntimeError("Status notification triggers unavailable")
                     await disconnected.wait()
             except (OSError, TimeoutError, SQLAlchemyError, asyncpg.PostgresError, asyncpg.InterfaceError, RuntimeError):
                 logger.warning("status_notification_listener_unavailable channel=%s", self.channel)
             finally:
                 if self.listener is asyncio.current_task():
-                    self.ready.clear()
-                    for tenant in self.subscribers:
-                        self.notify_tenant(tenant)
+                    for updates in channels:
+                        updates._set_connection_ready(False)
             await asyncio.sleep(2)
 
     async def snapshot(

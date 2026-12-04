@@ -11866,3 +11866,12 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: open the listener through the same SQLAlchemy dialect as application requests, using one dedicated, non-pooled connection. Keep the existing timer and REST fallback.
 - Verification: the production connection probe isolated SQLSTATE 55P02 and identified the ssl option. The focused test checks the driver argument produced from the equivalent URL.
 - Prevention: exercise the actual connection code in DEV with the production DSN option shape, including readiness of the LISTEN session, before changing traffic.
+
+
+## AI-JOB-SSE-002 - Independent features saturated the shared database role
+
+- Date: 2026-12-04.
+- Symptom: the DEV API passed health checks, but normal methodologist sign-in returned HTTP 500 with `TooManyConnectionsError`.
+- Cause: two independent SSE features each opened a dedicated PostgreSQL connection. The DEV runtime role reached all 10 allowed connections, including one listener per feature.
+- Fix: register both notification channels on one connection per API process. Keep independent readiness, flags, and subscription scopes for each feature. An unavailable trigger for one channel leaves the other channel usable.
+- Prevention: verify ordinary sign-in and count dedicated listener connections when enabling both flags in DEV. Preserve the role connection limit and measure concurrent authorized reads before release.

@@ -17,6 +17,47 @@ def test_notification_connection_uses_driver_ssl_option():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("review_trigger", [True, False])
+async def test_status_channels_share_a_connection_and_fail_independently(monkeypatch, review_trigger):
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    from app.modules.source_editorial_review.status_stream import SourceReviewStatusUpdates
+
+    url = "postgresql+asyncpg://localhost/test?ssl=disable"
+    jobs, reviews = JobStatusUpdates(url), SourceReviewStatusUpdates(url)
+    driver = SimpleNamespace(
+        execute=AsyncMock(), add_listener=AsyncMock(),
+        add_termination_listener=lambda _: None, fetchval=AsyncMock(side_effect=[True, review_trigger]),
+    )
+    connects = []
+
+    async def raw():
+        return SimpleNamespace(driver_connection=driver)
+
+    @asynccontextmanager
+    async def connect():
+        connects.append(1)
+        yield SimpleNamespace(get_raw_connection=raw)
+
+    monkeypatch.setattr(jobs, "engine", SimpleNamespace(connect=connect, dispose=AsyncMock()))
+    jobs.start(reviews)
+    try:
+        await asyncio.wait_for(jobs.ready.wait(), 1)
+        await asyncio.sleep(0)
+        assert connects == [1]
+        assert [call.args[0] for call in driver.add_listener.await_args_list] == (
+            [jobs.channel, reviews.channel] if review_trigger else [jobs.channel]
+        )
+        assert reviews.ready.is_set() is review_trigger
+        assert reviews.listener is None
+    finally:
+        await jobs.close()
+        await reviews.close()
+    assert not jobs.ready.is_set() and not reviews.ready.is_set()
+
+
+@pytest.mark.asyncio
 async def test_stream_shares_only_identical_inflight_reads():
     import asyncio
 
