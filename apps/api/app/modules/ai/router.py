@@ -17,6 +17,7 @@ from sqlalchemy import or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import (
+    _set_tenant_security_context,
     decode_token,
     get_current_active_user,
     get_current_user,
@@ -101,6 +102,7 @@ async def _set_regeneration_job_state(
 
     values["updated_at"] = datetime.now(timezone.utc)
     async with async_session_factory() as job_session:
+        await _set_tenant_security_context(job_session, str(tenant_id))
         result = await job_session.execute(
             update(AIJob)
             .where(
@@ -968,7 +970,7 @@ async def _cleanup_cancelled_generation_reservation(
     db: AsyncSession, job_id: str, user: User, tenant_id: UUID
 ) -> None:
     """Rebind the caller and prove cancellation/refund in the current transaction."""
-    from app.core.auth import _set_tenant_security_context, _set_user_security_context
+    from app.core.auth import _set_user_security_context
 
     if user.id is None:
         raise ValueError("cancellation_security_context_missing")
@@ -1033,7 +1035,7 @@ async def cancel_generation(
     user: User = Depends(require_ai_job_access),
 ):
     """Cancel a running generation job."""
-    from app.core.auth import _set_tenant_security_context, _set_user_security_context
+    from app.core.auth import _set_user_security_context
 
     if getattr(user, "id", None) is None:
         raise HTTPException(status_code=403, detail="Cancellation scope unavailable")
@@ -1674,6 +1676,7 @@ async def _regenerate_module_job(
     from app.modules.quizzes.models import Question, Quiz, QuizChoice
     async with async_session_factory() as session:
         try:
+            await _set_tenant_security_context(session, str(tenant_id))
             if not await _set_regeneration_job_state(
                 job_id,
                 tenant_id,
@@ -1907,6 +1910,7 @@ async def _regenerate_lesson_job(
 
     async with async_session_factory() as session:
         try:
+            await _set_tenant_security_context(session, str(tenant_id))
             if not await _set_regeneration_job_state(
                 job_id,
                 tenant_id,

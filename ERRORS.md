@@ -11885,3 +11885,22 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: register the stream at the same path before the standard document router. Authenticate and verify active role, tenant and document ownership inside every short snapshot transaction.
 - Verification: the mounted route returned 404 for a different tenant, 401 without authentication and 200 for the ordinary QA methodologist. After a real API restart the browser recovered the saved result in 2.273 seconds.
 - Prevention: verify the real mounted route on the existing one-connection DEV pool with valid credentials and cross-tenant denial. Require short-lived database sessions for streams.
+
+
+## AI-OP-SSE-001 - Retired DEV API pools exhausted the runtime role connection limit
+
+- Date: 2026-12-04
+- Symptom: a synthetic document indexed through the normal desktop route remained queued while the status stream correctly returned the stored state.
+- Cause: four earlier DEV API containers each retained two idle sessions. With the active API pool and its shared listener, the DEV runtime role reached its 10-connection limit. The worker could not open a database session.
+- Fix: parked three specifically identified legacy DEV API containers after verifying no configured route, established connection or recent database activity. Preserved the containers, their source and the current DEV and production rollbacks.
+- Verification: four connections remained after parking. The real DEV worker then completed document indexing and reindexing on synthetic text through the dedicated QA queue.
+- Prevention: include an inventory of live connection consumers in DEV acceptance. Park unused predecessor services after switching the browser route. Keep one notification listener and use the worker's normal pool initialization.
+
+## AI-OP-SSE-002 - Regeneration transactions skipped the tenant context
+
+- Date: 2026-12-04
+- Symptom: a lesson regeneration accepted by the API stayed queued even after DEV database capacity was available.
+- Cause: the regeneration worker's progress and content sessions opened without the transaction-local tenant context required by RLS.
+- Fix: establish the persisted tenant scope through the existing security helper before selecting or updating a job's generated content and before progress writes in a separate transaction.
+- Verification: the genuine restricted DEV worker role found zero rows before setting context and one after applying the correct tenant to the same queued job. A local regression verifies progress binds the scope before the write.
+- Prevention: verify worker paths under the actual runtime role, including the initial progress write and saving the result from the authorized source.

@@ -282,3 +282,27 @@ async def test_regeneration_completion_rolls_back_when_job_was_cancelled():
     assert completed is False
     session.rollback.assert_awaited_once()
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_regeneration_progress_binds_the_tenant_in_its_own_transaction(monkeypatch):
+    from contextlib import asynccontextmanager
+
+    from app.core import db
+    from app.modules.ai.router import _set_regeneration_job_state
+
+    session = AsyncMock()
+    session.execute.return_value = SimpleNamespace(rowcount=1)
+
+    @asynccontextmanager
+    async def factory():
+        yield session
+
+    monkeypatch.setattr(db, "async_session_factory", factory)
+    tenant_id = uuid4()
+    assert await _set_regeneration_job_state("job-1", tenant_id, status="running", progress=20)
+    bind, change = session.execute.await_args_list
+    assert "set_current_tenant" in str(bind.args[0])
+    assert bind.args[1] == {"tid": str(tenant_id)}
+    assert str(change.args[0].compile().params["tenant_id_1"]) == str(tenant_id)
+    session.commit.assert_awaited_once()

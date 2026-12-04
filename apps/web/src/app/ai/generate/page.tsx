@@ -399,7 +399,7 @@ export default function AIGeneratePage() {
   const [chatContext, setChatContext] = useState<{ context: 'course' | 'module' | 'lesson'; target_id?: string }>({ context: 'course' });
 
   // ── Regenerate module / lesson ──
-  // Tracks an in-flight regenerate job keyed by target. Polled every 2s.
+  // Tracks the active regenerate job for the open preview.
   const [regenJob, setRegenJob] = useState<{
     target_kind: 'module' | 'lesson';
     target_id: string;
@@ -1153,7 +1153,9 @@ export default function AIGeneratePage() {
     if (job.status === 'completed') {
       void loadCoursePreview(visibleRegenJob.course_id);
     } else {
-      toast.error(t('aiGeneration.errors.regenerate'), { description: job.message || undefined });
+      toast.error(t('aiGeneration.errors.regenerate'), {
+        description: job.status === 'reconciliation_required' ? job.message : undefined,
+      });
     }
   };
 
