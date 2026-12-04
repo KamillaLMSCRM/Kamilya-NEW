@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
 from fastapi import HTTPException
@@ -43,12 +44,13 @@ async def test_stream_shares_only_identical_inflight_reads():
     (True, True, "foreign", 404),
 ])
 async def test_stream_denies_before_registering(monkeypatch, enabled, authenticated, tenant, status):
+    tenant_id = UUID("f8106567-5cf7-4b81-a9ca-051e946a5071")
     @asynccontextmanager
     async def session_factory():
         yield object()
 
     async def get_user(_credentials, _session):
-        return SimpleNamespace(tenant_id=tenant)
+        return SimpleNamespace(tenant_id=tenant_id)
 
     async def active(user, _session):
         return user
@@ -57,18 +59,22 @@ async def test_stream_denies_before_registering(monkeypatch, enabled, authentica
         return user
 
     async def get_job(_session, _job_id, *, tenant_id):
-        assert tenant_id == "foreign"
+        assert tenant == "foreign"
+        assert tenant_id == "f8106567-5cf7-4b81-a9ca-051e946a5071"
         return None
 
     monkeypatch.setattr(ai_router_module, "get_settings", lambda: SimpleNamespace(AI_JOB_STATUS_SSE_ENABLED=enabled))
     monkeypatch.setattr(ai_router_module, "async_session_factory", session_factory)
+    monkeypatch.setattr(ai_router_module, "decode_token", lambda _: {"type": "access", "tenant_id": str(tenant_id)})
     monkeypatch.setattr(ai_router_module, "get_current_user", get_user)
     monkeypatch.setattr(ai_router_module, "get_current_active_user", active)
     monkeypatch.setattr(ai_router_module, "require_ai_job_access", require_role)
     monkeypatch.setattr(ai_router_module, "get_ai_job", get_job)
-    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+    updates = JobStatusUpdates("postgresql+asyncpg://localhost/test")
+    updates.ready.set()
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(job_status_updates=updates)))
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="test") if authenticated else None
     with pytest.raises(HTTPException) as error:
         await ai_router_module.job_status_events("job", request, credentials)
     assert error.value.status_code == status
-    assert not hasattr(request.app.state, "job_status_updates")
+    assert not updates.subscribers

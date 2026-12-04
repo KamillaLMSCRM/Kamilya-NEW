@@ -187,6 +187,11 @@ async def lifespan(app: FastAPI):
     from app.core import debug_log_buffer
 
     debug_log_buffer.install()
+    if settings.AI_JOB_STATUS_SSE_ENABLED:
+        from app.modules.ai.job_status_stream import JobStatusUpdates
+
+        app.state.job_status_updates = JobStatusUpdates(settings.DATABASE_URL)
+        app.state.job_status_updates.start()
     try:
         yield
     finally:

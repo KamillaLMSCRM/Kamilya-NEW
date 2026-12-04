@@ -34,17 +34,20 @@ class JobStatusUpdates:
     def __init__(self, database_url: str) -> None:
         self.dsn = make_url(database_url).set(drivername="postgresql").render_as_string(hide_password=False)
         self.subscribers: dict[str, set[asyncio.Event]] = defaultdict(set)
-        self.in_flight: dict[tuple[bytes, str], asyncio.Task[AIJobResponse]] = {}
+        self.in_flight: dict[tuple[bytes, str, int], asyncio.Task[AIJobResponse]] = {}
         self.ready = asyncio.Event()
+        self.generation = 0
         self.listener: asyncio.Task[None] | None = None
+
+    def start(self) -> None:
+        if self.listener is None:
+            self.listener = asyncio.create_task(self._listen())
 
     @asynccontextmanager
     async def subscribe(self, tenant_id: UUID) -> AsyncIterator[asyncio.Event]:
         tenant = str(tenant_id)
         changed = asyncio.Event()
         self.subscribers[tenant].add(changed)
-        if self.listener is None:
-            self.listener = asyncio.create_task(self._listen())
         try:
             async with asyncio.timeout(2):
                 await self.ready.wait()
@@ -55,11 +58,6 @@ class JobStatusUpdates:
                 group.discard(changed)
                 if not group:
                     del self.subscribers[tenant]
-            if not self.subscribers and self.listener is not None:
-                listener, self.listener = self.listener, None
-                self.ready.clear()
-                listener.cancel()
-                await asyncio.gather(listener, return_exceptions=True)
 
     async def close(self) -> None:
         if self.listener is not None:
@@ -69,6 +67,7 @@ class JobStatusUpdates:
             self.ready.clear()
 
     def notify_tenant(self, tenant: str) -> None:
+        self.generation += 1
         for subscriber in self.subscribers.get(tenant, ()):
             subscriber.set()
 
@@ -84,6 +83,7 @@ class JobStatusUpdates:
                     raise RuntimeError("Job status notification trigger unavailable")
                 connection.add_termination_listener(lambda _, signal=disconnected: signal.set())
                 await connection.add_listener(CHANNEL, lambda _conn, _pid, _channel, payload: self.notify_tenant(payload))
+                self.generation += 1
                 self.ready.set()
                 for tenant in self.subscribers:
                     self.notify_tenant(tenant)
@@ -103,7 +103,7 @@ class JobStatusUpdates:
         self, token: str, job_id: str, read: Callable[[], Awaitable[AIJobResponse]],
     ) -> AIJobResponse:
         # Only identical authenticated credentials may share a simultaneous read.
-        key = (sha256(token.encode()).digest(), job_id)
+        key = (sha256(token.encode()).digest(), job_id, self.generation)
         task = self.in_flight.get(key)
         if task is None:
             async def load() -> AIJobResponse:

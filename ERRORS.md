@@ -11847,3 +11847,11 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: map 0.11.180 explicitly to 0196 before and after release and cover that mapping with a regression test. The rollout targets the frontend.
 - Verification: the local release contract and 269 release-controller tests passed before pushing the revised source. The first CI and bundle remain separate from the revised candidate.
 - Prevention: run `scripts/ci/release-contract-gate.py` before publishing the source for every product version change, including frontend-only releases.
+
+## DEV-GATE-005 - A mounted DEV source tree hid a new API image
+
+- Date: 2026-12-04.
+- Symptom: the candidate health endpoint showed its configured release SHA while the new generation status route returned 404.
+- Cause: the native DEV container retained an older bind mount at `/app/app`. The mount took precedence over the files in the new image layer.
+- Recovery: restore the previous DEV routes and migration, then compose the candidate overlay from the exact running DEV source with the intended delta. Verify the effective module and route inside the candidate before switching.
+- Prevention: treat the environment release SHA as identity metadata. Require a route-specific request and a mounted-source check for native DEV overlays before browser acceptance.

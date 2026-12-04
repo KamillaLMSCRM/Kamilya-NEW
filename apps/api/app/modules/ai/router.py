@@ -17,6 +17,7 @@ from sqlalchemy import or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import (
+    decode_token,
     get_current_active_user,
     get_current_user,
     require_role,
@@ -875,19 +876,17 @@ async def job_status_events(
     if credentials is None:
         raise HTTPException(401, "Authentication required", headers={"WWW-Authenticate": "Bearer"})
 
-    async with async_session_factory() as session:
-        user = await get_current_active_user(await get_current_user(credentials, session), session)
-        await require_ai_job_access(user)
-        tenant_id = user.tenant_id
-        if tenant_id is None:
-            raise HTTPException(404, "Job not found")
-        initial = await get_ai_job(session, job_id, tenant_id=str(tenant_id))
-        if initial is None or _job_type(initial) != "course_generation":
-            raise HTTPException(404, "Job not found")
-
-    updates = getattr(request.app.state, "job_status_updates", None)
-    if updates is None:
-        updates = request.app.state.job_status_updates = JobStatusUpdates(settings.DATABASE_URL)
+    claims = decode_token(credentials.credentials)
+    raw_tenant = claims.get("tenant_id")
+    if claims.get("type") != "access" or not isinstance(raw_tenant, str):
+        raise HTTPException(404, "Job not found")
+    try:
+        tenant_id = UUID(raw_tenant)
+    except ValueError:
+        raise HTTPException(404, "Job not found") from None
+    updates = cast(JobStatusUpdates | None, getattr(request.app.state, "job_status_updates", None))
+    if updates is None or not updates.ready.is_set():
+        raise HTTPException(503, "Job status stream unavailable")
 
     async def read() -> AIJobResponse:
         async with async_session_factory() as session:
@@ -900,13 +899,18 @@ async def job_status_events(
                 raise HTTPException(404, "Job not found")
             return current
 
+    generation_at_read = updates.generation
+    initial = await updates.snapshot(credentials.credentials, job_id, read)
+
     async def stream() -> AsyncIterator[str]:
         previous: str | None = None
         try:
             async with updates.subscribe(tenant_id) as changed:
-                while updates.ready.is_set():
+                current = initial
+                if updates.generation != generation_at_read:
                     changed.clear()
                     current = await updates.snapshot(credentials.credentials, job_id, read)
+                while updates.ready.is_set():
                     payload = current.model_dump_json()
                     if payload != previous:
                         yield f"data: {payload}\n\n"
@@ -920,6 +924,10 @@ async def job_status_events(
                         await asyncio.sleep(COALESCE_SECONDS)
                     except TimeoutError:
                         pass
+                    if not updates.ready.is_set():
+                        return
+                    changed.clear()
+                    current = await updates.snapshot(credentials.credentials, job_id, read)
         except HTTPException:
             # An expired or revoked grant closes the stream. The normal client
             # request handles refresh and role changes.
