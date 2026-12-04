@@ -32,8 +32,8 @@ describe('generation history position', () => {
     await waitFor(() => expect(get).toHaveBeenLastCalledWith(first, expect.anything()));
     fireEvent.click(screen.getByRole('button', { name: 'Требует внимания' }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'rules' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Найти', exact: true }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Дальше', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Найти$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Дальше$/ }));
     await waitFor(() => expect(get).toHaveBeenLastCalledWith(second, expect.anything()));
     firstVisit.unmount();
     get.mockClear();
@@ -44,7 +44,7 @@ describe('generation history position', () => {
     expect(screen.getByRole('searchbox')).toHaveValue('rules');
     expect(screen.getByRole('button', { name: 'Требует внимания' })).toHaveAttribute('aria-pressed', 'true');
     expect(historySection()).toHaveTextContent('Страница 2');
-    fireEvent.click(screen.getByRole('button', { name: 'Назад', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Назад$/ }));
     await waitFor(() => expect(get).toHaveBeenLastCalledWith(search, expect.anything()));
     expect(historySection()).toHaveTextContent('Страница 1');
   });
@@ -57,6 +57,6 @@ describe('generation history position', () => {
     render(<GenerationJobsPage />);
     await waitFor(() => expect(get).toHaveBeenLastCalledWith(first, expect.anything()));
     expect(screen.getByRole('searchbox')).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Все', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Все$/ })).toHaveAttribute('aria-pressed', 'true');
   });
 });
