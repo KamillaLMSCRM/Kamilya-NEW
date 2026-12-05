@@ -1,4 +1,5 @@
 'use client';
+import { courseEditorHref } from '@/lib/courseJourneyLinks';
 
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
@@ -177,7 +178,7 @@ export default function QuizzesAdminPage() {
   const [grouped, setGrouped] = useState<QuizGroupedResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [reviewQuery, setReviewQuery] = useState({ courseId: '', programGenerationJob: '' });
+  const [reviewQuery, setReviewQuery] = useState({ courseId: '', programGenerationJob: '', generationJob: '' });
   const requestedCourseId = reviewQuery.courseId;
   const initialLessonRef = useRef<string | null>(null);
   const openedCorrectionRef = useRef(false);
@@ -285,7 +286,11 @@ export default function QuizzesAdminPage() {
   useEffect(() => {
     initialize();
     const params = new URLSearchParams(window.location.search);
-    setReviewQuery({ courseId: params.get('courseId') ?? '', programGenerationJob: params.get('programGenerationJob') ?? '' });
+    setReviewQuery({
+      courseId: params.get('courseId') ?? '',
+      programGenerationJob: params.get('programGenerationJob') ?? '',
+      generationJob: params.get('generationJob') ?? '',
+    });
   }, [initialize]);
   // Single request fetches the entire cascade tree (course → module →
   // lesson → quiz) plus orphans. Replaces the previous two-request flow
@@ -843,7 +848,7 @@ export default function QuizzesAdminPage() {
         {scopedCourse && <>
           <span className="break-words text-sm font-medium">{scopedCourse.title}</span>
           <Link className="inline-flex min-h-10 items-center text-sm text-primary hover:underline"
-            href={`/courses/${encodeURIComponent(scopedCourse.id)}/edit${reviewQuery.programGenerationJob ? `?programGenerationJob=${encodeURIComponent(reviewQuery.programGenerationJob)}` : ''}#course-release`}>{t('releaseSteps.back')}</Link>
+            href={courseEditorHref(scopedCourse.id, reviewQuery, '#course-release')}>{t('releaseSteps.back')}</Link>
         </>}
         <a href="/quizzes" className="inline-flex min-h-10 items-center text-sm text-primary hover:underline">{t('releaseSteps.allQuizzes')}</a>
       </WorkspaceToolbar>}

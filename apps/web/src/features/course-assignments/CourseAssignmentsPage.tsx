@@ -22,6 +22,9 @@ import { AssignmentSelectionPreview } from '@/features/learning-workspace/Assign
 import { workspaceCopy } from '@/features/learning-workspace/copy';
 import { authorSessionScope } from '@/features/course-authoring/authorSession';
 import Link from 'next/link';
+import { browserWorkspaceKey, writeWorkspaceValue } from '@/lib/browserWorkspaceStorage';
+import { courseEditorHref, generationJobHref, journeyCopy } from '@/lib/courseJourneyLinks';
+import { readAssignmentReceipt, receiptCopy, type AssignmentReceipt } from './assignmentReceipt';
 import { buildTrainingLogBrowserHref } from '@/app/admin/training-log/query';
 import { RecordList } from '@/features/workspace-design/RecordList';
 import { WorkspacePage, WorkspacePanel, WorkspaceToolbar, WorkspaceEmpty } from '@/features/workspace-design';
@@ -289,6 +292,12 @@ function AssignmentsContent() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<string>('');
+  const actor = useAuthStore(state => state.user);
+  const receiptKey = selectedCourse && actor?.role === 'methodologist'
+    ? browserWorkspaceKey('course-assignment', actor, selectedCourse) : null;
+  const [assignmentResult, setAssignmentResult] = useState<{ key: string | null; value: AssignmentReceipt | null } | null>(null);
+  const displayedReceipt = assignmentResult?.key === receiptKey ? assignmentResult.value : null;
+  const resultCopy = receiptCopy[lang];
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [repeatReasons, setRepeatReasons] = useState<Record<string, string>>({});
   const [repeatTarget, setRepeatTarget] = useState<string | null>(null);
@@ -329,6 +338,15 @@ function AssignmentsContent() {
   const [savingReminderRuleIds, setSavingReminderRuleIds] = useState<Set<string>>(new Set());
   const [reminderHistories, setReminderHistories] = useState<Record<string, ReminderHistoryState>>({});
   const searchParams = useSearchParams();
+  const generationJob = searchParams.get('courseId') === selectedCourse ? searchParams.get('generationJob') : null;
+  useEffect(() => {
+    setAssignmentResult({ key: receiptKey, value: readAssignmentReceipt(receiptKey) });
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === receiptKey) setAssignmentResult({ key: receiptKey, value: readAssignmentReceipt(receiptKey) });
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [receiptKey]);
   const [assignmentMode, setAssignmentMode] = useState<AssignmentMode>(() => (
     searchParams.get('enrollment_id') ? 'manage' : 'compose'
   ));
@@ -537,10 +555,14 @@ function AssignmentsContent() {
       setEnrollmentReadState('ready');
       const noEmail = items.filter((item) => !users.find((user) => user.id === item.user_id)?.email);
       const states = await Promise.all(noEmail.map(async (item) => {
-        const response = await fetch(`${API_URL}/v1/courses/enrollments/${item.id}/access`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        return response.ok ? await response.json() as EnrollmentAccess : null;
+        try {
+          const response = await fetch(`${API_URL}/v1/courses/enrollments/${item.id}/access`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          return response.ok ? await response.json() as EnrollmentAccess : null;
+        } catch {
+          return null;
+        }
       }));
       if (isCurrent()) setAccessStates(Object.fromEntries(states.filter(Boolean).map((state) => [state!.enrollment_id, state!] as const)));
     } catch {
@@ -632,7 +654,14 @@ function AssignmentsContent() {
   }, [API_URL, contextCourseError, contextCourseLookupAttempt, contextRecipientLookupAttempt, contextRecipientResolution, courses, fetchEnrollments, invalidCourseSelection, loading, rosterReadState, searchParams, token, users]);
 
   const handleEnroll = async () => {
-    if (!selectedCourse || selectedUsers.size === 0 || enrolling || assignmentCommand.current || enrollmentReadState !== 'ready' || !alive.current || !canManageAssignments || !token) return;
+    if (!selectedCourse || selectedUsers.size === 0 || enrolling || displayedReceipt || assignmentCommand.current
+      || enrollmentReadState !== 'ready' || !alive.current || !canManageAssignments || !token) return;
+    const persisted = readAssignmentReceipt(receiptKey);
+    if (persisted) {
+      setAssignmentResult({ key: receiptKey, value: persisted });
+      void fetchEnrollments(selectedCourse, true);
+      return;
+    }
     const selected = selectedRecipients;
     const course = courses.find((item) => item.id === selectedCourse);
     if (!course || course.status !== 'published' || selected.length !== selectedUsers.size
@@ -688,6 +717,23 @@ function AssignmentsContent() {
       toast.error(m.selectionChanged);
       return;
     }
+    const newerReceipt = readAssignmentReceipt(receiptKey);
+    if (newerReceipt) {
+      assignmentCommand.current = false;
+      setAssignmentResult({ key: receiptKey, value: newerReceipt });
+      void fetchEnrollments(selectedCourse, true);
+      return;
+    }
+    const receipt: AssignmentReceipt = {
+      userIds: selected.map(user => user.id), createdUserIds: [], personalLink, response: 'waiting',
+    };
+    const record = (value: AssignmentReceipt) => {
+      writeWorkspaceValue(receiptKey, value);
+      if (alive.current && contextEpoch.current === confirmedEpoch && getAuthSessionEpoch() === confirmedAuthEpoch) {
+        setAssignmentResult({ key: receiptKey, value });
+      }
+    };
+    record(receipt);
     setEnrolling(true);
     try {
       if (personalLink) {
@@ -711,6 +757,8 @@ function AssignmentsContent() {
           throw new Error(error?.detail || t('courseAssignments.errors.createPersonalAccess'));
         }
         const credential = await response.json() as NoEmailAccessIssue;
+        if (!credential.enrollment_id) throw new Error('assignment_outcome_unknown');
+        record({ ...receipt, response: 'received', createdUserIds: [selectedUserId] });
         if (!commandIsCurrent()) return;
         const learner = usersById.get(selectedUserId);
         setIssuedNoEmailAccess({
@@ -740,9 +788,13 @@ function AssignmentsContent() {
         const err = await res.json().catch(() => ({}));
         throw new Error(err?.detail || 'Assignment failed');
       }
-      const created = await res.json();
+      const created = await res.json() as Enrollment[];
+      if (!Array.isArray(created)) throw new Error('assignment_outcome_unknown');
+      record({ ...receipt, response: 'received', createdUserIds: created
+        .filter(item => item.course_id === selectedCourse && receipt.userIds.includes(item.user_id))
+        .map(item => item.user_id) });
       if (!commandIsCurrent()) return;
-      if (Array.isArray(created) && created.length > 0) {
+      if (created.length > 0) {
         toast.success(`${t('courseAssignments.success.assigned')}: ${tp('common.counts.learner', created.length)}`);
       } else {
         toast.info(t('courseAssignments.info.noNewAssignments'));
@@ -754,8 +806,12 @@ function AssignmentsContent() {
       setSelectedUsers(new Set());
       await fetchEnrollmentsRef.current(selectedCourse);
       if (commandIsCurrent()) setAssignmentMode('manage');
-    } catch (err: any) {
-      if (commandIsCurrent()) toast.error(t('common.saveFailed'), { description: err?.message });
+    } catch {
+      record({ ...receipt, response: 'uncertain' });
+      if (alive.current && contextEpoch.current === confirmedEpoch && getAuthSessionEpoch() === confirmedAuthEpoch) {
+        setSelectedUsers(new Set());
+        await fetchEnrollmentsRef.current(selectedCourse);
+      }
     } finally {
       assignmentCommand.current = false;
       if (alive.current) setEnrolling(false);
@@ -1337,9 +1393,68 @@ function AssignmentsContent() {
 
   return (
     <WorkspacePage id="assignments" title={t('courseAssignments.title')} icon={<Users />} actions={<>
+      {searchParams.get('courseId') === selectedCourse && selectedCourse && courses.some(course => course.id === selectedCourse) && <>
+        <Link className={buttonVariants({ variant: 'outline' })}
+          href={courseEditorHref(selectedCourse, { generationJob })}>{journeyCopy[lang].course}</Link>
+        {generationJob && <Link className={buttonVariants({ variant: 'outline' })}
+          href={generationJobHref(generationJob)}>{journeyCopy[lang].job}</Link>}
+      </>}
       <Link className={buttonVariants({ variant: 'outline' })} href="/cohorts">{audienceLabel.groups}</Link>
       <ContextualNavigation section="assignments" />
     </>}>
+
+      {displayedReceipt && <WorkspacePanel title={resultCopy.title} bodyClassName="space-y-3" aria-label={resultCopy.title}>
+        {displayedReceipt.response === 'uncertain' || (displayedReceipt.response === 'waiting' && !enrolling)
+          ? <p role="status" className="text-sm text-muted-foreground">{resultCopy.noResponse}</p> : null}
+        {enrollmentReadState === 'error' && <p role="alert" className="text-sm text-destructive">{resultCopy.readFailed}</p>}
+        {enrollmentReadState === 'ready' && !enrolling && displayedReceipt.response !== 'received'
+          && displayedReceipt.userIds.some(id => !enrollments.some(row => row.course_id === selectedCourse && row.user_id === id))
+          && <p className="text-sm text-muted-foreground">{resultCopy.tryLater}</p>}
+        <ul className="divide-y divide-border">
+          {displayedReceipt.userIds.map(id => {
+            const learner = usersById.get(id);
+            const name = learner ? [learner.first_name, learner.last_name].filter(Boolean).join(' ') || learner.email : null;
+            const row = enrollmentReadState === 'ready'
+              ? enrollments.find(item => item.course_id === selectedCourse && item.user_id === id) : undefined;
+            const label = row ? displayedReceipt.createdUserIds.includes(id) ? resultCopy.created
+              : displayedReceipt.response === 'received' ? resultCopy.existing : resultCopy.confirmed
+              : enrolling || enrollmentReadState === 'loading' || enrollmentReadState === 'idle'
+                ? resultCopy.checking
+                : enrollmentReadState === 'error' || displayedReceipt.response !== 'received'
+                  ? resultCopy.uncertain : resultCopy.unassigned;
+            return <li key={id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm">
+              <div className="min-w-0">
+                <span className="font-medium">{name || learner?.personnel_number || id}</span>
+                <span className="ml-2">{label}</span>
+                {row && <p className="text-muted-foreground">
+                  {displayedReceipt.personalLink ? resultCopy.personalLink
+                    : row.notification_status ? translatedLabel(NOTIFICATION_STATUS_LABEL_KEYS, row.notification_status)
+                      : resultCopy.notificationUnknown}
+                  {!displayedReceipt.personalLink && learner?.has_login_access === false && <> · {resultCopy.activation}</>}
+                </p>}
+              </div>
+              {row && <Link className="whitespace-nowrap text-primary underline"
+                href={buildTrainingLogBrowserHref({ filters: { enrollment_id: row.id, course_id: row.course_id }, search: '', returnTo: null })}>
+                {resultCopy.journal}
+              </Link>}
+            </li>;
+          })}
+        </ul>
+        {displayedReceipt.personalLink && !issuedNoEmailAccess && enrollmentReadState === 'ready'
+          && enrollments.some(row => row.course_id === selectedCourse && displayedReceipt.userIds.includes(row.user_id))
+          && <p className="text-sm text-muted-foreground">{resultCopy.recoverLink}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={enrolling || enrollmentReadState === 'loading'}
+            onClick={() => void fetchEnrollments(selectedCourse, true)}>{resultCopy.check}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={enrolling || enrollmentReadState !== 'ready'}
+            onClick={() => setAssignmentMode('manage')}>{audienceLabel.openAssignments}</Button>
+          <Button type="button" size="sm" variant="ghost" disabled={enrolling || enrollmentReadState !== 'ready'}
+            onClick={() => {
+              writeWorkspaceValue(receiptKey, null);
+              setAssignmentResult({ key: receiptKey, value: null });
+            }}>{resultCopy.close}</Button>
+        </div>
+      </WorkspacePanel>}
 
       {accessLinks.length > 0 && (
         <WorkspacePanel className="border-primary/30" bodyClassName="space-y-3" aria-label={t('courseAssignments.ui.activationTitle')}>
@@ -1569,7 +1684,7 @@ function AssignmentsContent() {
               <Button
                 onClick={handleEnroll}
                 disabled={
-                  !selectedCourse || selectedUsers.size === 0 || enrolling || enrollmentReadState !== 'ready' || emailBlocked
+                  !selectedCourse || selectedUsers.size === 0 || enrolling || Boolean(displayedReceipt) || enrollmentReadState !== 'ready' || emailBlocked
                   || (deliveryMode === 'personal_link' && selectedUsers.size !== 1)
                 }
               >

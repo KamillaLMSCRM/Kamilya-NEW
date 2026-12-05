@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { courseAssignmentsHref, courseJourneyQuery, generationJobHref, journeyCopy, type CourseJourney } from '@/lib/courseJourneyLinks';
 import { sourceReviewHref, sourceReviewPins } from '@/features/source-editorial-review/contract';
 import { sourceReviewCopy } from '@/features/source-editorial-review/copy';
 
@@ -168,7 +169,8 @@ export default function CourseEditPage() {
   const [creationError, setCreationError] = useState<{ target: string; message: string } | null>(null);
   const [savingLesson, setSavingLesson] = useState(false);
   const [releaseAction, setReleaseAction] = useState<'approve' | 'publish' | null>(null);
-  const [programGenerationJob, setProgramGenerationJob] = useState<string | null>(null);
+  const [origin, setOrigin] = useState<CourseJourney>({});
+  const { programGenerationJob, generationJob } = origin;
   const [practiceDirty, setPracticeDirty] = useState(false);
   const [correctionBusy, setCorrectionBusy] = useState(false);
   const draftBusy = savingLesson || correctionBusy || loadingLessonId !== null;
@@ -216,7 +218,8 @@ export default function CourseEditPage() {
     && editModuleTitle !== modules.find((module) => module.id === editingModuleId)?.title;
   const workspaceDirty = lessonDirty || moduleDirty || practiceDirty;
   useEffect(() => {
-    setProgramGenerationJob(new URLSearchParams(window.location.search).get('programGenerationJob'));
+    const params = new URLSearchParams(window.location.search);
+    setOrigin({ programGenerationJob: params.get('programGenerationJob'), generationJob: params.get('generationJob') });
   }, [courseId]);
   const editorSnapshot = useRef({ courseId, editingLessonId, token, editLessonTitle, savedLessonTitle, editLessonContent, savedLessonContent, savingLesson, loadingLessonId });
   editorSnapshot.current = { courseId, editingLessonId, token, editLessonTitle, savedLessonTitle, editLessonContent, savedLessonContent, savingLesson, loadingLessonId };
@@ -818,10 +821,13 @@ export default function CourseEditPage() {
   const requiresCourseReview = course.ai_generated || hasBlueprintMarker || Boolean(course.source_analysis?.source_actuality);
   const published = course.status === 'published';
   const approved = course.review_status === 'approved';
-  const courseQuery = encodeURIComponent(course.id);
+  const courseQuery = courseJourneyQuery(origin);
+  courseQuery.set('courseId', course.id);
+  const jobId = programGenerationJob ?? generationJob;
+  const originJobHref = jobId ? generationJobHref(jobId) : null;
   const nextAfterPublication = programGenerationJob
-    ? `/ai/generate?job_id=${encodeURIComponent(programGenerationJob)}`
-    : `/assignments?courseId=${courseQuery}`;
+    ? generationJobHref(programGenerationJob)
+    : courseAssignmentsHref(course.id, generationJob);
   const nextActionLabel = programGenerationJob ? t('ai.programAttach.attach') : t('releaseSteps.assign');
   const releaseStep = !releaseChecks || readinessUnavailable
     ? 'checking'
@@ -829,8 +835,7 @@ export default function CourseEditPage() {
       : releaseChecks.source_review_required ? 'sources'
         : releaseChecks.pending_quizzes > 0 ? 'quizzes'
           : !approved ? 'approve' : 'publish';
-  const quizReviewHref = '/quizzes?courseId=' + courseQuery + (programGenerationJob
-    ? '&programGenerationJob=' + encodeURIComponent(programGenerationJob) : '');
+  const quizReviewHref = '/quizzes?' + courseQuery;
   const sourcePanel = course.ai_generated && <SourceReviewPanel key={course.id + ':' + session.generation}
     courseId={course.id} lang={lang} disabled={readinessUnavailable || workspaceDirty || Boolean(releaseAction)}
     onResolved={() => { refreshReleaseChecks(); void fetchData(); }} />;
@@ -878,6 +883,9 @@ export default function CourseEditPage() {
           </div>
       } actions={
         <div className="flex max-w-full scroll-mt-24 flex-wrap gap-2 sm:justify-end lg:max-w-[620px] [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal">
+          {originJobHref && <Link href={originJobHref}
+            onClick={(event) => void handleGuardedLink(event, originJobHref)}
+            className={workflowLinkClass}>{journeyCopy[lang].job}</Link>}
           {!course.ai_generated && !published && requiresCourseReview && !approved && approvalButton}
           {!course.ai_generated && !published && (!requiresCourseReview || approved) && publicationButton}
           {published && !course.source_instruction_id && (
@@ -935,7 +943,8 @@ export default function CourseEditPage() {
         {releaseStep === 'sources' && sourcePanel}
         {releaseStep === 'quizzes' && <div className="space-y-2">
           <p className="text-sm">{t('nextCourseAction.pendingQuizzes', { count: releaseChecks!.pending_quizzes })}</p>
-          <Link className={workflowLinkClass} href={quizReviewHref}>{t('releaseSteps.quizzes')}</Link>
+          <Link className={workflowLinkClass} href={quizReviewHref}
+            onClick={(event) => void handleGuardedLink(event, quizReviewHref)}>{t('releaseSteps.quizzes')}</Link>
         </div>}
         {releaseStep === 'publish' && course.source_analysis?.source_actuality && <RevisionPublicationImpact courseId={course.id} />}
         {releaseStep === 'approve' && approvalButton}

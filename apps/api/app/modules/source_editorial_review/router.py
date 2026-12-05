@@ -23,7 +23,7 @@ from app.modules.source_editorial_review.service import (
     review_enabled,
     review_queue,
     review_view,
-    statuses,
+    statuses_with_revisions,
 )
 from app.modules.source_editorial_review.status_stream import (
     ReviewStatusSnapshot,
@@ -44,7 +44,10 @@ Database = Annotated[AsyncSession, Depends(get_db)]
 @router.get("/editorial-review/status")
 async def source_review_status(db: Database, user: Actor, document_ids: Annotated[list[UUID], Query(max_length=5)]) -> dict[str, Any]:
     enabled = review_enabled()
-    return {"required": enabled, "documents": await statuses(db, UUID(str(user.tenant_id)), document_ids) if enabled else {}}
+    documents, revisions = (
+        await statuses_with_revisions(db, UUID(str(user.tenant_id)), document_ids) if enabled else ({}, {})
+    )
+    return {"required": enabled, "documents": documents, "revisions": revisions}
 
 
 @router.get("/editorial-review/queue")

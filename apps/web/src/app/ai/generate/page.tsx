@@ -19,6 +19,9 @@ import {
   getDuplicateDocumentConflict,
 } from '@/lib/documentCatalog';
 import type { AIGenerationJob } from '@/lib/aiGenerationJobs';
+import { defaultPreparation, hasPreparation, MAX_SELECTED_DOCUMENTS, preparationCopy, preparationKey, readPreparation } from '@/features/ai-generation/coursePreparation';
+import { writeWorkspaceValue } from '@/lib/browserWorkspaceStorage';
+import { courseAssignmentsHref, courseEditorHref } from '@/lib/courseJourneyLinks';
 import { jobMaterialsHref, loadJobMaterials } from '@/features/ai-generation/jobMaterials';
 import { labels as jobHistoryLabels } from '../jobs/copy';
 import { toast } from '@/components/ui/Toast';
@@ -78,8 +81,6 @@ type DocumentResponse = Omit<Document, 'index_status'> & {
   lifecycle_status: string;
   indexing_job_id?: string | null;
 };
-
-const MAX_SELECTED_DOCUMENTS = 5;
 
 function documentFromResponse(data: DocumentResponse): Document {
   return { ...data, index_status: data.embedding_status === 'success' ? 'ready'
@@ -183,6 +184,13 @@ interface DocumentIndexProgress {
   estimatedRemainingSeconds: number | null;
 }
 export default function AIGeneratePage() {
+  const tenant = useAuthStore(state => state.user?.tenant_id);
+  const user = useAuthStore(state => state.user?.user_id);
+  const role = useAuthStore(state => state.user?.role);
+  return <GenerationWorkspace key={JSON.stringify([tenant, user, role])} />;
+}
+
+function GenerationWorkspace() {
   const { t, tp, lang } = useT();
   const unknownAbandonCopy = lang === 'ru'
     ? { action: 'Оставить как прерванную (результат неизвестен)', refresh: 'Обновить статус', title: 'Оставить эту генерацию прерванной?', description: 'Результат у провайдера и стоимость неизвестны. Текущий запрос никогда не будет повторён; история, источники и учёт сохранятся. Следующая генерация будет отдельной затратой.', acknowledge: 'Я понимаю, что результат и стоимость неизвестны.', cancel: 'Продолжить наблюдение', confirm: 'Оставить прерванной', submitting: 'Сохраняем…', abandoned: 'Генерация оставлена прерванной; результат и стоимость провайдера неизвестны.', failed: 'Не удалось оставить генерацию прерванной.' }
@@ -257,6 +265,9 @@ export default function AIGeneratePage() {
   } | null>(null);
   const [documentLoadError, setDocumentLoadError] = useState('');
   const [handoff, setHandoff] = useState<'reading' | 'approved' | 'selected' | 'ready'>('reading');
+  const [preparationContext, setPreparationContext] = useState<{ key: string; restored: boolean } | null>(null);
+  const restoredPreparation = useRef<ReturnType<typeof readPreparation>>(null);
+  const unresolvedPreparationIds = useRef<string[]>([]);
   const [handoffRetry, setHandoffRetry] = useState(0);
   const [returnSelectionUnavailable, setReturnSelectionUnavailable] = useState(false);
   const [catalogHasMore, setCatalogHasMore] = useState(false);
@@ -475,7 +486,7 @@ export default function AIGeneratePage() {
     || (sourceStrategy === 'intentional_combination' && combinationGoal.trim().length >= 20);
   const uploading = uploadingCount > 0;
   const canGenerate = selectedDocIds.length > 0
-    && !(materialsJobId && returnSelectionUnavailable)
+    && !returnSelectionUnavailable
     && !uploading
     && !sourceReviewBlocked
     && selectedNotReadyCount === 0
@@ -614,18 +625,46 @@ export default function AIGeneratePage() {
     const jobMaterialsId = params.get('job_id') ? null : params.get('materials_job_id')?.trim();
     const explicitSelection = params.get('job_id')?.trim() ? []
       : [...new Set(params.getAll('document_id'))].filter(Boolean).slice(0, MAX_SELECTED_DOCUMENTS);
-    if (!explicitSelection.length && !jobMaterialsId) {
+    const canRestore = !params.has('job_id') && !params.has('program_id');
+    if (!hasAccessToken || !userId || !tenantId) {
+      if (!explicitSelection.length && !jobMaterialsId) setHandoff('ready');
+      return;
+    }
+    const actor = { tenant_id: tenantId, user_id: userId };
+    const primaryKey = preparationKey(actor);
+    const primary = readPreparation(primaryKey);
+    const sameSources = explicitSelection.every(id => primary?.documentIds.includes(id));
+    const context = jobMaterialsId ? 'job:' + jobMaterialsId
+      : sameSources ? '' : 'source:' + explicitSelection[0];
+    const key = role === 'methodologist' && canRestore ? preparationKey(actor, context) : null;
+    const saved = readPreparation(key);
+    if (key && handoffRetry === 0) {
+      restoredPreparation.current = saved;
+      if (saved) {
+        setTargetAudience(saved.targetAudience);
+        setCourseIntent(saved.courseIntent);
+        setNumModules(saved.numModules);
+        setCourseFormat(saved.courseFormat);
+        setManualModules(saved.manualModules);
+        setLanguage(saved.language);
+        setLanguages(saved.languages);
+        setSourceStrategy(saved.sourceStrategy);
+        setCombinationGoal(saved.combinationGoal);
+      }
+      setPreparationContext({ key, restored: Boolean(saved) });
+    }
+    const preparationSelection = saved?.documentIds ?? [];
+    if (!explicitSelection.length && !jobMaterialsId && !preparationSelection.length) {
       setHandoff('ready');
       return;
     }
-    if (!hasAccessToken || !userId || !tenantId) return;
     setHandoff(params.get('approved') === '1' ? 'approved' : 'selected');
     setReturnSelectionUnavailable(false);
     const requestActor = actorSignatureRef.current;
     const controller = new AbortController();
 
     async function loadSelection() {
-      let requested = explicitSelection;
+      let requested = [...new Set([...explicitSelection, ...preparationSelection])].slice(0, MAX_SELECTED_DOCUMENTS);
       if (jobMaterialsId) {
         const materials = await loadJobMaterials(jobMaterialsId, controller.signal);
         requested = materials.items.flatMap(item => item.document_id ? [item.document_id] : []);
@@ -643,17 +682,42 @@ export default function AIGeneratePage() {
       if (controller.signal.aborted || actorSignatureRef.current !== requestActor) return;
       const resolved = results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
       for (const document of resolved) chosenDocuments.current.set(document.id, document);
-      setSelectedDocIds(current => [...new Set([...resolved.map(doc => doc.id), ...(jobMaterialsId ? [] : current)])].slice(0, MAX_SELECTED_DOCUMENTS));
+      const resolvedIds = resolved.map(doc => doc.id);
+      unresolvedPreparationIds.current = requested.filter(id => !resolvedIds.includes(id));
+      setSelectedDocIds(current => [...new Set([...resolvedIds, ...(jobMaterialsId ? [] : current)])].slice(0, MAX_SELECTED_DOCUMENTS));
       setReturnSelectionUnavailable(resolved.length !== requested.length);
       setHandoff('ready');
     }
     void loadSelection().catch(() => {
       if (controller.signal.aborted || actorSignatureRef.current !== requestActor) return;
+      unresolvedPreparationIds.current = preparationSelection;
       setReturnSelectionUnavailable(true);
       setHandoff('ready');
     });
     return () => controller.abort();
-  }, [actorSignature, hasAccessToken, userId, tenantId, handoffRetry]);
+  }, [actorSignature, hasAccessToken, role, userId, tenantId, handoffRetry]);
+
+  const sourceRevisions = sourceReviewStatus?.revisions;
+  const sourceRevisionChanged = selectedDocIds.some(id => {
+    const previous = restoredPreparation.current?.reviewRevisions[id];
+    return previous !== undefined && sourceRevisions?.[id] !== undefined && previous !== sourceRevisions[id];
+  });
+
+  useEffect(() => {
+    if (!preparationContext || !hasAccessToken || handoff !== 'ready' || currentJob) return;
+    const documentIds = [...new Set([...selectedDocIds, ...unresolvedPreparationIds.current])].slice(0, MAX_SELECTED_DOCUMENTS);
+    const preparation = {
+      documentIds,
+      reviewRevisions: Object.fromEntries(documentIds.flatMap(id => {
+        const revision = sourceRevisions?.[id] ?? restoredPreparation.current?.reviewRevisions[id];
+        return revision === undefined ? [] : [[id, revision]];
+      })),
+      targetAudience, courseIntent, numModules, courseFormat, manualModules, language, languages, sourceStrategy, combinationGoal,
+    };
+    writeWorkspaceValue(preparationContext.key, hasPreparation(preparation) ? preparation : null);
+  }, [preparationContext, selectedDocIds, sourceRevisions, hasAccessToken, handoff, currentJob,
+    targetAudience, courseIntent, numModules, courseFormat, manualModules, language, languages, sourceStrategy,
+    combinationGoal, returnSelectionUnavailable]);
 
   useEffect(() => {
     if (!hasUntrackedIndexing) return;
@@ -818,6 +882,9 @@ export default function AIGeneratePage() {
       setReuseDialog({ open: false, courses: [], reason: null });
       setLanguageConfirmation({ open: false, detectedLanguages: [] });
       setAcknowledgements({ languageConfirmed: false, reuseReason: null });
+      writeWorkspaceValue(preparationContext?.key ?? null, null);
+      restoredPreparation.current = null;
+      setPreparationContext(current => current && { ...current, restored: false });
       startJob(res.data);
       clearRequestedJobQuery();
     } catch (e: any) {
@@ -1006,11 +1073,16 @@ export default function AIGeneratePage() {
     setPageStep('documents');
     resetWorkflow();
     clearRequestedJobQuery();
+    restoredPreparation.current = null;
+    unresolvedPreparationIds.current = [];
+    writeWorkspaceValue(preparationContext?.key ?? null, null);
+    setPreparationContext(current => current && { ...current, restored: false });
+    setReturnSelectionUnavailable(false);
     setSelectedDocIds([]);
     setLastUploadedId(null);
     setTargetAudience('');
     setCourseIntent('');
-    setNumModules(3);
+    setNumModules(defaultPreparation.numModules);
     setCourseFormat('automatic');
     setManualModules(false);
     setLanguage('ru');
@@ -1305,6 +1377,12 @@ export default function AIGeneratePage() {
         </div>
       )}
 
+      {step === 'documents' && preparationContext?.restored && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm" role="status">
+          <span>{preparationCopy[lang].restored}</span>
+          <button type="button" className="min-h-10 text-primary underline" onClick={createNewCourse}>{preparationCopy[lang].reset}</button>
+        </div>
+      )}
       {/* STEP 1: Documents */}
       {admissionError && (
         <div className="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-foreground" role="alert">
@@ -1514,11 +1592,16 @@ export default function AIGeneratePage() {
             <input type="search" value={catalogQuery} maxLength={200} onChange={event => setCatalogQuery(event.target.value)}
               className="block w-full rounded-xl border border-border bg-background px-3 py-2.5" />
           </label>
+          {sourceRevisionChanged && <p role="status" className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">{preparationCopy[lang].changed}</p>}
           {returnSelectionUnavailable && <div role="alert" className="space-y-1 text-sm">
             <p>{pickerCopy.unavailable}</p>
             <button type="button" className="min-h-10 font-medium text-primary underline" onClick={() => setHandoffRetry(count => count + 1)}>
               {t('nextCourseAction.retrySelection')}
             </button>
+            {!materialsJobId && <button type="button" className="ml-3 min-h-10 text-primary underline" onClick={() => {
+              unresolvedPreparationIds.current = [];
+              setReturnSelectionUnavailable(false);
+            }}>{preparationCopy[lang].keepAvailable}</button>}
           </div>}
           {catalogSearch && documents.length === 0 && !documentLoadError && <p role="status" className="text-sm text-muted-foreground">{pickerCopy.empty}</p>}
 
@@ -1876,7 +1959,7 @@ export default function AIGeneratePage() {
               checkingResume={resumeReconciliation}
               onCheck={() => void (resumeReconciliation ? resumeJob() : refreshJob()).catch(() => toast.error(t('common.loadFailed')))}
               onResume={() => void resumeJob().catch(() => toast.error(t('common.loadFailed')))}
-              onOpenDraft={id => router.push(`/courses/${encodeURIComponent(id)}/edit`)}
+              onOpenDraft={id => router.push(courseEditorHref(id, { generationJob: currentJob?.id }))}
               onNewCourse={createNewCourse}
               onCancel={() => void cancelJob().catch(() => toast.error(t('common.loadFailed')))}
             />
@@ -1906,7 +1989,7 @@ export default function AIGeneratePage() {
 
           {currentJob.status === 'completed' && currentJob.course_id && (
             <button
-              onClick={() => router.push(`/courses/${currentJob.course_id}/edit`)}
+              onClick={() => router.push(courseEditorHref(currentJob.course_id!, { generationJob: currentJob.id }))}
               className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
             >
               {t('aiGeneration.generation.openCourse')} <ChevronRight className="w-4 h-4 ml-1 inline" />
@@ -1933,14 +2016,15 @@ export default function AIGeneratePage() {
             </div>
             </div>
             {courseMeta?.status !== 'published' && (
-              <button type="button" onClick={() => router.push(`/courses/${currentJob.course_id}/edit${programId ? `?programGenerationJob=${encodeURIComponent(currentJob.id)}` : ''}#course-release`)}
+              <button type="button" onClick={() => router.push(courseEditorHref(currentJob.course_id!, programId
+                ? { programGenerationJob: currentJob.id } : { generationJob: currentJob.id }, '#course-release'))}
                 className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
                 {t('generationDraft.review')} <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
             {courseMeta?.status === 'published' && !programId && (
               <button type="button"
-                onClick={() => router.push(`/assignments?courseId=${encodeURIComponent(currentJob.course_id!)}`)}
+                onClick={() => router.push(courseAssignmentsHref(currentJob.course_id!, currentJob.id))}
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
                 {t('aiGeneration.result.assign')} <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -2214,7 +2298,7 @@ export default function AIGeneratePage() {
               </button>
             )}
             {courseMeta?.status === 'published' && <button
-              onClick={() => router.push(`/courses/${currentJob.course_id}/edit`)}
+              onClick={() => router.push(courseEditorHref(currentJob.course_id!, { generationJob: currentJob.id }))}
               className="flex-1 min-w-[180px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
             >
                {t('aiGeneration.result.edit')} <ChevronRight className="w-4 h-4" />

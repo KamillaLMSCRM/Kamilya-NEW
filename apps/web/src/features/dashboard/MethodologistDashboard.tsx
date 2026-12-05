@@ -23,6 +23,7 @@ import { WorkspacePage } from '@/features/workspace-design';
 import { buildTrainingLogBrowserHref, type TrainingLogFilters } from '@/app/admin/training-log/query';
 import { sourceReviewHref } from '@/features/source-editorial-review/contract';
 import { sourceReviewCopy } from '@/features/source-editorial-review/copy';
+import { hasPreparation, preparationCopy, preparationHref, preparationKey, readPreparation } from '@/features/ai-generation/coursePreparation';
 
 const copy = {
   ru: {
@@ -202,6 +203,13 @@ function DashboardContent() {
   const lang = useLanguageStore((state) => state.lang);
   const m = copy[lang as keyof typeof copy] ?? copy.ru;
   const w = workspaceCopy(lang);
+  const actor = useAuthStore((state) => state.user);
+  const draftKey = preparationKey(actor);
+  const [savedPreparation, setSavedPreparation] = useState(false);
+  useEffect(() => {
+    const value = readPreparation(draftKey);
+    setSavedPreparation(Boolean(value && hasPreparation(value)));
+  }, [draftKey]);
   const [sources, setSources] = useState<DashboardSources>({ learning: null, courses: null, jobs: null, sourceReviews: null, mandatory: null });
   const [loadStates, setLoadStates] = useState<Record<DashboardSection, 'loading' | 'ready' | 'error'>>({ learning: 'loading', courses: 'loading', jobs: 'loading', sourceReviews: 'loading', mandatory: 'loading' });
   const controllers = useRef<Partial<Record<DashboardSection, AbortController>>>({});
@@ -349,7 +357,7 @@ function DashboardContent() {
 
   return (
     <WorkspacePage id="dashboard" data-testid="methodologist-dashboard" title={m.title} icon={<ListChecks />} actions={
-      <Link href="/ai/generate?new=1" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"><FilePlus2 className="h-4 w-4" />{m.newCourse}</Link>
+      <Link href={preparationHref} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"><FilePlus2 className="h-4 w-4" />{savedPreparation ? (preparationCopy[lang] ?? preparationCopy.ru).continue : m.newCourse}</Link>
     }>
 
       <nav className="flex flex-wrap gap-2" aria-label={w.taskFilters}>

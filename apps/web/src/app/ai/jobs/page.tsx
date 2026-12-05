@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { courseEditorHref } from '@/lib/courseJourneyLinks';
 import { useT } from '@/i18n/useT';
 import { useAuthStore } from '@/store/authStore';
 import { api } from '@/lib/api';
@@ -63,8 +64,9 @@ function nextAction(job: Job): { label: keyof Copy['actions']; href: string } | 
   const source = job.source_id && encodeURIComponent(job.source_id);
   const course = job.course_id && '/courses/' + encodeURIComponent(job.course_id) + '/edit';
   if (job.kind === 'course_generation') {
-    if (job.status === 'completed' && course) return { label: 'course', href: course };
-    if (job.reason === 'assessment_draft_review' && course) return { label: 'reviewDraft', href: course };
+    const editor = job.course_id && courseEditorHref(job.course_id, { generationJob: job.id });
+    if (job.status === 'completed' && editor) return { label: 'course', href: editor };
+    if (job.reason === 'assessment_draft_review' && editor) return { label: 'reviewDraft', href: editor };
     if (job.reason === 'assessment_draft_unavailable') return { label: 'materials', href: jobMaterialsHref(job.id) };
     if (job.review_source_id) return { label: 'review', href: sourceReviewHref(job.review_source_id) };
     if (job.reason === 'source_reference_review_required') return { label: 'materials', href: jobMaterialsHref(job.id) };

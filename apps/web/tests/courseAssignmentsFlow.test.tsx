@@ -58,6 +58,10 @@ async function openManagementMode() {
   await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'true'));
 }
 
+beforeEach(() => {
+  localStorage.clear();
+});
+
 describe('contextual course assignment flow', () => {
   beforeEach(() => {
     assignmentAuth.accessToken = 'test-token';
@@ -714,6 +718,53 @@ describe('contextual course assignment flow', () => {
     expect(await screen.findByText(/Последний период: Просрочено/)).toBeInTheDocument();
     expect(await screen.findByText(/Последний период: Завершено с опозданием/)).toBeInTheDocument();
     expect(screen.getByText(/Завершено: 12/)).toBeInTheDocument();
+  });
+
+
+  it('reconciles an assignment after the response is lost and again after reopening', async () => {
+    const course = '3a2a6131-7334-4dcd-ba95-f5ead0c28dc8';
+    const enrollment = 'dc793f3d-12bf-43ca-83a6-3c52dbf2cbff';
+    queryState.value = new URLSearchParams({ courseId: course, employeeId: 'user-1', generationJob: 'job-7' }).toString();
+    const fixtureFetch = fetchMock.getMockImplementation()!;
+    let submissions = 0;
+    let canRead = true;
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (!init?.method && url.includes('/v1/courses?')) {
+        return Promise.resolve(jsonResponse([{ id: course, title: 'Проверка журнала', status: 'published' }]));
+      }
+      if (!url.endsWith('/v1/courses/' + course + '/enrollments')) return fixtureFetch(input, init);
+      if (init?.method === 'POST') {
+        submissions += 1;
+        canRead = false;
+        return Promise.reject(new TypeError('Connection lost after commit'));
+      }
+      return Promise.resolve(canRead ? jsonResponse(submissions ? [{
+        id: enrollment, user_id: 'user-1', course_id: course, status: 'enrolled', source: 'manual',
+        notification_status: 'delivered',
+      }] : []) : jsonResponse({}, 503));
+    });
+    const mounted = render(<CourseAssignmentsPage />);
+    expect(await screen.findByRole('link', { name: 'К заданию генерации' })).toHaveAttribute('href', '/ai/generate?job_id=job-7');
+    const assign = await screen.findByRole('button', { name: 'Назначить (1)' });
+    await waitFor(() => expect(assign).toBeEnabled());
+    fireEvent.click(assign);
+    const result = await screen.findByRole('region', { name: 'Итог назначения' });
+    expect(await within(result).findByRole('alert')).toHaveTextContent('Не удалось проверить текущие назначения');
+    expect(within(result).getByRole('button', { name: 'Закрыть итог' })).toBeDisabled();
+    expect(assign).toBeDisabled();
+    expect(submissions).toBe(1);
+
+    canRead = true;
+    mounted.unmount();
+    render(<CourseAssignmentsPage />);
+    const restored = await screen.findByRole('region', { name: 'Итог назначения' });
+    expect(await within(restored).findByText('Назначение подтверждено')).toBeVisible();
+    expect(within(restored).getByRole('link', { name: 'Открыть в журнале' })).toHaveAttribute('href',
+      expect.stringContaining('enrollment_id=' + enrollment));
+    fireEvent.click(within(restored).getByRole('button', { name: 'Проверить результат' }));
+    expect(await within(restored).findByText('Назначение подтверждено')).toBeVisible();
+    expect(submissions).toBe(1);
   });
 
   it('keeps account activation separate from course assignment', async () => {

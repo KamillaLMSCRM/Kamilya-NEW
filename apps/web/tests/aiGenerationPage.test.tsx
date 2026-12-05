@@ -4,6 +4,8 @@ import AIGeneratePage from '@/app/ai/generate/page';
 import { api } from '@/lib/api';
 import { useLanguageStore } from '@/store/languageStore';
 import { useAuthStore } from '@/store/authStore';
+import { defaultPreparation, preparationKey, readPreparation } from '@/features/ai-generation/coursePreparation';
+import { writeWorkspaceValue } from '@/lib/browserWorkspaceStorage';
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
 const toastErrorMock = vi.hoisted(() => vi.fn());
@@ -61,6 +63,48 @@ describe('/ai/generate job workflow parity', () => {
       expect(apiMock.post).not.toHaveBeenCalled();
       expect(localStorage.getItem('ai_active_job_id')).toBe(activeJob.id);
     } finally {
+      window.history.replaceState({}, '', '/ai/generate');
+    }
+  });
+
+
+  it('restores saved preparation, checks changed source revisions and isolates accounts', async () => {
+    const auth = useAuthStore.getState();
+    const actor = { user_id: 'methodologist', tenant_id: 'tenant', tenant: null, role: 'methodologist' as const,
+      email: null, telegram_id: '', full_name: 'Methodologist' };
+    useAuthStore.setState({ accessToken: 'test-token', user: actor });
+    window.history.replaceState({}, '', '/ai/generate?new=1');
+    const key = preparationKey(actor);
+    writeWorkspaceValue(key, {
+      ...defaultPreparation, documentIds: ['doc-1'], reviewRevisions: { 'doc-1': 3 },
+      targetAudience: 'Инженеры', courseIntent: 'Разобрать порядок проверки журнала.',
+      courseFormat: 'brief',
+    });
+    apiMock.get.mockImplementation(async (url: string) => {
+      if (url.startsWith('/v1/documents/catalog')) return { data: { items: [], page: { has_more: false } } } as any;
+      if (url === '/v1/documents/doc-1') return { data: {
+        id: 'doc-1', title: 'Журнал проверки', filename: 'file.md', lifecycle_status: 'active', embedding_status: 'success',
+      } } as any;
+      if (url.startsWith('/v1/documents/editorial-review/status?')) return { data: {
+        required: true, documents: { 'doc-1': 'in_review' }, revisions: { 'doc-1': 4 },
+      } } as any;
+      throw new Error('Unexpected GET ' + url);
+    });
+    try {
+      const page = render(<AIGeneratePage />);
+      expect(await screen.findByText('Подготовка восстановлена')).toBeVisible();
+      expect(await screen.findByText(/редакция одного или нескольких источников изменилась/)).toBeVisible();
+      expect(within(screen.getByRole('region', { name: 'Выбранные документы' })).getByText('Журнал проверки')).toBeVisible();
+      expect(page.container.querySelector('#course-intent')).toHaveValue('Разобрать порядок проверки журнала.');
+      expect(page.container.querySelector('#course-target-audience')).toHaveValue('Инженеры');
+      expect(page.container.querySelector('#course-format')).toHaveValue('brief');
+      expect(readPreparation(key)?.languages).toEqual(['ru', 'kk']);
+      act(() => useAuthStore.setState({ accessToken: 'different-token', user: { ...actor, user_id: 'another-methodologist' } }));
+      expect(screen.queryByText('Подготовка восстановлена')).not.toBeInTheDocument();
+      expect(page.container.querySelector('#course-intent')).not.toHaveValue('Разобрать порядок проверки журнала.');
+      expect(readPreparation(key)?.targetAudience).toBe('Инженеры');
+    } finally {
+      useAuthStore.setState({ accessToken: auth.accessToken, user: auth.user });
       window.history.replaceState({}, '', '/ai/generate');
     }
   });
@@ -230,7 +274,7 @@ describe('/ai/generate job workflow parity', () => {
     render(<AIGeneratePage />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Открыть сохранённый черновик' }));
-    expect(routerPushMock).toHaveBeenCalledWith('/courses/course-1/edit');
+    expect(routerPushMock).toHaveBeenCalledWith('/courses/course-1/edit?generationJob=job-1');
     expect(screen.getByRole('button', { name: 'Создать новый курс' })).toBeInTheDocument();
     expect(apiMock.post).not.toHaveBeenCalled();
   });

@@ -421,17 +421,26 @@ async def apply_command(
 
 
 async def statuses(db: AsyncSession, tenant_id: UUID, ids: Sequence[UUID]) -> dict[str, str]:
+    values, _ = await statuses_with_revisions(db, tenant_id, ids)
+    return values
+
+
+async def statuses_with_revisions(
+    db: AsyncSession, tenant_id: UUID, ids: Sequence[UUID]
+) -> tuple[dict[str, str], dict[str, int]]:
     if not ids:
-        return {}
-    stmt = (select(Event.document_id, Event.kind, Event.created_at, Event.original_blob_sha256, Document.content_sha256)
+        return {}, {}
+    stmt = (select(Event.document_id, Event.kind, Event.created_at, Event.original_blob_sha256,
+                   Document.content_sha256, Event.sequence)
             .join(Document, (Document.id == Event.document_id) & (Document.tenant_id == tenant_id))
             .where(Event.tenant_id == tenant_id, Event.document_id.in_(ids), Document.lifecycle_status == "active")
             .distinct(Event.document_id).order_by(Event.document_id, Event.sequence.desc()))
-    values = {
-        str(doc_id): _review_status(kind, created, frozen_sha, blob_sha)
-        for doc_id, kind, created, frozen_sha, blob_sha in (await db.execute(stmt)).all()
-    }
-    return {str(doc_id): values.get(str(doc_id), "not_started") for doc_id in ids}
+    values = {str(doc_id): "not_started" for doc_id in ids}
+    revisions: dict[str, int] = {}
+    for doc_id, kind, created, frozen_sha, blob_sha, sequence in (await db.execute(stmt)).all():
+        values[str(doc_id)] = _review_status(kind, created, frozen_sha, blob_sha)
+        revisions[str(doc_id)] = sequence
+    return values, revisions
 
 
 def _review_status(kind: str, created: datetime, frozen_sha: str, blob_sha: str | None) -> str:
