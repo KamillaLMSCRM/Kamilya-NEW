@@ -98,8 +98,9 @@ async def record_course_completion(
     rules_confirmation = _company_rules_confirmation(release)
     if rules_confirmation:
         print_form["confirmation_text"] = rules_confirmation["confirmation"]["statement"]
-        if "employee_confirmation" not in print_form["selected_fields"]:
-            print_form["selected_fields"].append("employee_confirmation")
+        selected_fields = print_form["selected_fields"]
+        if selected_fields is not None and "employee_confirmation" not in selected_fields:
+            selected_fields.append("employee_confirmation")
 
     payload: dict[str, Any] = {
         "schema_version": 1,

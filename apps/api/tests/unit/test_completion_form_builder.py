@@ -31,21 +31,31 @@ from app.modules.training_evidence.form_settings import (
 
 
 @pytest.mark.asyncio
-async def test_completion_workflow_snapshots_selection_independently(monkeypatch):
+@pytest.mark.parametrize("use_legacy_form", [False, True])
+async def test_completion_workflow_snapshots_selection_independently(monkeypatch, use_legacy_form):
     from types import SimpleNamespace
     from uuid import uuid4
 
+    from app.modules.courses.blueprint_catalog import LOCAL_RULES_BLUEPRINT_ID
     from app.modules.training_evidence import workflow
 
     tenant_id, user_id, course_id, enrollment_id, release_id = [uuid4() for _ in range(5)]
+    selected_fields = ["employee_name", "course_title", "test_results", "test_title"]
     settings = TrainingEvidenceFormSettings(
-        selected_fields=["employee_name", "course_title", "test_results", "test_title"]
+        selected_fields=None if use_legacy_form else selected_fields
     )
     captured = {}
+    release_snapshot = {
+        "course": {
+            "source_analysis": {"blueprint": {"id": LOCAL_RULES_BLUEPRINT_ID, "locale": "ru"}},
+            "source_document_ids": ["rules-v3"],
+        },
+        "source_documents": [{"id": "rules-v3", "title": "Правила", "version": 3, "content_sha256": "b" * 64}],
+    }
 
     class Database:
         async def scalar(self, _query):
-            return SimpleNamespace(id=release_id, version=3, snapshot_sha256="a" * 64, snapshot={})
+            return SimpleNamespace(id=release_id, version=3, snapshot_sha256="a" * 64, snapshot=release_snapshot)
 
     async def get_settings(*_args):
         return settings
@@ -67,14 +77,12 @@ async def test_completion_workflow_snapshots_selection_independently(monkeypatch
             id=uuid4(), tenant_id=tenant_id, user_id=user_id, course_id=course_id, certificate_number="QA001"
         ),
     )
-    settings.selected_fields.append("position")
+    if settings.selected_fields is not None:
+        settings.selected_fields.append("position")
     assert captured["tenant_id"] == tenant_id
-    assert captured["payload_snapshot"]["print_form"]["selected_fields"] == [
-        "employee_name",
-        "course_title",
-        "test_results",
-        "test_title",
-    ]
+    print_form = captured["payload_snapshot"]["print_form"]
+    assert "«Правила» (версия 3)" in print_form["confirmation_text"]
+    assert print_form["selected_fields"] == (None if use_legacy_form else [*selected_fields, "employee_confirmation"])
 
 
 @pytest.mark.parametrize("locale", ["ru", "kk"])
