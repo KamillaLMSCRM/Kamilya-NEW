@@ -150,7 +150,10 @@ def test_source_review_stream_keeps_previous_release_compatible():
 
 @pytest.mark.parametrize(
     "version",
-    ["0.11.184", "0.11.185", "0.11.186", "0.11.187", "0.11.188", "0.11.189", "0.11.190", "0.11.191", "0.11.192"],
+    [
+        "0.11.184", "0.11.185", "0.11.186", "0.11.187", "0.11.188",
+        "0.11.189", "0.11.190", "0.11.191", "0.11.192", "0.11.193",
+    ],
 )
 def test_operation_status_stream_keeps_0198_without_migration(version):
     manifest = versioned_manifest(version, release_sha=NEW_SHA, image=NEW_IMAGE,

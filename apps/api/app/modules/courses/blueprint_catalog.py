@@ -8,9 +8,11 @@ the persistence shape stored in ``Course.source_analysis``.
 from copy import deepcopy
 from typing import Any
 
-from app.modules.courses import blueprint_local_rules
+from app.modules.courses import blueprint_local_rules, blueprint_practice
 
 FINANCE_IS_BLUEPRINT_ID = "kz-finance-information-security"
+AML_MICROFINANCE_BLUEPRINT_ID = "kz-aml-microfinance"
+FINANCIAL_BLUEPRINT_IDS = frozenset({FINANCE_IS_BLUEPRINT_ID, AML_MICROFINANCE_BLUEPRINT_ID})
 FINANCE_IS_BLUEPRINT_VERSION = "2026.2"
 FINANCE_IS_LEGACY_BLUEPRINT_VERSION = "2026.1"
 INFORMATION_SECURITY_BLUEPRINT_ID = "kz-information-security-awareness"
@@ -1092,6 +1094,42 @@ def _finance_blueprint(locale: str, version: str) -> dict[str, Any]:
     raise KeyError(version)
 
 
+def _practice_blueprint(blueprint_id: str, locale: str, version: str | None) -> dict[str, Any]:
+    if version not in (None, blueprint_practice.PRACTICE_BLUEPRINT_VERSION):
+        raise KeyError(version)
+    pack = blueprint_practice.PACKS[blueprint_id]
+    data = pack[locale]
+    russian = locale == "ru"
+    language_path = "rus" if russian else "kaz"
+    meta = {key: data[key] for key in ("title", "description", "audience", "applicability", "limitations", "tags")}
+    meta.update(
+        module_title=data["title"],
+        module_description=data["description"],
+        custom_heading="В вашей компании" if russian else "Сіздің компанияңызда",
+        compliance_mode=pack["mode"],
+        legal_basis=[
+            {
+                "title": title,
+                "act_id": act_id,
+                "url": f"https://adilet.zan.kz/{language_path}/docs/{act_id}",
+                "reviewed_at": blueprint_practice.REVIEWED_AT,
+            }
+            for act_id, title in data["legal"]
+        ],
+    )
+    lessons = [
+        {"id": lesson_id, "title": title, "content": content, "questions": questions}
+        for lesson_id, title, content, questions in data["lessons"]
+    ]
+    checklist = _checklist(
+        [(key, title, prompt, prompt, lesson_id) for key, title, prompt, _, lesson_id in data["setup"]],
+        {key: example for key, _, _, example, _ in data["setup"]},
+    )
+    return _build_blueprint(
+        blueprint_id, blueprint_practice.PRACTICE_BLUEPRINT_VERSION, locale, meta, lessons, checklist
+    )
+
+
 def _general_blueprint(blueprint_id: str, locale: str) -> dict[str, Any]:
     if blueprint_id == INFORMATION_SECURITY_BLUEPRINT_ID:
         meta = {
@@ -1148,6 +1186,8 @@ def get_blueprint_by_id(blueprint_id: str, locale: str, version: str | None = No
         raise KeyError(locale)
     if blueprint_id == FINANCE_IS_BLUEPRINT_ID:
         return _finance_blueprint(locale, version or FINANCE_IS_BLUEPRINT_VERSION)
+    if blueprint_id in blueprint_practice.PACKS:
+        return _practice_blueprint(blueprint_id, locale, version)
     if blueprint_id == LOCAL_RULES_BLUEPRINT_ID:
         if version not in (None, LOCAL_RULES_BLUEPRINT_VERSION):
             raise KeyError(version)
@@ -1182,5 +1222,6 @@ def list_blueprints(locale: str) -> list[dict[str, Any]]:
             OCCUPATIONAL_SAFETY_BLUEPRINT_ID,
             FIRE_SAFETY_BLUEPRINT_ID,
             LOCAL_RULES_BLUEPRINT_ID,
+            *blueprint_practice.PACKS,
         )
     ]

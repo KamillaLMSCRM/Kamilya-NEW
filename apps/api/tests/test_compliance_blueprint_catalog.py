@@ -2,8 +2,25 @@
 
 import pytest
 
-from app.modules.courses.blueprint_catalog import LOCAL_RULES_BLUEPRINT_ID, get_blueprint
-from app.modules.courses.blueprint_service import calculate_adaptation, get_catalog
+from app.modules.courses.blueprint_catalog import (
+    AML_MICROFINANCE_BLUEPRINT_ID,
+    FINANCIAL_BLUEPRINT_IDS,
+    LOCAL_RULES_BLUEPRINT_ID,
+    get_blueprint,
+)
+from app.modules.courses.blueprint_service import (
+    BlueprintNotFoundError,
+    calculate_adaptation,
+    get_catalog,
+    get_catalog_item,
+)
+
+PRACTICE_IDS = (
+    "kz-personal-data-practice",
+    "kz-safe-work-start",
+    "kz-workplace-fire-practice",
+    AML_MICROFINANCE_BLUEPRINT_ID,
+)
 
 BLUEPRINT_IDS = (
     "kz-information-security-awareness",
@@ -11,6 +28,7 @@ BLUEPRINT_IDS = (
     "kz-occupational-safety-induction",
     "kz-fire-safety-instruction",
     LOCAL_RULES_BLUEPRINT_ID,
+    *PRACTICE_IDS,
 )
 
 
@@ -47,6 +65,43 @@ def test_finance_overlay_has_universal_base_without_id_collision() -> None:
     assert finance["base_blueprint_id"] == universal["id"]
     assert finance["id"] != finance["base_blueprint_id"]
     assert finance["id"] in BLUEPRINT_IDS
+
+
+@pytest.mark.parametrize("blueprint_id", PRACTICE_IDS)
+def test_practice_packs_have_localized_content_setup_and_equivalent_keys(blueprint_id: str) -> None:
+    ru = get_blueprint("ru", blueprint_id=blueprint_id)
+    kk = get_blueprint("kk", blueprint_id=blueprint_id)
+    assert ru["title"] != kk["title"]
+    assert ru["legal_basis"] and kk["legal_basis"]
+    assert [row["act_id"] for row in ru["legal_basis"]] == [row["act_id"] for row in kk["legal_basis"]]
+    assert [row["id"] for row in ru["checklist"]] == [row["id"] for row in kk["checklist"]]
+    assert len(ru["lessons"]) == len(kk["lessons"]) == 3
+    for pack in (ru, kk):
+        assert {item["lesson_id"] for item in pack["checklist"]} == {lesson["id"] for lesson in pack["lessons"]}
+        assert calculate_adaptation(pack, {row["id"]: row["example_answer"] for row in pack["checklist"]})[0] == 100
+        assert len({key[2] for lesson in pack["lessons"] for key in lesson["questions"]}) >= 3
+    for ru_lesson, kk_lesson in zip(ru["lessons"], kk["lessons"], strict=True):
+        assert ru_lesson["id"] == kk_lesson["id"]
+        assert ru_lesson["title"] != kk_lesson["title"]
+        assert len(ru_lesson["content"]) == len(kk_lesson["content"]) >= 2
+        assert len(ru_lesson["questions"]) == len(kk_lesson["questions"]) == 2
+        for ru_question, kk_question in zip(ru_lesson["questions"], kk_lesson["questions"], strict=True):
+            assert ru_question[0] != kk_question[0]
+            assert 0 <= ru_question[2] == kk_question[2] < 4
+            assert len(set(ru_question[1])) == len(set(kk_question[1])) == 4
+            assert ru_question[3] and kk_question[3]
+    with pytest.raises(KeyError):
+        get_blueprint("ru", blueprint_id=blueprint_id, version="2099.1")
+
+
+@pytest.mark.parametrize("locale", ["ru", "kk"])
+def test_financial_blueprints_are_hidden_from_standard_tenants(locale: str) -> None:
+    catalog = get_catalog(locale, include_financial=False)
+    assert {item.id for item in catalog} == set(BLUEPRINT_IDS) - FINANCIAL_BLUEPRINT_IDS
+    for blueprint_id in FINANCIAL_BLUEPRINT_IDS:
+        with pytest.raises(BlueprintNotFoundError):
+            get_catalog_item(blueprint_id, locale, include_financial=False)
+        assert get_catalog_item(blueprint_id, locale, include_financial=True).id == blueprint_id
 
 
 @pytest.mark.parametrize(

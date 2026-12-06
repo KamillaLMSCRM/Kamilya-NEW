@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.document import Document
 from app.models.tenants import Tenant
 from app.modules.courses.blueprint_catalog import (
-    FINANCE_IS_BLUEPRINT_ID,
+    FINANCIAL_BLUEPRINT_IDS,
     LOCAL_RULES_BLUEPRINT_ID,
     get_blueprint_by_id,
     list_blueprints,
@@ -89,7 +89,7 @@ def get_catalog(
     return [
         _catalog_response(item)
         for item in list_blueprints(locale)
-        if include_financial or item["id"] != FINANCE_IS_BLUEPRINT_ID
+        if include_financial or item["id"] not in FINANCIAL_BLUEPRINT_IDS
     ]
 
 
@@ -99,7 +99,7 @@ def get_catalog_item(
     *,
     include_financial: bool,
 ) -> CourseBlueprintResponse:
-    if blueprint_id == FINANCE_IS_BLUEPRINT_ID and not include_financial:
+    if blueprint_id in FINANCIAL_BLUEPRINT_IDS and not include_financial:
         raise BlueprintNotFoundError(blueprint_id)
     try:
         blueprint = get_blueprint_by_id(blueprint_id, locale)
@@ -267,7 +267,7 @@ async def instantiate_blueprint(
     tenant = (await db.execute(select(Tenant).where(Tenant.id == tenant_id).with_for_update())).scalar_one_or_none()
     if tenant is None:
         raise BlueprintNotFoundError(blueprint_id)
-    if blueprint_id == FINANCE_IS_BLUEPRINT_ID and not tenant.is_financial_organization:
+    if blueprint_id in FINANCIAL_BLUEPRINT_IDS and not tenant.is_financial_organization:
         raise BlueprintNotFoundError(blueprint_id)
 
     existing_courses = (
