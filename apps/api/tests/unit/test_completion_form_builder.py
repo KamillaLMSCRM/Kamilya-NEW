@@ -45,7 +45,7 @@ async def test_completion_workflow_snapshots_selection_independently(monkeypatch
 
     class Database:
         async def scalar(self, _query):
-            return SimpleNamespace(id=release_id, version=3, snapshot_sha256="a" * 64)
+            return SimpleNamespace(id=release_id, version=3, snapshot_sha256="a" * 64, snapshot={})
 
     async def get_settings(*_args):
         return settings
@@ -75,6 +75,52 @@ async def test_completion_workflow_snapshots_selection_independently(monkeypatch
         "test_results",
         "test_title",
     ]
+
+
+@pytest.mark.parametrize("locale", ["ru", "kk"])
+def test_local_rules_confirmation_copies_only_pinned_company_documents(locale):
+    from types import SimpleNamespace
+
+    from app.modules.courses.blueprint_catalog import LOCAL_RULES_BLUEPRINT_ID
+    from app.modules.training_evidence.workflow import _company_rules_confirmation
+
+    document = {
+        "id": "rules-v3",
+        "title": "Правила компании",
+        "version": 3,
+        "content_sha256": "a" * 64,
+        "private_storage_key": "not part of the evidence",
+    }
+    release = SimpleNamespace(
+        version=7,
+        snapshot={
+            "course": {
+                "source_analysis": {"blueprint": {"id": LOCAL_RULES_BLUEPRINT_ID, "locale": locale}},
+                "source_document_ids": ["rules-v3"],
+            },
+            "source_documents": [
+                document,
+                {**document, "id": "related-source", "title": "Материал к уроку"},
+            ],
+        },
+    )
+    payload = _company_rules_confirmation(release)
+    document["version"] = 4
+    assert payload["acknowledged_documents"] == [
+        {
+            "id": "rules-v3",
+            "title": "Правила компании",
+            "version": 3,
+            "content_sha256": "a" * 64,
+        }
+    ]
+    assert payload["confirmation"]["object_version"] == "release:7"
+    version = "версия 3" if locale == "ru" else "нұсқа 3"
+    assert f"«Правила компании» ({version})" in payload["confirmation"]["statement"]
+    assert "Материал к уроку" not in payload["confirmation"]["statement"]
+    release.snapshot["source_documents"] = []
+    with pytest.raises(ValueError, match="exact document revisions"):
+        _company_rules_confirmation(release)
 
 
 def _text(content):

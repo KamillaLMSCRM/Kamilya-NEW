@@ -8,12 +8,16 @@ the persistence shape stored in ``Course.source_analysis``.
 from copy import deepcopy
 from typing import Any
 
+from app.modules.courses import blueprint_local_rules
+
 FINANCE_IS_BLUEPRINT_ID = "kz-finance-information-security"
 FINANCE_IS_BLUEPRINT_VERSION = "2026.2"
 FINANCE_IS_LEGACY_BLUEPRINT_VERSION = "2026.1"
 INFORMATION_SECURITY_BLUEPRINT_ID = "kz-information-security-awareness"
 OCCUPATIONAL_SAFETY_BLUEPRINT_ID = "kz-occupational-safety-induction"
 FIRE_SAFETY_BLUEPRINT_ID = "kz-fire-safety-instruction"
+LOCAL_RULES_BLUEPRINT_ID = "kz-company-local-rules"
+LOCAL_RULES_BLUEPRINT_VERSION = "2026.1"
 CURRENT_GENERAL_BLUEPRINT_VERSION = "2026.2"
 REVIEWED_AT = "2026-08-21"
 
@@ -692,14 +696,16 @@ _CHECKLIST_EXAMPLES: dict[str, dict[str, str]] = {
 }
 
 
-def _checklist(items: list[tuple[str, str, str, str, str]], locale: str) -> list[dict[str, Any]]:
+def _checklist(
+    items: list[tuple[str, str, str, str, str]], examples: dict[str, str]
+) -> list[dict[str, Any]]:
     return [
         {
             "id": item_id,
             "title": title,
             "description": description,
             "answer_placeholder": placeholder,
-            "example_answer": _CHECKLIST_EXAMPLES[locale][item_id],
+            "example_answer": examples[item_id],
             "lesson_id": lesson_id,
             "required": True,
         }
@@ -1080,9 +1086,9 @@ def _build_blueprint(
 def _finance_blueprint(locale: str, version: str) -> dict[str, Any]:
     if version == FINANCE_IS_LEGACY_BLUEPRINT_VERSION:
         meta = _LOCALIZED_META[locale] | {"compliance_mode": "lms_only", "applicability": _CURRENT_FINANCE_META[locale]["applicability"], "tags": _CURRENT_FINANCE_META[locale]["tags"], "legal_basis": _CURRENT_FINANCE_META[locale]["legal_basis"], "base_blueprint_id": INFORMATION_SECURITY_BLUEPRINT_ID}
-        return _build_blueprint(FINANCE_IS_BLUEPRINT_ID, version, locale, meta, _LESSONS[locale], _checklist(_CHECKLIST[locale], locale))
+        return _build_blueprint(FINANCE_IS_BLUEPRINT_ID, version, locale, meta, _LESSONS[locale], _checklist(_CHECKLIST[locale], _CHECKLIST_EXAMPLES[locale]))
     if version == FINANCE_IS_BLUEPRINT_VERSION:
-        return _build_blueprint(FINANCE_IS_BLUEPRINT_ID, version, locale, _CURRENT_FINANCE_META[locale], _finance_overlay_lessons(locale), _checklist(_CHECKLIST[locale], locale))
+        return _build_blueprint(FINANCE_IS_BLUEPRINT_ID, version, locale, _CURRENT_FINANCE_META[locale], _finance_overlay_lessons(locale), _checklist(_CHECKLIST[locale], _CHECKLIST_EXAMPLES[locale]))
     raise KeyError(version)
 
 
@@ -1107,7 +1113,7 @@ def _general_blueprint(blueprint_id: str, locale: str) -> dict[str, Any]:
             locale,
             meta,
             _UNIVERSAL_LESSONS[locale],
-            _checklist(_UNIVERSAL_CHECKLIST[locale], locale),
+            _checklist(_UNIVERSAL_CHECKLIST[locale], _CHECKLIST_EXAMPLES[locale]),
             estimated_ready_percent=90,
             customization_percent=10,
         )
@@ -1121,7 +1127,7 @@ def _general_blueprint(blueprint_id: str, locale: str) -> dict[str, Any]:
         locale,
         _generic_meta(data, legal_basis),
         _generic_lessons(locale, data, "safety" if is_safety else "fire"),
-        _checklist(checklist, locale),
+        _checklist(checklist, _CHECKLIST_EXAMPLES[locale]),
         estimated_ready_percent=85 if is_safety else 80,
         customization_percent=15 if is_safety else 20,
     )
@@ -1142,6 +1148,24 @@ def get_blueprint_by_id(blueprint_id: str, locale: str, version: str | None = No
         raise KeyError(locale)
     if blueprint_id == FINANCE_IS_BLUEPRINT_ID:
         return _finance_blueprint(locale, version or FINANCE_IS_BLUEPRINT_VERSION)
+    if blueprint_id == LOCAL_RULES_BLUEPRINT_ID:
+        if version not in (None, LOCAL_RULES_BLUEPRINT_VERSION):
+            raise KeyError(version)
+        data = blueprint_local_rules.META[locale]
+        legal_basis = {
+            "title": data["legal_title"],
+            "act_id": "K1500000414",
+            "url": f"https://adilet.zan.kz/{'rus' if locale == 'ru' else 'kaz'}/docs/K1500000414",
+            "reviewed_at": blueprint_local_rules.LOCAL_RULES_REVIEWED_AT,
+        }
+        return _build_blueprint(
+            blueprint_id,
+            LOCAL_RULES_BLUEPRINT_VERSION,
+            locale,
+            _generic_meta(data, legal_basis) | {"compliance_mode": "lms_only"},
+            blueprint_local_rules.LESSONS[locale],
+            _checklist(blueprint_local_rules.CHECKLIST[locale], blueprint_local_rules.EXAMPLES[locale]),
+        )
     if version is not None and version != CURRENT_GENERAL_BLUEPRINT_VERSION:
         raise KeyError(version)
     if blueprint_id not in {INFORMATION_SECURITY_BLUEPRINT_ID, OCCUPATIONAL_SAFETY_BLUEPRINT_ID, FIRE_SAFETY_BLUEPRINT_ID}:
@@ -1157,5 +1181,6 @@ def list_blueprints(locale: str) -> list[dict[str, Any]]:
             INFORMATION_SECURITY_BLUEPRINT_ID,
             OCCUPATIONAL_SAFETY_BLUEPRINT_ID,
             FIRE_SAFETY_BLUEPRINT_ID,
+            LOCAL_RULES_BLUEPRINT_ID,
         )
     ]

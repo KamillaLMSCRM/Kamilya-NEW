@@ -12,6 +12,7 @@ from app.models.courses import Course
 from app.models.enrollment import Enrollment
 from app.models.users import User
 from app.modules.certificates.models import Certificate
+from app.modules.courses.blueprint_catalog import LOCAL_RULES_BLUEPRINT_ID
 from app.modules.courses.release_models import ContentRelease
 from app.modules.courses.release_service import canonical_json_sha256
 from app.modules.quizzes.models import Quiz, QuizAttempt
@@ -19,6 +20,42 @@ from app.modules.training_evidence.form_settings import get_training_evidence_fo
 from app.modules.training_evidence.models import TrainingEvidenceEvent
 from app.modules.training_evidence.service import canonical_json_sha256 as evidence_payload_sha256
 from app.modules.training_evidence.service import record_event
+
+
+def _company_rules_confirmation(release: ContentRelease) -> dict[str, Any]:
+    """Bind the acknowledgement to the documents captured at publication."""
+    snapshot = cast(dict[str, Any], release.snapshot)
+    course_snapshot = snapshot.get("course") or {}
+    blueprint = (course_snapshot.get("source_analysis") or {}).get("blueprint") or {}
+    if blueprint.get("id") != LOCAL_RULES_BLUEPRINT_ID:
+        return {}
+    company_document_ids = set(course_snapshot.get("source_document_ids") or [])
+    documents = [
+        {key: document[key] for key in ("id", "title", "version", "content_sha256")}
+        for document in snapshot.get("source_documents") or []
+        if document["id"] in company_document_ids
+    ]
+    if not documents or {document["id"] for document in documents} != company_document_ids:
+        raise ValueError("Published company rules require the exact document revisions")
+
+    is_kazakh = blueprint.get("locale") == "kk"
+    revision_label = "нұсқа" if is_kazakh else "версия"
+    document_list = ", ".join(
+        f"«{document['title']}» ({revision_label} {document['version']})"
+        for document in documents
+    )
+    statement = (
+        f"Келесі құжаттармен танысқанымды растаймын: {document_list}."
+        if is_kazakh
+        else f"Подтверждаю ознакомление с документами: {document_list}."
+    )
+    return {
+        "acknowledged_documents": documents,
+        "confirmation": {
+            "statement": statement,
+            "object_version": f"release:{release.version}",
+        },
+    }
 
 
 async def record_course_completion(
@@ -82,6 +119,7 @@ async def record_course_completion(
             "object_version": f"release:{release.version}",
         },
         "print_form": print_form_settings.to_print_form().model_dump(),
+        **_company_rules_confirmation(release),
     }
     return await record_event(
         db,
