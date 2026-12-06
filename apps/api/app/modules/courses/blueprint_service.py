@@ -200,11 +200,11 @@ def assert_blueprint_ready_for_approval(course: Course) -> None:
     snapshot = adaptation_snapshot(course)
     if snapshot.readiness_percent < 100 or snapshot.missing_checklist_items:
         raise BlueprintContentConflictError("Complete the organization-specific adaptation checklist before approval")
-    if snapshot.blueprint_id == LOCAL_RULES_BLUEPRINT_ID and not course.source_document_ids:
+    if snapshot.blueprint_id == LOCAL_RULES_BLUEPRINT_ID and len(course.source_document_ids or []) != 1:
         raise BlueprintContentConflictError(
-            "Приложите действующую редакцию локального документа перед одобрением"
+            "Приложите одну действующую редакцию локального документа перед одобрением"
             if snapshot.locale == "ru"
-            else "Бекітуден бұрын компанияның қолданыстағы ішкі қағидаларын тіркеңіз"
+            else "Бекітуден бұрын компания құжатының қолданыстағы бір редакциясын тіркеңіз"
         )
 
 

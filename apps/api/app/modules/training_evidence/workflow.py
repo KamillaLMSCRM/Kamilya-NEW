@@ -94,6 +94,12 @@ async def record_course_completion(
         raise ValueError("Course completion release evidence is inconsistent")
 
     print_form_settings = await get_training_evidence_form_settings(db, cast(UUID, user.tenant_id))
+    print_form = print_form_settings.to_print_form().model_dump()
+    rules_confirmation = _company_rules_confirmation(release)
+    if rules_confirmation:
+        print_form["confirmation_text"] = rules_confirmation["confirmation"]["statement"]
+        if "employee_confirmation" not in print_form["selected_fields"]:
+            print_form["selected_fields"].append("employee_confirmation")
 
     payload: dict[str, Any] = {
         "schema_version": 1,
@@ -118,8 +124,8 @@ async def record_course_completion(
             ),
             "object_version": f"release:{release.version}",
         },
-        "print_form": print_form_settings.to_print_form().model_dump(),
-        **_company_rules_confirmation(release),
+        "print_form": print_form,
+        **rules_confirmation,
     }
     return await record_event(
         db,
