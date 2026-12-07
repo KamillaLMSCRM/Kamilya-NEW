@@ -7,6 +7,8 @@ the tenant/user context is restored from its claims before any query runs.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import uuid
 from datetime import UTC, datetime
@@ -31,6 +33,8 @@ from app.modules.media.schemas import (
     FinalizeResponse,
     HealthOut,
     PlaybackResponse,
+    PolicyIn,
+    PolicyOut,
     PreparationCreate,
     PreparationOut,
     PreparationRoleStatus,
@@ -607,7 +611,97 @@ async def health(
         raise _fail(error) from error
 
 
-@router.get("/review/queue", response_model=list[ReviewQueueItem])
+
+
+@router.get("/quizzes/{quiz_id}/policy", response_model=PolicyOut | None)
+async def get_quiz_policy(
+    quiz_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+    user=Depends(require_tenant_user()),  # noqa: B008
+):
+    """Latest recording policy of a quiz, or nothing when it has none."""
+
+    policy = (
+        await db.execute(
+            select(ProctoringPolicy)
+            .where(
+                ProctoringPolicy.tenant_id == user.tenant_id,
+                ProctoringPolicy.quiz_id == quiz_id,
+            )
+            .order_by(ProctoringPolicy.version.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if policy is None:
+        return None
+    return PolicyOut(
+        quiz_id=policy.quiz_id,
+        version=policy.version,
+        mode=policy.mode,
+        retention_days=policy.retention_days,
+        notification_version=policy.notification_version,
+        camera_roles=[str(role) for role in (policy.required_camera_roles or [])],
+    )
+
+
+@router.put("/quizzes/{quiz_id}/policy", response_model=PolicyOut)
+async def put_quiz_policy(
+    quiz_id: uuid.UUID,
+    payload: PolicyIn,
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+    user=Depends(require_tenant_user()),  # noqa: B008
+):
+    """Policies are immutable snapshots: a change inserts a new version.
+
+    Existing attempts keep the conditions they started under; only attempts that
+    have not begun pick up the new version.
+    """
+
+    if not service.can_view(user.role, is_owner=False):
+        raise HTTPException(status_code=403, detail="proctoring_not_reviewer")
+    latest = (
+        await db.execute(
+            select(ProctoringPolicy)
+            .where(
+                ProctoringPolicy.tenant_id == user.tenant_id,
+                ProctoringPolicy.quiz_id == quiz_id,
+            )
+            .order_by(ProctoringPolicy.version.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    version = (latest.version if latest is not None else 0) + 1
+    roles = [role.value for role in required_camera_roles(payload.mode)]
+    snapshot = {
+        "quiz_id": str(quiz_id),
+        "version": version,
+        "mode": payload.mode,
+        "roles": roles,
+        "retention_days": payload.retention_days,
+        "notification_version": payload.notification_version,
+    }
+    policy = ProctoringPolicy(
+        tenant_id=user.tenant_id,
+        quiz_id=quiz_id,
+        version=version,
+        mode=payload.mode,
+        required_camera_roles=roles,
+        retention_days=payload.retention_days,
+        notification_version=payload.notification_version,
+        fingerprint=hashlib.sha256(
+            json.dumps(snapshot, sort_keys=True).encode()
+        ).hexdigest(),
+    )
+    db.add(policy)
+    await db.flush()
+    return PolicyOut(
+        quiz_id=policy.quiz_id,
+        version=policy.version,
+        mode=policy.mode,
+        retention_days=policy.retention_days,
+        notification_version=policy.notification_version,
+        camera_roles=roles,
+    )@router.get("/review/queue", response_model=list[ReviewQueueItem])
 async def review_queue(
     db: AsyncSession = Depends(get_db),  # noqa: B008
     user=Depends(require_tenant_user()),  # noqa: B008

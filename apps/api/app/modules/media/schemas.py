@@ -80,6 +80,21 @@ class ReviewOut(BaseModel):
     created_at: datetime
 
 
+class PolicyOut(BaseModel):
+    quiz_id: UUID
+    version: int
+    mode: str
+    retention_days: int
+    notification_version: str
+    camera_roles: list[str]
+
+
+class PolicyIn(BaseModel):
+    mode: str = Field(pattern="^(none|camera|dual)$")
+    retention_days: int = Field(ge=1, le=3650)
+    notification_version: str = Field(min_length=1, max_length=32)
+
+
 class PresignSegment(BaseModel):
     index: int = Field(ge=0)
     key: str

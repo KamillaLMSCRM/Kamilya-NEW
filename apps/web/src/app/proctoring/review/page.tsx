@@ -9,6 +9,7 @@
  * bytes.
  */
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui';
@@ -57,6 +58,7 @@ export default function ProctoringReviewPage() {
   const [tracks, setTracks] = useState<PlaybackTrack[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const currentQuizId = queue.find((item) => item.session_id === selected)?.quiz_id ?? null;
 
   const fetcher = useCallback<typeof fetch>(
     (input, init) =>
@@ -172,8 +174,15 @@ export default function ProctoringReviewPage() {
       <section className="grid gap-3">
         {selected ? (
           <>
-            <ReviewPlayer tracks={tracks} />
-            <div className="flex flex-wrap gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">Запись попытки</h2>
+              {currentQuizId ? (
+                <Link className="text-sm underline" href={`/proctoring/settings/${currentQuizId}`}>
+                  Настройки записи
+                </Link>
+              ) : null}
+            </div>
+            <ReviewPlayer tracks={tracks} />            <div className="flex flex-wrap gap-2">
               <Button onClick={() => void decide('confirmed')} disabled={busy}>
                 {t('proctoringReview.confirm')}
               </Button>

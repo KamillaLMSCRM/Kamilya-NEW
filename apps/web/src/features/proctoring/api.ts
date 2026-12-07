@@ -285,3 +285,33 @@ export function phoneTargetStatus(
     method: 'GET',
   });
 }
+
+export interface QuizPolicy {
+  quiz_id: string;
+  version: number;
+  mode: string;
+  retention_days: number;
+  notification_version: string;
+  camera_roles: string[];
+}
+
+export function fetchQuizPolicy(
+  fetcher: Fetcher,
+  base: string,
+  quizId: string,
+): Promise<QuizPolicy | null> {
+  return call<QuizPolicy | null>(fetcher, base, `/media/quizzes/${quizId}/policy`, undefined, {
+    method: 'GET',
+  });
+}
+
+export function saveQuizPolicy(
+  fetcher: Fetcher,
+  base: string,
+  quizId: string,
+  payload: { mode: string; retention_days: number; notification_version: string },
+): Promise<QuizPolicy> {
+  return call<QuizPolicy>(fetcher, base, `/media/quizzes/${quizId}/policy`, payload, {
+    method: 'PUT',
+  });
+}
