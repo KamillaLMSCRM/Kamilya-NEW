@@ -66,6 +66,7 @@ async def test_passed_quiz_persists_lesson_before_returning_success(monkeypatch)
     )
 
     assert response.passed is True
+    assert "review_pending" not in response.model_dump()
     persist_progress.assert_awaited_once_with(
         db,
         user_id,

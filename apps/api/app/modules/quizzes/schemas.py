@@ -154,7 +154,7 @@ class QuizAttemptResponse(BaseModel):
     passed: bool
     # The recording exists and no reviewer has decided yet: the score is real but
     # the learner is not supposed to see it until the decision is recorded.
-    review_pending: bool = False
+    review_pending: bool = Field(default=False, exclude_if=lambda value: not value)
     started_at: datetime
     completed_at: datetime | None = None
     time_spent_seconds: int | None = None
@@ -168,7 +168,7 @@ class QuizResultResponse(BaseModel):
     training_evidence_event_id: UUID | None = None
     # True when proctoring recorded this attempt: the score exists but is shown
     # to the learner only after the recording is reviewed.
-    review_pending: bool = False
+    review_pending: bool = Field(default=False, exclude_if=lambda value: not value)
 
 
 class QuizGradedAnswerResponse(BaseModel):
