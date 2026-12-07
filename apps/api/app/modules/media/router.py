@@ -84,6 +84,45 @@ async def _set_ticket_context(db: AsyncSession, ticket: MediaTicket) -> None:
     )
 
 
+async def _apply_accreditation(db: AsyncSession, *, session: ProctoringSession) -> None:
+    """Release the attempt after the recording is confirmed.
+
+    The submission stored the score but deliberately left the lesson, the
+    assignment and the certificate gate untouched, because the recording had
+    not been watched yet.
+    """
+
+    from app.modules.progress.service import update_lesson_progress
+    from app.modules.quizzes.assignment_service import update_assignment_status
+    from app.modules.quizzes.models import Quiz, QuizAttempt
+
+    if session.quiz_attempt_id is None:
+        return
+    attempt = await db.get(QuizAttempt, session.quiz_attempt_id)
+    quiz = await db.get(Quiz, session.quiz_id)
+    if attempt is None or quiz is None or quiz.lesson_id is None:
+        return
+    if attempt.passed:
+        await update_lesson_progress(
+            db,
+            session.user_id,
+            quiz.lesson_id,
+            session.tenant_id,
+            completed=True,
+        )
+    try:
+        await update_assignment_status(
+            db,
+            session.quiz_id,
+            session.user_id,
+            session.tenant_id,
+            attempt.score_percent,
+            attempt.passed,
+        )
+    except Exception:  # noqa: BLE001 - an assignment update must not undo a decision
+        logger.warning("assignment status was not updated for session %s", session.id)
+
+
 async def _ticket(
     db: AsyncSession,
     token: str,
@@ -785,6 +824,8 @@ async def review_session(
         )
         db.add(review)
         await db.flush()
+        if payload.decision == "confirmed":
+            await _apply_accreditation(db, session=session)
         return ReviewOut(
             session_id=session.id,
             decision=review.decision,

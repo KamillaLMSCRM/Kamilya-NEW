@@ -679,32 +679,39 @@ async def submit_quiz(
             variant=variant,
             variant_attempt_id=req.variant_attempt_id,
         )
-        if result["passed"]:
-            from app.modules.progress.service import update_lesson_progress
+        # The recording decides whether this attempt counts at all. With
+        # proctoring the score is stored now, but the lesson and the assignment
+        # move only after a reviewer confirms the recording.
+        review_pending = await _finalize_proctoring_for_submit(
+            db, user=user, quiz_id=quiz_id, attempt_id=result["attempt"].id
+        )
+        if not review_pending:
+            if result["passed"]:
+                from app.modules.progress.service import update_lesson_progress
 
-            progress = await update_lesson_progress(
-                db,
-                user.id,
-                cast(UUID, quiz.lesson_id),
-                user.tenant_id,
-                completed=True,
-            )
-            if progress is None:
-                raise ValueError("Course enrollment is required before lesson completion")
-        # Update quiz assignment status if exists
-        try:
-            from app.modules.quizzes.assignment_service import update_assignment_status
+                progress = await update_lesson_progress(
+                    db,
+                    user.id,
+                    cast(UUID, quiz.lesson_id),
+                    user.tenant_id,
+                    completed=True,
+                )
+                if progress is None:
+                    raise ValueError("Course enrollment is required before lesson completion")
+            # Update quiz assignment status if exists
+            try:
+                from app.modules.quizzes.assignment_service import update_assignment_status
 
-            await update_assignment_status(
-                db,
-                quiz_id,
-                user.id,
-                user.tenant_id,
-                result["attempt"].score_percent,
-                result["passed"],
-            )
-        except Exception:
-            pass
+                await update_assignment_status(
+                    db,
+                    quiz_id,
+                    user.id,
+                    user.tenant_id,
+                    result["attempt"].score_percent,
+                    result["passed"],
+                )
+            except Exception:
+                pass
         from app.modules.training_evidence.workflow import record_quiz_submission
 
         evidence_event = await record_quiz_submission(
@@ -732,9 +739,6 @@ async def submit_quiz(
             },
             ip_address=request.client.host if request.client else None,
             user_agent=request.headers.get("user-agent"),
-        )
-        review_pending = await _finalize_proctoring_for_submit(
-            db, user=user, quiz_id=quiz_id, attempt_id=result["attempt"].id
         )
         return QuizResultResponse(
             **result,
