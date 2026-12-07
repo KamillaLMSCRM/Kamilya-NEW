@@ -1,8 +1,9 @@
 from uuid import uuid4
-from sqlalchemy import Column, Text, Integer, CheckConstraint, TIMESTAMP, DateTime, ForeignKey, func
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+
+from sqlalchemy import TIMESTAMP, Boolean, CheckConstraint, Column, ForeignKey, Integer, Text, func
+from sqlalchemy.dialects.postgresql import UUID
+
 from app.core.db import Base
-import re
 
 
 class TenantSettings(Base):
@@ -21,6 +22,14 @@ class TenantSettings(Base):
     # (call sites will skip the check when this is 0).
     # Override per-tenant via UPDATE tenant_settings SET monthly_llm_budget_usd_cents = X.
     monthly_llm_budget_usd_cents = Column(Integer, nullable=False, default=5000)
+    # Proctoring is opt-in per organisation; both flags default to off so
+    # existing tenants keep the plain quiz flow (PR-19, plan V2 §1).
+    proctoring_camera_enabled = Column(Boolean, nullable=False, default=False, server_default="false")
+    proctoring_dual_camera_enabled = Column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    proctoring_retention_days = Column(Integer, nullable=False, default=30, server_default="30")
+    proctoring_session_quota = Column(Integer, nullable=True)
     created_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
@@ -31,4 +40,12 @@ class TenantSettings(Base):
             name="ck_tenant_invite_expiry",
         ),
         CheckConstraint("monthly_llm_budget_usd_cents >= 0", name="ck_tenant_llm_budget_nonneg"),
+        CheckConstraint(
+            "proctoring_retention_days BETWEEN 1 AND 3650",
+            name="ck_tenant_proctoring_retention",
+        ),
+        CheckConstraint(
+            "proctoring_session_quota IS NULL OR proctoring_session_quota >= 0",
+            name="ck_tenant_proctoring_quota",
+        ),
     )

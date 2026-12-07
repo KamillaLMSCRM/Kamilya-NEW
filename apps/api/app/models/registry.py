@@ -34,6 +34,7 @@ MODEL_MODULES = (
     "app.modules.candidate_assessments.models",
     "app.modules.knowledge_checks.models",
     "app.modules.practice_observations.models",
+    "app.modules.proctoring.models",
     "app.modules.certificates.models",
     "app.modules.cohorts.models",
     "app.modules.competencies.models",
