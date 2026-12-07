@@ -21,11 +21,12 @@ export const CAPABILITIES = [
   'configure_course_approval',
   'request_course_approval',
   'review_course_approval',
+  'configure_proctoring_recording',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
 export const ROLE_CAPABILITIES: Record<AppRole, readonly Capability[]> = {
-  admin: ['manage_profile', 'configure_tenant', 'manage_accounts', 'view_training_reports', 'configure_course_approval'],
+  admin: ['manage_profile', 'configure_tenant', 'manage_accounts', 'view_training_reports', 'configure_course_approval', 'configure_proctoring_recording'],
   methodologist: [
     'manage_profile',
     'manage_content',
@@ -40,9 +41,10 @@ export const ROLE_CAPABILITIES: Record<AppRole, readonly Capability[]> = {
     'configure_course_approval',
     'request_course_approval',
     'review_course_approval',
+    'configure_proctoring_recording',
   ],
   student: ['manage_profile', 'learn'],
-  superadmin: ['manage_profile', 'manage_platform'],
+  superadmin: ['manage_profile', 'manage_platform', 'configure_proctoring_recording'],
 };
 
 export const ROLE_HOMES: Record<AppRole, string> = {
@@ -122,6 +124,7 @@ export const ROUTES: readonly AppRoute[] = [
   { id: 'learning-paths-manage', href: '/learning-paths', capability: 'manage_content', labelKey: 'learningPaths.title', section: 'delivery', icon: 'route', order: 60, sidebar: true, commandPalette: true },
   { id: 'course-assignments', href: '/assignments', capability: 'manage_assignments', match: 'prefix', labelKey: 'nav.assignmentsAndAccess', section: 'delivery', icon: 'assignment', order: 70, sidebar: true, commandPalette: true },
   { id: 'methodologist-workbench', href: '/methodologist-workbench', capability: 'manage_assignments', feature: 'methodologist-workbench', labelKey: 'nav.methodologistWorkbench', section: 'delivery', icon: 'sparkles', order: 72, sidebar: true, commandPalette: true },
+  { id: 'proctoring-settings', href: '/proctoring/settings', capability: 'configure_proctoring_recording', match: 'prefix' },
   { id: 'proctoring-review', href: '/proctoring/review', capability: 'manage_assignments', labelKey: 'nav.proctoringReview', section: 'delivery', icon: 'assignment', order: 73, sidebar: true, commandPalette: true },
   { id: 'learning-cycles', href: '/learning-cycles', capability: 'manage_assignments', labelKey: 'learningCycles.title', section: 'delivery', icon: 'calendar', order: 75, sidebar: true, commandPalette: true },
   { id: 'competencies', href: '/competencies', capability: 'manage_qualifications', labelKey: 'competencies.title', section: 'workforce', icon: 'target', order: 80, sidebar: false, commandPalette: false },

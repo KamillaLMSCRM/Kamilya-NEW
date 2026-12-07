@@ -10,6 +10,15 @@ import {
 } from '@/lib/routeRegistry';
 
 describe('route and capability registry', () => {
+  it('keeps recording settings reachable from the editor for authorized roles', () => {
+    const path = '/proctoring/settings/quiz-1';
+    for (const role of ['methodologist', 'admin', 'superadmin']) {
+      expect(canAccessRegisteredRoute(role, path)).toBe(true);
+    }
+    expect(canAccessRegisteredRoute('student', path)).toBe(false);
+    expect(isPublicRoute(path)).toBe(false);
+  });
+
   afterEach(() => vi.unstubAllEnvs());
 
   it('uses the same explicit workbench flag and active role for both navigation surfaces and direct access', () => {

@@ -7,6 +7,7 @@ import { buttonVariants } from '@/components/ui/button';
 import axios from 'axios';
 import { Card, CardContent, Button, Badge, Input, Modal } from '@/components/ui';
 import { useAuthStore } from '@/store/authStore';
+import { hasCapability } from '@/lib/routeRegistry';
 import { api } from '@/lib/api';
 import { useT, type TranslationKey } from '@/i18n/useT';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
@@ -1357,7 +1358,7 @@ export default function QuizzesAdminPage() {
                     </h4>
                     {!editingSettings && (
                       <div className="flex flex-wrap gap-2">
-                        {actor && ['methodologist', 'admin', 'superadmin'].includes(actor.role) && (
+                        {hasCapability(actor?.role, 'configure_proctoring_recording') && (
                           <Link
                             className={buttonVariants({ size: 'sm', variant: 'outline', className: 'h-9' })}
                             href={`/proctoring/settings/${encodeURIComponent(selectedQuiz.id)}`}

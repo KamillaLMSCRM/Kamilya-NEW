@@ -44,6 +44,15 @@ const topic = (
 ): HelpTopicDefinition => ({ id, paths, roles, title, purpose, steps, example, result, important });
 
 const TOPICS: readonly HelpTopicDefinition[] = [
+  topic('proctoring-settings', ['/proctoring/settings'], ['methodologist', 'admin', 'superadmin'],
+    text('Настройки записи', 'Жазба баптаулары', 'Recording settings'),
+    text('Выберите правила записи для этого теста.', 'Осы тест үшін жазба ережелерін таңдаңыз.', 'Choose the recording rules for this test.'),
+    [text('В редакторе теста откройте «Настройки записи».', 'Тест редакторында «Жазба баптаулары» бөлімін ашыңыз.', 'Open Recording settings from the test editor.'),
+      text('Выберите режим и срок хранения.', 'Режим мен сақтау мерзімін таңдаңыз.', 'Choose the mode and retention period.'),
+      text('Сохраните новую версию настроек.', 'Баптаулардың жаңа нұсқасын сақтаңыз.', 'Save the new version of the settings.')],
+    text('Настройте запись перед назначением теста.', 'Тестті тағайындамас бұрын жазбаны баптаңыз.', 'Configure recording before assigning the test.'),
+    text('Новые попытки используют сохранённую версию.', 'Жаңа әрекеттер сақталған нұсқаны қолданады.', 'New attempts use the saved version.'),
+    text('Для начатых попыток действуют прежние условия.', 'Басталған әрекеттерге бұрынғы шарттар қолданылады.', 'Attempts already in progress keep their original conditions.')),
   topic('proctoring-review', ['/proctoring/review'], ['methodologist', 'admin', 'superadmin'],
     text('Проверка записей', 'Жазбаларды тексеру', 'Review recordings'),
     text('Решение по записи влияет на зачёт теста.', 'Жазба бойынша шешім тест нәтижесінің есептелуіне әсер етеді.', 'The recording review determines whether the test result counts.'),
