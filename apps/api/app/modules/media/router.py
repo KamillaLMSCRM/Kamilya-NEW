@@ -155,6 +155,10 @@ async def preparation_status(
             get_storage(),
             tenant_id=user.tenant_id,
             preparation_id=preparation_id,
+            # G2 is the single-camera stage. The phone joins after the session
+            # starts, so only the computer's camera can confirm beforehand; the
+            # side camera becomes part of the pre-start check with G3.
+            roles=("front",),
         )
         return PreparationStatusOut(
             id=preparation.id,
