@@ -50,11 +50,19 @@ export interface CaptureStatus {
   gap: boolean;
 }
 
-const MIME_CANDIDATES = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+const MIME_CANDIDATES = [
+  'video/webm;codecs=vp9',
+  'video/webm;codecs=vp8',
+  'video/webm',
+  'video/mp4;codecs=avc1',
+  'video/mp4',
+];
 
-export function pickMimeType(): string {
+export function pickMimeType(): string | undefined {
   if (typeof MediaRecorder === 'undefined') return 'video/webm';
-  return MIME_CANDIDATES.find((type) => MediaRecorder.isTypeSupported(type)) ?? 'video/webm';
+  // Safari records mp4 and rejects a webm mimeType outright, so the fallback is
+  // "no option at all" rather than a guess that throws on construction.
+  return MIME_CANDIDATES.find((type) => MediaRecorder.isTypeSupported(type));
 }
 
 export class MediaCapture {
@@ -81,7 +89,14 @@ export class MediaCapture {
   }
 
   start(stream: MediaStream): void {
-    const factory = this.options.deps.recorderFactory ?? ((media) => new MediaRecorder(media, { mimeType: pickMimeType() }));
+    const factory =
+      this.options.deps.recorderFactory ??
+      ((media) => {
+        const mimeType = pickMimeType();
+        return mimeType
+          ? new MediaRecorder(media, { mimeType })
+          : new MediaRecorder(media);
+      });
     const recorder = factory(stream);
     this.recorder = recorder;
     this.lastChunkAt = this.options.deps.now();
