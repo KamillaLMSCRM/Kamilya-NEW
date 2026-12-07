@@ -46,7 +46,10 @@ i=celery_app.control.inspect(destination=[node],timeout=5)
 p=i.ping()
 q=i.active_queues()
 if not isinstance(p,dict) or set(p)!={node} or p[node]!={"ok":"pong"}: raise RuntimeError("ping_unverified")
-if not isinstance(q,dict) or set(q)!={node} or {row["name"] for row in q[node]}!=set(os.environ["CELERY_QUEUES"].split(",")): raise RuntimeError("queues_unverified")
+base={"ai","documents","maintenance"}
+expected=set(os.environ.get("CELERY_QUEUES","ai,documents,maintenance").split(","))
+if expected not in (base,base|{"media"}): raise RuntimeError("queues_unverified")
+if not isinstance(q,dict) or set(q)!={node} or {row["name"] for row in q[node]}!=expected: raise RuntimeError("queues_unverified")
 print("VM_DEV_CONSUMER_READY")
 """
 
@@ -84,7 +87,10 @@ def verify_container(row, staged, inherited):
         "StartedAt"
     ):
         raise ValueError("boot_invalid")
-    command = [f"--queues={staged['CELERY_QUEUES']}" if part.startswith("--queues=") else part for part in COMMAND]
+    queue_names = staged.get("CELERY_QUEUES", "ai,documents,maintenance")
+    if queue_names not in ("ai,documents,maintenance", "ai,documents,maintenance,media"):
+        raise ValueError("command_invalid")
+    command = [f"--queues={queue_names}" if part.startswith("--queues=") else part for part in COMMAND]
     if config.get("Cmd") != command or config.get("Entrypoint") not in (None, []):
         raise ValueError("command_invalid")
     if config.get("Hostname") != CONTAINER or config.get("User") != "10001:10001":
