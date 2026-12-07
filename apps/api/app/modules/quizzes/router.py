@@ -712,13 +712,18 @@ async def submit_quiz(
                 )
             except Exception:
                 pass
-        from app.modules.training_evidence.workflow import record_quiz_submission
+        # The journal records a passed attempt only when it counts: with a
+        # recording it is written after the reviewer confirms it.
+        evidence_event_id = None
+        if not review_pending:
+            from app.modules.training_evidence.workflow import record_quiz_submission
 
-        evidence_event = await record_quiz_submission(
-            db,
-            user=user,
-            attempt=result["attempt"],
-        )
+            evidence_event = await record_quiz_submission(
+                db,
+                user=user,
+                attempt=result["attempt"],
+            )
+            evidence_event_id = evidence_event.id
         from app.modules.audit.service import log_action
 
         await log_action(
@@ -742,7 +747,7 @@ async def submit_quiz(
         )
         return QuizResultResponse(
             **result,
-            training_evidence_event_id=evidence_event.id,
+            training_evidence_event_id=evidence_event_id,
             review_pending=review_pending,
         )
     except ValueError as e:

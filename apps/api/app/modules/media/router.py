@@ -103,6 +103,12 @@ async def _apply_accreditation(db: AsyncSession, *, session: ProctoringSession) 
     if attempt is None or quiz is None or quiz.lesson_id is None:
         return
     if attempt.passed:
+        from app.models.users import User
+        from app.modules.training_evidence.workflow import record_quiz_submission
+
+        student = await db.get(User, session.user_id)
+        if student is not None:
+            await record_quiz_submission(db, user=student, attempt=attempt)
         await update_lesson_progress(
             db,
             session.user_id,
