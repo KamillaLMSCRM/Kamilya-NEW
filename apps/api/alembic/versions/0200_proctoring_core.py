@@ -595,9 +595,45 @@ def upgrade() -> None:
     )
     apply_rls(schema, "proctoring_answer_drafts", scope="session", mutable=True)
 
+    install_segment_immutability(schema)
+
+
+def install_segment_immutability(schema: str) -> None:
+    """A confirmed segment cannot be rewritten.
+
+    Retries are legitimate, but they must return the previous result. The
+    trigger rejects a second write that changes identity or bytes, so a race
+    between two tabs cannot silently replace accepted evidence.
+    """
+
+    op.execute(
+        f'''CREATE FUNCTION "{schema}".proctoring_segment_immutable() RETURNS trigger
+        LANGUAGE plpgsql SET search_path="{schema}",pg_temp AS $$
+        BEGIN
+            IF OLD.state IN ('stored', 'missing') AND (
+                NEW.session_id IS DISTINCT FROM OLD.session_id
+                OR NEW.role IS DISTINCT FROM OLD.role
+                OR NEW.generation IS DISTINCT FROM OLD.generation
+                OR NEW.segment_index IS DISTINCT FROM OLD.segment_index
+                OR NEW.sha256 IS DISTINCT FROM OLD.sha256
+                OR NEW.byte_size IS DISTINCT FROM OLD.byte_size
+            ) THEN
+                RAISE EXCEPTION 'proctoring_segment_immutable'
+                    USING ERRCODE='check_violation';
+            END IF;
+            RETURN NEW;
+        END $$'''
+    )
+    op.execute(
+        f'''CREATE TRIGGER proctoring_segment_immutable
+        BEFORE UPDATE ON "{schema}".proctoring_media_segments
+        FOR EACH ROW EXECUTE FUNCTION "{schema}".proctoring_segment_immutable()'''
+    )
+
 
 def downgrade() -> None:
     schema = schema_name()
+    op.execute(f'DROP FUNCTION IF EXISTS "{schema}".proctoring_segment_immutable() CASCADE')
     for table in (
         "proctoring_answer_drafts",
         "proctoring_events",

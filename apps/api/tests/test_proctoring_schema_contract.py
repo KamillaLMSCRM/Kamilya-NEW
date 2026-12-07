@@ -106,6 +106,16 @@ def test_reviewer_access_requires_the_request_flag():
     assert 'scope="session"' in source
 
 
+def test_confirmed_segments_are_immutable_in_the_database():
+    source = _source(CORE)
+    assert "proctoring_segment_immutable" in source
+    assert "BEFORE UPDATE ON" in source
+    assert "RAISE EXCEPTION 'proctoring_segment_immutable'" in source
+    assert "NEW.sha256 IS DISTINCT FROM OLD.sha256" in source
+    assert "NEW.byte_size IS DISTINCT FROM OLD.byte_size" in source
+    assert "DROP FUNCTION IF EXISTS" in source
+
+
 def test_single_unfinished_attempt_is_enforced_by_partial_indexes():
     source = _source(CORE)
     assert "uq_proctoring_session_active_assignment" in source

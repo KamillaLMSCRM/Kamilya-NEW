@@ -96,9 +96,19 @@ class Settings(BaseSettings):
     SUPABASE_BUCKET: str = "Kamilya LMS"
     SUPABASE_SIGNED_URL_TTL: int = 300  # seconds
 
-    # Storage backend selector: "local" | "supabase". Falls back to local if
-    # Supabase env vars are missing or init fails.
+    # Storage backend selector: "local" | "supabase" | "s3". Falls back to local
+    # if the selected backend is misconfigured.
     STORAGE_BACKEND: str = "local"
+
+    # S3-compatible object storage for proctoring media (MinIO and compatible).
+    # Used with a dedicated media host; see docs/product/proctoring-media-spec.md.
+    S3_ENDPOINT_URL: str = ""
+    S3_REGION: str = "us-east-1"
+    S3_BUCKET: str = ""
+    S3_ACCESS_KEY_ID: str = ""
+    S3_SECRET_ACCESS_KEY: str = ""
+    S3_FORCE_PATH_STYLE: bool = True
+    S3_PRESIGN_TTL_SECONDS: int = 900
 
     # JWT
     JWT_SECRET: str = ""

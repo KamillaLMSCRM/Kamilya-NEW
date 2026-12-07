@@ -73,6 +73,14 @@ class StorageBackend(ABC):
         """
         ...
 
+    def put_url(self, key: str, expires_in: int | None = None) -> str:
+        """Return a URL a browser can PUT to directly, bypassing the API.
+
+        Only object-storage backends can presign. Others raise, and the caller
+        must route bytes through the API instead.
+        """
+        raise NotImplementedError(f"{self.name} does not support direct upload")
+
     @property
     @abstractmethod
     def name(self) -> str:
@@ -247,6 +255,37 @@ def get_storage() -> StorageBackend:
 
     settings = get_settings()
     backend_kind = (settings.STORAGE_BACKEND or "local").lower()
+
+    if backend_kind in {"s3", "minio"}:
+        required = {
+            "S3_ENDPOINT_URL": settings.S3_ENDPOINT_URL,
+            "S3_BUCKET": settings.S3_BUCKET,
+            "S3_ACCESS_KEY_ID": settings.S3_ACCESS_KEY_ID,
+            "S3_SECRET_ACCESS_KEY": settings.S3_SECRET_ACCESS_KEY,
+        }
+        missing = [name for name, value in required.items() if not value]
+        if missing:
+            logger.warning(
+                "STORAGE_BACKEND=s3 but %s not set. Falling back to local storage.",
+                ", ".join(missing),
+            )
+        else:
+            try:
+                from app.core.storage.s3 import S3StorageBackend
+
+                _backend = S3StorageBackend(
+                    endpoint=settings.S3_ENDPOINT_URL,
+                    bucket=settings.S3_BUCKET,
+                    access_key=settings.S3_ACCESS_KEY_ID,
+                    secret_key=settings.S3_SECRET_ACCESS_KEY,
+                    region=settings.S3_REGION,
+                    path_style=settings.S3_FORCE_PATH_STYLE,
+                    presign_ttl=settings.S3_PRESIGN_TTL_SECONDS,
+                )
+                logger.info(f"Storage backend: {_backend.name}")
+                return _backend
+            except Exception as e:
+                logger.error(f"S3 storage init failed: {e}. Falling back to local.")
 
     if backend_kind == "supabase":
         if not settings.SUPABASE_URL or not settings.SUPABASE_KEY:

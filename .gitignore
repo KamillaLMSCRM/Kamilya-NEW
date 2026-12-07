@@ -88,6 +88,7 @@ alembic/versions/.gitkeep
 # package is source code and must be tracked.
 apps/api/storage/
 storage/
+!apps/api/app/core/storage/
 
 # Local tenant source documents used for manual QA. They can contain client
 # material and must never be included in repository history.
