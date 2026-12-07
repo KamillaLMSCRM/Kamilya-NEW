@@ -130,6 +130,14 @@ def test_one_active_binding_per_role_and_quota_debit_per_session():
     assert "postgresql_where=sa.text(\"session_id IS NOT NULL\")" in review
 
 
+def test_cross_tenant_retention_scan_is_a_definer_function():
+    source = _source(REVIEW)
+    assert "proctoring_due_retention" in source
+    assert "SECURITY DEFINER" in source
+    assert "GRANT EXECUTE ON FUNCTION" in source
+    assert "DROP FUNCTION IF EXISTS" in source
+
+
 def test_tenant_switches_default_to_proctoring_off():
     review = _source(REVIEW)
     for column in (

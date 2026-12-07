@@ -265,6 +265,24 @@ def upgrade() -> None:
     apply_rls(schema, "proctoring_quota_ledger")
     apply_rls(schema, "proctoring_retention_jobs", mutable=True)
 
+    # Background jobs must find due work across tenants without weakening RLS:
+    # this function runs as its owner, and every subsequent write still runs
+    # under the tenant context set per row.
+    op.execute(
+        f'''CREATE FUNCTION "{schema}".proctoring_due_retention(p_limit integer)
+        RETURNS TABLE(session_id uuid, tenant_id uuid)
+        LANGUAGE sql SECURITY DEFINER SET search_path="{schema}",pg_temp AS $$
+            SELECT j.session_id, j.tenant_id
+            FROM "{schema}".proctoring_retention_jobs AS j
+            WHERE j.state = 'pending' AND j.due_at <= now()
+            ORDER BY j.due_at
+            LIMIT greatest(1, least(p_limit, 500))
+        $$'''
+    )
+    op.execute(
+        f'GRANT EXECUTE ON FUNCTION "{schema}".proctoring_due_retention(integer) TO lms_app'
+    )
+
     op.add_column(
         "tenant_settings",
         sa.Column(
@@ -316,6 +334,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     schema = schema_name()
+    op.execute(
+        f'DROP FUNCTION IF EXISTS "{schema}".proctoring_due_retention(integer)'
+    )
     op.drop_constraint(
         "ck_tenant_proctoring_quota", "tenant_settings", type_="check", schema=schema
     )

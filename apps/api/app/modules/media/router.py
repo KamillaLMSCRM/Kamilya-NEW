@@ -7,6 +7,7 @@ the tenant/user context is restored from its claims before any query runs.
 
 from __future__ import annotations
 
+import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -42,6 +43,8 @@ from app.modules.proctoring.models import (
     ProctoringPolicy,
 )
 from app.modules.proctoring.states import required_camera_roles
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/media", tags=["proctoring-media"])
 
@@ -304,6 +307,12 @@ async def finalize(
         session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id)
         service.require_session_owner_or_reviewer(session, user_id=user.id, role=user.role)
         result = await service.finalize_session(db, session=session)
+        try:
+            from app.modules.media.tasks import assemble_track_task
+
+            assemble_track_task.delay(str(session.id), str(session.tenant_id), "front")
+        except Exception:  # noqa: BLE001 - a missing broker must not fail finalize
+            logger.warning("media assembly was not enqueued for %s", session.id)
         return FinalizeResponse(**result)
     except service.MediaError as error:
         raise _fail(error) from error

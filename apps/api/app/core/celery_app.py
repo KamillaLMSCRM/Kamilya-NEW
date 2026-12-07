@@ -63,6 +63,7 @@ celery_app = Celery(
         "app.modules.learning_reminders.telegram_delivery",
         "app.modules.course_approval.notification_tasks",
         "app.modules.learning_cycles.tasks",
+        "app.modules.media.tasks",
         "app.modules.candidate_assessments.retention_tasks",
         "app.modules.staff_import_sessions.retention_tasks",
         "app.modules.source_actuality.tasks",
@@ -103,6 +104,8 @@ celery_app.conf.update(
         "course_approval.deliver_workflow_delivery": {"queue": "notifications"},
         "course_approval.recover_workflow_deliveries": {"queue": "notifications"},
         "course_approval.recover_workflow_deadlines": {"queue": "notifications"},
+        "media.assemble_track": {"queue": "media"},
+        "media.purge_due_retention": {"queue": "maintenance"},
         "learning_cycles.materialize": {"queue": "maintenance"},
         "learning_cycles.recover_due": {"queue": "maintenance"},
         "candidate_assessments.enforce_retention": {"queue": "maintenance"},
@@ -130,6 +133,10 @@ celery_app.conf.update(
         "recover-course-approval-deadlines": {
             "task": "course_approval.recover_workflow_deadlines",
             "schedule": 60.0,
+        },
+        "purge-due-proctoring-media": {
+            "task": "media.purge_due_retention",
+            "schedule": 3600.0,
         },
     },
     beat_max_loop_interval=30.0,
