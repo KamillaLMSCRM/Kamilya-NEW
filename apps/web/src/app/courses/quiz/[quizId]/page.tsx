@@ -665,6 +665,13 @@ function ScopedQuizPlayer() {
 
         {/* Proctoring check and recording state */}
         {!result ? <ProctoringCheck controller={proctoring} /> : null}
+        {!result && user && ['methodologist', 'admin', 'superadmin'].includes(user.role) ? (
+          <div className="text-sm">
+            <Link className="underline" href={`/proctoring/settings/${quizId}`}>
+              {t('proctoringReview.title')}
+            </Link>
+          </div>
+        ) : null}
 
         {/* Question Navigation */}
         {!result && (

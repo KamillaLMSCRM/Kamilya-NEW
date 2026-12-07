@@ -84,6 +84,18 @@ async def _set_ticket_context(db: AsyncSession, ticket: MediaTicket) -> None:
     )
 
 
+async def _set_reviewer_context(db: AsyncSession, user) -> None:
+    """Expose the reviewer identity to the session RLS policies for this request.
+
+    Role checks happen in Python first; the database policy needs the same
+    identity to decide which rows of another user's session are readable.
+    """
+
+    await db.execute(
+        text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(user.id)}
+    )
+
+
 async def _apply_accreditation(db: AsyncSession, *, session: ProctoringSession) -> None:
     """Release the attempt after the recording is confirmed.
 
@@ -601,6 +613,7 @@ async def playback(
         session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id)
         service.require_session_owner_or_reviewer(session, user_id=user.id, role=user.role)
         if session.user_id != user.id:
+            await _set_reviewer_context(db, user)
             # A reviewer opening the recording is an auditable event: the
             # decision must rest on a view that was actually recorded.
             db.add(
@@ -756,6 +769,7 @@ async def review_queue(
 
     if not service.can_view(user.role, is_owner=False):
         raise HTTPException(status_code=403, detail="proctoring_not_reviewer")
+    await _set_reviewer_context(db, user)
     bounded = max(1, min(int(limit), 100))
     rows = (
         await db.execute(
@@ -807,6 +821,7 @@ async def review_session(
 
     if not service.can_view(user.role, is_owner=False):
         raise HTTPException(status_code=403, detail="proctoring_not_reviewer")
+    await _set_reviewer_context(db, user)
     try:
         session = await service.load_session(
             db, tenant_id=user.tenant_id, session_id=session_id
