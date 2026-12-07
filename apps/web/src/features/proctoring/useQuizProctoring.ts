@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   confirmSegment,
   createPreparation,
+  issuePreparationTicket,
   fetchPreparationStatus,
   fetchQuizProctoring,
   finalizeSession,
@@ -40,6 +41,7 @@ export interface ProctoringController {
   status: QuizProctoringStatus | null;
   detail: string | null;
   missingRoles: CameraRole[];
+  phoneUrl: string | null;
   startCheck: () => Promise<void>;
   finish: () => Promise<void>;
 }
@@ -75,6 +77,7 @@ export function useQuizProctoring(options: Options): ProctoringController {
   const [status, setStatus] = useState<QuizProctoringStatus | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const [missingRoles, setMissingRoles] = useState<CameraRole[]>([]);
+  const [phoneUrl, setPhoneUrl] = useState<string | null>(null);
 
   const statusRef = useRef<QuizProctoringStatus | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -172,6 +175,9 @@ export function useQuizProctoring(options: Options): ProctoringController {
         setStatus(next);
       }
 
+      const phoneTicket = await issuePreparationTicket(fetcher, apiBase, preparationId);
+      setPhoneUrl(window.location.origin + '/m/' + encodeURIComponent(phoneTicket.ticket));
+
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user' },
         audio: false,
@@ -197,7 +203,9 @@ export function useQuizProctoring(options: Options): ProctoringController {
           .filter((role) => !role.delivered)
           .map((role) => role.role);
         setMissingRoles(missing);
-        if (preparation.ready) {
+        // Starting without the phone is allowed: the missing side camera stays
+        // visible to the reviewer as an absent track.
+        if (preparation.roles.some((role) => role.role === 'front' && role.delivered)) {
           ready = true;
           break;
         }
@@ -267,5 +275,5 @@ export function useQuizProctoring(options: Options): ProctoringController {
     [],
   );
 
-  return { phase, status, detail, missingRoles, startCheck, finish };
+  return { phase, status, detail, missingRoles, phoneUrl, startCheck, finish };
 }

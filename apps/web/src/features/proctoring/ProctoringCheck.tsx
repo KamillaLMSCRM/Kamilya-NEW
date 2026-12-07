@@ -16,7 +16,7 @@ import type { ProctoringController } from './useQuizProctoring';
 
 export function ProctoringCheck({ controller }: { controller: ProctoringController }) {
   const { t } = useT();
-  const { phase, detail, missingRoles, startCheck } = controller;
+  const { phase, detail, missingRoles, phoneUrl, startCheck } = controller;
 
   if (phase === 'off' || phase === 'loading') return null;
 
@@ -51,6 +51,14 @@ export function ProctoringCheck({ controller }: { controller: ProctoringControll
         <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
           <Smartphone className="h-4 w-4" aria-hidden />
           {t('proctoringCheck.phone')}
+        </p>
+      ) : null}
+
+      {phoneUrl && phase !== 'recording' ? (
+        <p className="mt-2 text-sm">
+          <a className="break-all underline" href={phoneUrl}>
+            {phoneUrl}
+          </a>
         </p>
       ) : null}
 

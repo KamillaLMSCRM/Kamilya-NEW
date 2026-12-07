@@ -266,3 +266,22 @@ export function decideReview(
     ...(reason ? { reason } : {}),
   });
 }
+
+export function issuePreparationTicket(
+  fetcher: Fetcher,
+  base: string,
+  preparationId: string,
+  role: CameraRole = 'side',
+): Promise<{ ticket: string; role: string; generation: number; expires_at: string; prefix: string }> {
+  return call(fetcher, base, `/media/preparations/${preparationId}/tickets?role=${role}`);
+}
+
+export function phoneTargetStatus(
+  fetcher: Fetcher,
+  base: string,
+  ticket: string,
+): Promise<{ session_id: string | null; role: string; ticket: string | null }> {
+  return call(fetcher, base, `/media/t/${encodeURIComponent(ticket)}/status`, undefined, {
+    method: 'GET',
+  });
+}

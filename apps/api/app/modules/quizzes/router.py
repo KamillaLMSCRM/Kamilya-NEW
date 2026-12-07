@@ -647,7 +647,8 @@ async def _finalize_proctoring_for_submit(
     try:
         from app.modules.media.tasks import assemble_track_task
 
-        assemble_track_task.delay(str(session.id), str(session.tenant_id), "front")
+        for camera in ("front", "side"):
+            assemble_track_task.delay(str(session.id), str(session.tenant_id), camera)
     except Exception:  # noqa: BLE001 - assembly waits for the queue to recover
         logger.warning("media assembly was not enqueued for %s", session.id)
     return True

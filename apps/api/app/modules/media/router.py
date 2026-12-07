@@ -160,14 +160,17 @@ async def preparation_status(
             raise HTTPException(
                 status_code=404, detail="proctoring_preparation_not_found"
             )
+        policy = await db.get(ProctoringPolicy, preparation.policy_id)
+        roles = (
+            tuple(role.value for role in required_camera_roles(policy.mode))
+            if policy is not None
+            else ("front",)
+        )
         readiness = service.preparation_readiness(
             get_storage(),
             tenant_id=user.tenant_id,
             preparation_id=preparation_id,
-            # G2 is the single-camera stage. The phone joins after the session
-            # starts, so only the computer's camera can confirm beforehand; the
-            # side camera becomes part of the pre-start check with G3.
-            roles=("front",),
+            roles=roles,
         )
         return PreparationStatusOut(
             id=preparation.id,
@@ -177,6 +180,94 @@ async def preparation_status(
         )
     except service.MediaError as error:
         raise _fail(error) from error
+
+
+@router.post("/preparations/{preparation_id}/tickets", response_model=TicketOut)
+async def issue_preparation_ticket(
+    preparation_id: uuid.UUID,
+    role: str = "side",
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+    user=Depends(require_tenant_user()),  # noqa: B008
+):
+    """Ticket for the phone during the equipment check, before any session.
+
+    It lives only as long as the preparation: the phone records its trial
+    segment, and nothing is charged to the attempt quota yet.
+    """
+
+    try:
+        preparation = await service.load_preparation(
+            db, tenant_id=user.tenant_id, preparation_id=preparation_id
+        )
+        if preparation.user_id != user.id:
+            raise HTTPException(
+                status_code=404, detail="proctoring_preparation_not_found"
+            )
+        token = create_media_ticket(
+            secret=get_settings().JWT_SECRET,
+            tenant_id=preparation.tenant_id,
+            user_id=preparation.user_id,
+            role=role,
+            generation=1,
+            preparation_id=preparation.id,
+        )
+        return TicketOut(
+            ticket=token,
+            role=role,
+            generation=1,
+            expires_at=preparation.expires_at,
+            prefix=f"prep/{preparation.tenant_id}/{preparation.id}/{role}",
+        )
+    except service.MediaError as error:
+        raise _fail(error) from error
+
+
+@router.get("/t/{ticket}/status")
+async def phone_status(ticket: str, db: AsyncSession = Depends(get_db)):  # noqa: B008
+    """Tells the phone whether the attempt has started and where to record.
+
+    Before the start the phone writes to the preparation. As soon as a session
+    exists it must switch, otherwise its footage never reaches the recording.
+    """
+
+    actor = await _ticket(db, ticket, role="side", session_id=None)
+    if actor.session_id is not None:
+        return {"session_id": str(actor.session_id), "role": actor.role}
+    session = (
+        await db.execute(
+            select(ProctoringSession)
+            .where(
+                ProctoringSession.preparation_id == actor.preparation_id,
+                ProctoringSession.state.in_(
+                    [SessionState.ACTIVE.value, SessionState.FINALIZING.value]
+                ),
+            )
+            .order_by(ProctoringSession.started_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if session is None:
+        return {"session_id": None, "role": actor.role, "ticket": None}
+
+    # The preparation ticket cannot post a session id, so the phone receives a
+    # fresh session ticket together with the session it must switch to.
+    generation = await service.next_generation(db, session_id=session.id, role=actor.role)
+    session_token = create_media_ticket(
+        secret=get_settings().JWT_SECRET,
+        tenant_id=session.tenant_id,
+        user_id=session.user_id,
+        role=actor.role,
+        generation=generation,
+        session_id=session.id,
+    )
+    await service.issue_ticket_binding(
+        db, session=session, role=actor.role, token=session_token, generation=generation
+    )
+    return {
+        "session_id": str(session.id),
+        "role": actor.role,
+        "ticket": session_token,
+    }
 
 
 @router.get("/quizzes/{quiz_id}/status", response_model=QuizProctoringOut)
@@ -441,7 +532,8 @@ async def finalize(
         try:
             from app.modules.media.tasks import assemble_track_task
 
-            assemble_track_task.delay(str(session.id), str(session.tenant_id), "front")
+            for camera in ("front", "side"):
+                assemble_track_task.delay(str(session.id), str(session.tenant_id), camera)
         except Exception:  # noqa: BLE001 - a missing broker must not fail finalize
             logger.warning("media assembly was not enqueued for %s", session.id)
         return FinalizeResponse(**result)
