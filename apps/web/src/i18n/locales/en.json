@@ -1,7 +1,27 @@
 {
-  "nextCourseAction": {"title":"Next step","languages":"Course languages — {languages}","translationRequired":"Approve the translation ({languages}) or update the course languages before approving the course.","openLanguages":"Go to course languages","pendingQuizzes":"Tests awaiting approval — {count}","loading":"Checking course readiness…","unavailable":"Could not determine the next step.","loadingApproved":"Opening the approved revision…","loadingSelection":"Opening the selected documents…","retrySelection":"Reload the selected documents","courseSource":"Save the review of the lessons and tests against the source first.","quizReview":"Approve the course tests before publishing.","languageReview":"Approve the translation or update the course languages before publishing."},
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },  "nextCourseAction": {"title":"Next step","languages":"Course languages — {languages}","translationRequired":"Approve the translation ({languages}) or update the course languages before approving the course.","openLanguages":"Go to course languages","pendingQuizzes":"Tests awaiting approval — {count}","loading":"Checking course readiness…","unavailable":"Could not determine the next step.","loadingApproved":"Opening the approved revision…","loadingSelection":"Opening the selected documents…","retrySelection":"Reload the selected documents","courseSource":"Save the review of the lessons and tests against the source first.","quizReview":"Approve the course tests before publishing.","languageReview":"Approve the translation or update the course languages before publishing."},
   "learningTelegram": {
-    "title": "Telegram notifications",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Telegram notifications",
     "connected": "Telegram connected",
     "disconnected": "Telegram not connected",
     "emailContinues": "Email notifications continue as usual.",
@@ -13,7 +33,17 @@
     "renew": "Get a new link",
     "updateFailed": "Could not complete the action. Check the code or get a new link.",
     "status": {
-      "queued": "Queued",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "queued": "Queued",
       "sending": "Sending",
       "sent": "Telegram accepted the message",
       "failed": "Telegram rejected the message",
@@ -22,13 +52,33 @@
       "unknown": "Status unavailable"
     },
     "steps": {
-      "assigned": "Assignment",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "assigned": "Assignment",
       "beforeDue": "Deadline reminder",
       "overdue": "Overdue"
     }
   },
   "tenantAi": {
-    "title": "Organization AI models",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Organization AI models",
     "subtitle": "Separate connections for course and quiz generation and document search.",
     "privacy": "Keys are encrypted on the server and are not displayed after saving. Materials are sent to your selected provider. Its limits, pricing and data processing terms apply separately.",
     "accessDenied": "Only the organization administrator can manage these settings.",
@@ -57,7 +107,17 @@
     "removeConfirm": "Remove this connection and return to platform settings?"
   },
   "common": {
-    "loading": "Loading...",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "loading": "Loading...",
     "error": "Error",
     "save": "Save",
     "saving": "Saving...",
@@ -104,12 +164,32 @@
     "minutes": "min",
     "hours": "h",
     "date": {
-      "placeholder": "dd/mm/yyyy",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "placeholder": "dd/mm/yyyy",
       "select": "Choose date",
       "invalid": "Enter a valid date in dd/mm/yyyy format"
     },
     "counts": {
-      "lesson": { "one": "{count} lesson", "few": "{count} lessons", "many": "{count} lessons", "other": "{count} lessons" },
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "lesson": { "one": "{count} lesson", "few": "{count} lessons", "many": "{count} lessons", "other": "{count} lessons" },
       "lessonTotal": { "one": "{count} lesson", "few": "{count} lessons", "many": "{count} lessons", "other": "{count} lessons" },
       "module": { "one": "{count} module", "few": "{count} modules", "many": "{count} modules", "other": "{count} modules" },
       "course": { "one": "{count} course", "few": "{count} courses", "many": "{count} courses", "other": "{count} courses" },
@@ -135,7 +215,17 @@
     }
   },
   "asyncOperation": {
-    "queued": "Queued",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "queued": "Queued",
     "running": "In progress",
     "completed": "Completed",
     "failed": "Failed",
@@ -149,47 +239,157 @@
     "cancelQueued": "Cancel queued job"
   },
   "assignmentSources": {
-    "title": "Assignment source",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Assignment source",
     "managedByRule": "Managed by rule",
     "manual": {
-      "label": "Manual",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "label": "Manual",
       "description": "A methodologist assigned the course directly. This assignment can be removed on this page."
     },
     "position": {
-      "label": "By position",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "label": "By position",
       "description": "The course was assigned by a position rule. Change the rule in the position card or training rules."
     },
     "department": {
-      "label": "By department",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "label": "By department",
       "description": "The course was assigned by a department rule. Change it in training rules."
     },
     "organization": {
-      "label": "For the whole organization",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "label": "For the whole organization",
       "description": "The course is mandatory for every employee in the organization. Change the organization-level rule."
     },
     "cohort": {
-      "label": "Legacy group rule",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "label": "Legacy group rule",
       "description": "This historical assignment came from the former group rule. Its result is retained; new delivery starts from a program or rule."
     },
     "learningPath": {
-      "label": "By program",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "label": "By program",
       "description": "The course is part of a learning program assigned to the employee. Change the program or its audience."
     },
     "recurring": {
-      "label": "Recurring training",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "label": "Recurring training",
       "description": "The course was reassigned by a training cycle. Change the cycle or its audience."
     },
     "auto": {
-      "label": "Automatic",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "label": "Automatic",
       "description": "The course was assigned by an automatic rule. Check the employee's training rules."
     },
     "unknown": {
-      "label": "System rule",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "label": "System rule",
       "description": "The assignment was created automatically. Check training rules and the employee's learning program."
     }
   },
   "nav": {
-    "home": "Home",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "home": "Home",
     "dashboard": "Dashboard",
     "learningOverview": "Learning overview",
     "courses": "Courses",
@@ -222,7 +422,17 @@
     "methodologistWorkbench": "Methodologist workspace"
   },
   "auth": {
-    "login": "Login",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "login": "Login",
     "register": "Register",
     "email": "Email",
     "password": "Password",
@@ -252,13 +462,33 @@
     "company": "Company"
   },
   "landing": {
-    "title": "Kamilya LMS",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Kamilya LMS",
     "subtitle": "AI-first learning platform for business",
     "description": "Create courses with AI, track employee progress, earn certificates.",
     "getStarted": "Get Started Free",
     "learnMore": "Learn More",
     "features": {
-      "aiCourses": "AI Course Generation",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "aiCourses": "AI Course Generation",
       "aiCoursesDesc": "Upload documents — AI creates a structured course in minutes",
       "progress": "Progress Tracking",
       "progressDesc": "See how employees are learning in real-time",
@@ -274,7 +504,17 @@
     "footer": "© 2026 Kamilya LMS. AI-first corporate learning for Kazakhstan."
   },
   "dashboard": {
-    "title": "Dashboard",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Dashboard",
     "welcome": "Welcome",
     "myCourses": "My Courses",
     "myCertificates": "My Certificates",
@@ -295,7 +535,17 @@
     "aiGeneration": "AI generation",
     "aiPipeline": "Course creation progress",
     "kanban": {
-      "queued": "Queue",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "queued": "Queue",
       "ingesting": "Documents",
       "architecting": "Structure",
       "generating": "Content",
@@ -317,7 +567,17 @@
     "basisDescription": "Choose a template, adapt it to your organisation, and review it before publishing."
   },
   "aiAssistant": {
-    "title": "AI assistant",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "AI assistant",
     "dialogLabel": "Methodologist AI assistant",
     "intro": "Methodologist AI assistant. Ask about the course structure, request lesson rewrites, or add content.",
     "focusLesson": "Review focus: lesson “{title}”. Ask anything — I can rewrite text, check completeness, or add examples.",
@@ -351,7 +611,17 @@
     "cohort": "Group",
     "confidence": { "high": "High confidence", "medium": "Medium confidence", "low": "Low confidence" },
     "reason": {
-      "organization_rule": "An organization-wide training rule is linked to this course.",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "organization_rule": "An organization-wide training rule is linked to this course.",
       "organization_structure": "This is the whole organization scope.",
       "position_structure": "The position exists in the company structure.",
       "department_structure": "The department exists in the company structure.",
@@ -362,7 +632,17 @@
       "instruction_source": "The course was created from this position instruction."
     },
     "warning": {
-      "no_explicit_links": "No explicit position, department, or competency link was found.",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "no_explicit_links": "No explicit position, department, or competency link was found.",
       "missing_position_rule_target": "A position rule points to an unavailable position.",
       "missing_department_rule_target": "A department rule points to an unavailable department.",
       "missing_competency_position_target": "A competency link points to an unavailable position.",
@@ -374,7 +654,17 @@
   "completionUx": {"training":"Training completed","documentary":"Documentary confirmation","documentaryHint":"Documentary confirmation is separate from course completion and certification.","goToCompletion":"Go to course completion","finishHint":"The last lesson will open. Choose “Complete course” to finish."},
   "generationDraft": {"title":"Course draft is ready","hint":"Next, check the lessons and quizzes against the sources in the editor.","review":"Review the course draft"},
   "courses": {
-    "title": "Courses",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Courses",
     "createCourse": "Create Course",
     "importScorm": "Import SCORM",
     "editCourse": "Edit Course",
@@ -430,7 +720,17 @@
     "aiBadge": "AI",
     "delete": "Delete",
     "blueprint": {
-      "badge": "Template catalog",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "badge": "Template catalog",
       "catalogTitle": "Course templates to adapt",
       "catalogDescription": "Choose a suitable baseline and add your organisation's rules. Applicability depends on your activity and local requirements.",
       "catalogLoadFailed": "Could not load the template catalog",
@@ -476,7 +776,17 @@
       "stepHint": "Complete the short answers in this step. Your entries remain when you go back.",
       "finalHint": "The editor opens next: review and approve the course before publishing it.",
       "steps": {
-        "checklistTitle": "Organisation adaptation",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "checklistTitle": "Organisation adaptation",
         "checklistDescription": "Complete the questions for this template. Mark items as not applicable when appropriate.",
         "accessTitle": "Access and working data",
         "accessDescription": "Who receives access, which systems employees use, and how working information is protected.",
@@ -486,7 +796,17 @@
         "incidentsDescription": "Where to report problems and which differences apply to roles or branches."
       },
       "fields": {
-        "access_and_offboarding": { "label": "Who grants and revokes access?", "help": "State who approves and grants access and when it is disabled after a transfer or termination.", "example": "The manager approves the request, IT grants access, and HR asks IT to revoke it by the end of the termination day." },
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "access_and_offboarding": { "label": "Who grants and revokes access?", "help": "State who approves and grants access and when it is disabled after a transfer or termination.", "example": "The manager approves the request, IT grants access, and HR asks IT to revoke it by the end of the termination day." },
         "approved_systems": { "label": "Which systems may employees use for work?", "help": "List approved email, storage, messaging, and business systems.", "example": "Customer data is handled in CRM and corporate email; personal email and cloud drives are prohibited." },
         "data_classification": { "label": "How should customer and internal data be handled?", "help": "Name the data categories and the main storage or transfer rule for each.", "example": "Customer data is sent only through CRM; internal documents are kept in corporate storage." },
         "remote_work": { "label": "Which devices and remote access are allowed?", "help": "State whether corporate devices and VPN are required and who approves exceptions.", "example": "Work is allowed only on corporate laptops; remote access uses VPN with MFA." },
@@ -518,24 +838,84 @@
     }
   },
   "cohorts": {
-    "title": "Employee groups", "subtitle": "Build an audience once and reuse it when assigning learning programs.", "audienceHint": "A group stores employees only. Courses are assigned through learning programs or rules.", "learnerHint": "Your learning groups will appear here", "new": "New group", "name": "Name", "namePlaceholder": "For example, new managers 2026", "description": "Description", "members": "members", "responsible": "Training owner", "responsibleNone": "Not assigned", "responsibleHint": "Once assigned, the owner sees only their organization units and groups in reporting.", "create": "Create group", "save": "Save members", "empty": "No groups yet", "created": "Group created", "saved": "Group members saved", "loadFailed": "Could not load groups", "saveFailed": "Could not save"
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Employee groups", "subtitle": "Build an audience once and reuse it when assigning learning programs.", "audienceHint": "A group stores employees only. Courses are assigned through learning programs or rules.", "learnerHint": "Your learning groups will appear here", "new": "New group", "name": "Name", "namePlaceholder": "For example, new managers 2026", "description": "Description", "members": "members", "responsible": "Training owner", "responsibleNone": "Not assigned", "responsibleHint": "Once assigned, the owner sees only their organization units and groups in reporting.", "create": "Create group", "save": "Save members", "empty": "No groups yet", "created": "Group created", "saved": "Group members saved", "loadFailed": "Could not load groups", "saveFailed": "Could not save"
   },
   "surveys": {
-    "title": "Feedback", "managerSubtitle": "Collect feedback after course completion", "learnerSubtitle": "Rate a course you completed", "name": "Survey name", "namePlaceholder": "For example, course feedback", "course": "Course", "selectCourse": "Select a course", "question": "Question", "questionPlaceholder": "How useful was the course?", "create": "Create survey", "questions": "questions", "empty": "No surveys yet", "noPending": "No surveys available", "alreadySubmitted": "Response already submitted", "created": "Survey created", "submitted": "Thank you for your feedback", "loadFailed": "Could not load surveys", "saveFailed": "Could not save", "submitFailed": "Could not submit response"
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Feedback", "managerSubtitle": "Collect feedback after course completion", "learnerSubtitle": "Rate a course you completed", "name": "Survey name", "namePlaceholder": "For example, course feedback", "course": "Course", "selectCourse": "Select a course", "question": "Question", "questionPlaceholder": "How useful was the course?", "create": "Create survey", "questions": "questions", "empty": "No surveys yet", "noPending": "No surveys available", "alreadySubmitted": "Response already submitted", "created": "Survey created", "submitted": "Thank you for your feedback", "loadFailed": "Could not load surveys", "saveFailed": "Could not save", "submitFailed": "Could not submit response"
   },
   "announcements": {
-    "title": "Announcements", "subtitle": "Send updates to employees and course learners", "subject": "Subject", "subjectPlaceholder": "For example, new completion deadline", "course": "Course", "allCourses": "All employees", "message": "Message", "messagePlaceholder": "Notification text", "create": "Save draft", "send": "Send", "draft": "Draft", "delivery": "Sent: {sent} of {total}", "empty": "No announcements yet", "created": "Draft created", "sent": "Sent to recipients: {count}", "loadFailed": "Could not load announcements", "saveFailed": "Could not save", "sendFailed": "Could not send", "forbidden": "This section is available to methodologists and administrators"
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Announcements", "subtitle": "Send updates to employees and course learners", "subject": "Subject", "subjectPlaceholder": "For example, new completion deadline", "course": "Course", "allCourses": "All employees", "message": "Message", "messagePlaceholder": "Notification text", "create": "Save draft", "send": "Send", "draft": "Draft", "delivery": "Sent: {sent} of {total}", "empty": "No announcements yet", "created": "Draft created", "sent": "Sent to recipients: {count}", "loadFailed": "Could not load announcements", "saveFailed": "Could not save", "sendFailed": "Could not send", "forbidden": "This section is available to methodologists and administrators"
   },
   "competencies": {
-    "title": "Competency matrix", "subtitle": "Link competencies to positions and courses", "new": "New competency", "name": "Name", "namePlaceholder": "For example, customer focus", "description": "Description", "descriptionPlaceholder": "What should the employee be able to do?", "positions": "Positions", "courses": "Courses", "create": "Create", "save": "Save", "empty": "No competencies yet", "created": "Competency created", "saved": "Matrix saved", "loadFailed": "Could not load the matrix", "saveFailed": "Could not save", "forbidden": "This section is available to methodologists and administrators"
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Competency matrix", "subtitle": "Link competencies to positions and courses", "new": "New competency", "name": "Name", "namePlaceholder": "For example, customer focus", "description": "Description", "descriptionPlaceholder": "What should the employee be able to do?", "positions": "Positions", "courses": "Courses", "create": "Create", "save": "Save", "empty": "No competencies yet", "created": "Competency created", "saved": "Matrix saved", "loadFailed": "Could not load the matrix", "saveFailed": "Could not save", "forbidden": "This section is available to methodologists and administrators"
   },
   "learningCycles": {
-    "templates": "Assignment templates",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "templates": "Assignment templates",
     "deadlineHistoryTitle": "Deadline change history", "noDeadlineChanges": "No deadline changes for this period.", "programEligibilityHint": "Programs are eligible for recurring cycles only after publication and enabling periodic refresh in the program settings.", "openLearningPrograms": "Open learning programs",
     "title": "Learning cycles", "subtitle": "Manage retraining cycles and overdue assignments.", "forbidden": "This section is available to methodologists.", "createTitle": "New cycle rule", "identityHint": "Choose the learning target first, then choose the learner separately.", "targetType": "Target type", "target": "Learning target", "course": "Course", "program": "Program", "selectTarget": "Select a target", "learner": "Learner", "learnerInactive": "Inactive employee", "selectLearner": "Select a learner", "cadenceDays": "Interval, days", "cadenceHint": "How many days pass before the next learning period starts.", "dueDays": "Completion window, days", "dueHint": "How many days the employee has to complete each new period.", "saving": "Saving…", "createDraft": "Create rule", "created": "Learning cycle rule created", "saveFailed": "Could not create the rule", "activated": "Cycle activated", "deactivated": "Cycle stopped", "actionFailed": "Could not update the cycle", "rulesTitle": "Cycle rules", "rulesHint": "Course rules apply to published native courses; program timing is configured in the learning program.", "emptyRules": "No cycle rules yet.", "unknownTarget": "Learning target unavailable", "status": { "draft": "Draft", "active": "Active", "inactive": "Stopped" }, "cadenceDue": "Every {cadence} days · due in {due} days", "nextRun": "Next run", "lastRun": "Last run", "latestOccurrence": "Latest occurrence", "dueAt": "Due", "completedAt": "Completed", "noOccurrence": "No occurrence yet", "occurrence": { "assigned": "In progress", "overdue": "Overdue", "completed": "Completed on time", "completed_late": "Completed late", "skipped": "Skipped" }, "activate": "Activate", "deactivate": "Stop", "attentionTitle": "Needs attention", "attentionHint": "For unfinished course occurrences, resend the notification or open a corrective assignment.", "noAttention": "No unfinished course occurrences.", "selectAll": "Select all eligible", "selectOccurrence": "Select occurrence for {learner}", "resend": "Resend notification", "resendSelected": "Resend selected ({count})", "correctiveAssignment": "Corrective assignment", "resendQueued": "Resend request accepted", "resendFailed": "Could not resend the notification", "bulkComplete": "Resend requests accepted: {count}", "bulkPartial": "Succeeded: {succeeded}, failed: {failed}", "bulkSummary": "Result: {succeeded} succeeded, {failed} failed. Failures are listed below.", "historyTitle": "Cycle history", "historyHint": "Review every learning period and any deadline changes.", "historyLoading": "Loading cycle history…", "historyLoadFailed": "Could not load cycle history.", "emptyHistory": "No learning periods yet.", "sequence": "Period {number}", "originalDueAt": "Original deadline", "effectiveDueAt": "Current deadline", "deadlineAdjusted": "Deadline changed", "overrideDeadline": "Change deadline", "overrideDeadlineLabel": "New deadline", "overrideTimezoneHint": "Time is entered in {timezone} and saved with its time zone.", "overrideReason": "Reason for change", "overrideReasonHint": "Explain the change in 20–1000 characters.", "overrideReasonError": "Enter a reason of 20–1000 characters.", "overrideDeadlineError": "Enter a valid date and time.", "overrideSaving": "Saving…", "overrideSave": "Save new deadline", "overrideSaved": "Deadline updated", "overrideFailed": "Could not update the deadline"
   },
   "learningPaths": {
-    "courseAccessNotice": "This personal link opens only your assigned course. To access other courses in the program, sign out of this personal session and sign in to your account.",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "courseAccessNotice": "This personal link opens only your assigned course. To access other courses in the program, sign out of this personal session and sign in to your account.",
     "courseAccessRequired": "Sign in to your account to open this course",
     "openPersonalCourse": "Go to the personal-link course",
     "createCourseFromMaterials": "Create a course for this program",
@@ -572,7 +952,17 @@
     "scenarioGuidanceLabel": "Guidance",
     "scenarioSuggestedPurpose": "Suggested outcome:",
     "scenario": {
-      "onboarding": { "title": "Onboard new employees", "description": "Help a new employee become productive in the role", "guidance": "Use company standards, role instructions, and essential procedures. Keep the route focused on what a new employee needs first.", "titlePlaceholder": "For example, onboarding for sales employees", "descriptionPlaceholder": "What should a new employee be able to do after this program?" },
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "onboarding": { "title": "Onboard new employees", "description": "Help a new employee become productive in the role", "guidance": "Use company standards, role instructions, and essential procedures. Keep the route focused on what a new employee needs first.", "titlePlaceholder": "For example, onboarding for sales employees", "descriptionPlaceholder": "What should a new employee be able to do after this program?" },
       "mandatoryTraining": { "title": "Mandatory training", "description": "Confirm that employees know required rules and procedures", "guidance": "Use approved policies and set a clear completion deadline. The result should be easy to confirm and report.", "titlePlaceholder": "For example, mandatory information security training", "descriptionPlaceholder": "What required rules or procedures must employees know?" },
       "processUpdate": { "title": "Process or product update", "description": "Introduce a new process, product, or work standard", "guidance": "Focus the program on what changed, what employees must do differently, and how understanding will be checked.", "titlePlaceholder": "For example, new customer service process", "descriptionPlaceholder": "What should employees do differently after the update?" },
       "knowledgeRefresh": { "title": "Knowledge refresh", "description": "Repeat important material and check that knowledge remains current", "guidance": "Select the latest approved materials and use the program to revisit the points most important for everyday work.", "titlePlaceholder": "For example, annual customer service refresher", "descriptionPlaceholder": "Which knowledge should be refreshed and why now?" },
@@ -593,7 +983,17 @@
     "title": "Learning programs", "managerDescription": "Combine courses into an ordered learning program", "learnerDescription": "Complete your assigned programs step by step", "new": "New program", "programList": "Program list", "programs": "Programs", "forbidden": "This section is available only to methodologists", "editor": "Program editor", "name": "Name", "purpose": "Purpose", "namePlaceholder": "For example, new employee onboarding", "descriptionPlaceholder": "What should the participant achieve?", "sequencingMode": "Course order", "sequential": "Sequential", "sequentialHint": "The next course opens after the previous one is completed", "freeOrder": "Any order", "freeOrderHint": "The participant can start any course", "stage": { "basic": "Basics", "content": "Content", "audience": "Audience", "review": "Review" }, "stages": "Stages", "basicHint": "Define the purpose of the program and how courses open", "contentHint": "Add courses and set their order", "availableCourses": "Available courses", "searchCourses": "Search courses", "add": "Add", "added": "Added", "remove": "Remove", "sequence": "Program sequence", "sequenceEmpty": "Add the first course to the program", "required": "Required", "optional": "Optional", "moveUp": "Move up", "moveDown": "Move down", "audienceHint": "Assign the published program to people or groups", "assignmentPublishRequired": "Assignments become available after the program is published", "searchAudience": "Search audience", "noAudience": "No audience found", "audience": { "learners": "Learners", "cohorts": "Cohorts", "departments": "Departments", "positions": "Positions" }, "assignmentSettings": "Assignment settings", "invalidAssignmentDates": "The end date must be on or after the start date.", "startsAt": "Start date", "dueAt": "Due date", "selectedAudience": "Selected: {count}", "assign": "Assign", "currentAssignments": "Current assignments", "until": "until", "cancelAssignment": "Cancel", "noAssignments": "No assignments yet", "reviewHint": "Review the content before publishing", "notSet": "Not set", "readyToPublish": "Ready to publish", "validation": { "name": "Program has a name", "courses": "At least one course is added", "order": "Courses have an explicit order" }, "publish": "Publish", "publishedImmutable": "Published programs cannot be edited. Create a new version.", "saveDraft": "Save draft", "newVersion": "Create new version", "versionCreated": "New version created", "assigned": "Program assigned", "assignFailed": "Could not assign program", "published": "Program published", "closeEditor": "Close", "back": "Back", "next": "Next", "learnerEmpty": "No learning programs have been assigned to you yet", "requiredCourses": "required courses", "completed": "Completed", "locked": "Locked", "reviewCourse": "Review", "startCourse": "Start", "lockedHint": "Complete the previous course first", "stepState": { "locked": "Locked", "available": "Available", "completed": "Completed" }, "courses": "courses", "learners": "learners", "empty": "No programs yet", "emptyTitle": "Build a program from your courses", "emptyDescription": "A program combines courses into a clear sequence and lets you assign it to specific learners or groups.", "loadFailed": "Could not load learning programs", "saveFailed": "Could not save", "status": { "draft": "Draft", "published": "Published", "archived": "Archived" }
   },
   "student": {
-    "title": "My Dashboard",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "My Dashboard",
     "learnerFallback": "Learner",
     "resumeTitle": "Continue learning",
     "resumeDescription": "Completed: {percent}%",
@@ -617,7 +1017,17 @@
     "passedOn": "Passed on"
   },
   "quiz": {
-    "answerAllBeforeFinish": "Answer every question before finishing the quiz.",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "answerAllBeforeFinish": "Answer every question before finishing the quiz.",
     "title": "Quiz",
     "create": "Create test",
     "question": "Question",
@@ -681,7 +1091,17 @@
     "false": "False"
   },
   "certificates": {
-    "title": "My Certificates",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "My Certificates",
     "description": "Issued certificates and their current validity status are shown here.",
     "noCertificates": "You don't have any certificates yet. Complete courses to earn certificates!",
     "browseCourses": "Go to my courses",
@@ -703,7 +1123,17 @@
     "download": "Download"
   },
   "certificateSettings": {
-    "title": "Certificate settings",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Certificate settings",
     "description": "These settings apply to new certificates. The preview uses the same PDF renderer as issued certificates.",
     "issuerTitle": "Issuer details",
     "issuerDescription": "Enter the organization and signer details printed on the certificate.",
@@ -736,7 +1166,17 @@
     "saving": "Saving…"
   },
   "certificateVerification": {
-    "title": "Certificate verification",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Certificate verification",
     "description": "Enter a certificate number to verify its authenticity and status.",
     "numberLabel": "Certificate number",
     "placeholder": "For example, KML-2026-123456",
@@ -759,7 +1199,17 @@
     "revokedReason": "Revocation reason"
   },
   "admin": {
-    "title": "Admin Dashboard",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Admin Dashboard",
     "subtitle": "Manage the organization, system team, and connected services.",
     "quickActions": "Quick actions",
     "systemTeam": "System team",
@@ -768,7 +1218,17 @@
     "systemTeamLoadFailed": "Could not load the system team.",
     "viewSystemTeam": "Open system team",
     "stats": {
-      "totalUsers": "Users",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "totalUsers": "Users",
       "activeUsers": "active",
       "totalCourses": "Courses",
       "published": "published",
@@ -801,7 +1261,17 @@
     "noCourses": "No courses",
     "staffStructure": "Staff structure"
     ,"trial": {
-      "title": "Trial and limits",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Trial and limits",
       "daysRemaining": "{days} days left. Until {date}.",
       "endDateMissing": "Trial end date is not set.",
       "remaining": "Remaining",
@@ -812,7 +1282,17 @@
       "systemUsers": "System users"
     },
     "courseStatus": {
-      "draft": "Draft",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "draft": "Draft",
       "review": "In review",
       "needs_changes": "Changes needed",
       "published": "Published",
@@ -820,7 +1300,17 @@
     }
   },
   "users": {
-    "title": "User Management",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "User Management",
     "addUser": "Add User",
     "searchPlaceholder": "Search by name or email...",
     "name": "Name",
@@ -833,7 +1323,17 @@
     "unblock": "Unblock",
     "blocked": "Blocked",
     "roles": {
-      "student": "Learner",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "student": "Learner",
       "instructor": "Instructor",
       "admin": "Admin",
       "superadmin": "Superadmin"
@@ -858,7 +1358,17 @@
     "loadingList": "Loading...",
     "noUsersFound": "No users found",
     "teamPage": {
-      "title": "Tenant team",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Tenant team",
       "subtitle": "Only tenant administrators and methodologists. Learners and staff are added via the org chart, import, or invitations.",
       "newMember": "New team member",
       "existingAccountHint": "If this email already belongs to a member of this company, the selected role will be added to that account. The password and profile will not change.",
@@ -874,11 +1384,31 @@
       "addRoleButton": "Add role",
       "addingRole": "Adding role…",
       "roleDescriptions": {
-        "methodologist": "Creates courses and tests and manages materials, assignments, and learning results.",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "methodologist": "Creates courses and tests and manages materials, assignments, and learning results.",
         "admin": "Manages the company team, settings, integrations, and kiosks."
       },
       "errors": {
-        "emailRequired": "Enter email",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "emailRequired": "Enter email",
         "firstNameRequired": "Enter first name",
         "lastNameRequired": "Enter last name",
         "passwordMin": "Password must be at least 8 characters",
@@ -902,7 +1432,17 @@
     "active": "Active"
   },
   "ai": {
-    "programAttach": { "idle": "The published course is ready to be added", "attaching": "Adding the course to the program", "attached": "The course was added to the program", "failed": "The course was published but could not be added to the program", "hint": "Existing program courses are preserved.", "failedHint": "The program may be unavailable or no longer editable. You can retry or return to the programs list.", "attach": "Add to program", "retry": "Try again", "returnToProgram": "Return to program", "returnToPrograms": "Return to programs" },
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "programAttach": { "idle": "The published course is ready to be added", "attaching": "Adding the course to the program", "attached": "The course was added to the program", "failed": "The course was published but could not be added to the program", "hint": "Existing program courses are preserved.", "failedHint": "The program may be unavailable or no longer editable. You can retry or return to the programs list.", "attach": "Add to program", "retry": "Try again", "returnToProgram": "Return to program", "returnToPrograms": "Return to programs" },
     "title": "Create course from materials",
     "assessmentNeedsReview": "Assessments need review",
     "openSavedDraft": "Open saved draft",
@@ -931,7 +1471,17 @@
     "manualModulesHint": "Use only when the course structure has already been defined methodologically.",
     "language": "Language",
     "languages": {
-      "ru": "Русский",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "ru": "Русский",
       "kk": "Қазақша",
       "en": "English"
     },
@@ -959,7 +1509,17 @@
     "admissionRetryAfter": "Try again in approximately {minutes} min."
   },
   "aiGeneration": {
-    "stages": { "ingestion": "Processing documents", "architect": "Designing structure", "content_generation": "Generating content", "review": "Quality review", "assessment": "Generating tests", "saving": "Saving" },
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "stages": { "ingestion": "Processing documents", "architect": "Designing structure", "content_generation": "Generating content", "review": "Quality review", "assessment": "Generating tests", "saving": "Saving" },
     "status": { "ready": "Ready", "partial": "Partially ready", "failed": "Error", "processing": "Processing" },
     "errors": {"generationConflict": "This document set is already being generated.", "generationConflictHint": "Open the existing read-only progress to continue monitoring. No new task was created.", "generationConflictOpen": "Open existing progress", "generationConflictReading": "Reading existing progress...", "generationConflictReadFailed": "Could not read the existing generation.", "generationConflictInvalid": "The existing generation reference is invalid.", "generationConflictTerminal": "The existing generation has finished. You can prepare a new course explicitly.", "generationConflictPrepareNew": "Return to course creation", "generationConflictProgress": "Existing generation progress: {progress}%.", "compatibility": "Could not check document compatibility.", "documentLoad": "Could not load the document library. Try again.", "upload": "The document could not be uploaded. Check the file format and try again.", "uploadTitle": "Document upload error", "selectionLimit": "You can select no more than 5 documents for one course.", "generation": "Could not start generation", "generationHint": "Check the documents and try again.", "publish": "Could not publish the course", "generic": "Something went wrong. Try again.", "apply": "Could not apply the change.", "regenerate": "Could not start regeneration.", "save": "Could not save the change.", "jobContextMissing": "The selected generation is no longer available. The current generation workspace is shown instead."},
     "steps": { "documents": "Documents", "generate": "Generation", "review": "Result" },
@@ -975,8 +1535,28 @@
     "fallback": { "backend": "The service returned an unknown error. Try again." }
   },
   "documents": {
-    "sourceActuality": {
-      "draftScope": "What to include in the draft",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "sourceActuality": {
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "draftScope": "What to include in the draft",
       "draftScopes": { "full_course_revision": "Full course revision", "changed_material_only": "Changed lessons only" },
       "progression": { "enrolled": "Not started", "in_progress": "In progress", "completed": "Completed" },
       "changedOnlyUnavailable": "The current impact analysis cannot isolate a draft containing just the changed material.",
@@ -1115,7 +1695,17 @@
     "duplicateHint": "It matches “{title}”, version {version}. No duplicate copy was created.",
     "showExisting": "Show existing",
     "usageType": {
-      "position_instruction": "Position instruction",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "position_instruction": "Position instruction",
       "course_instruction": "Job instruction course source",
       "course_source": "Course source",
       "lesson_source": "Lesson source",
@@ -1123,7 +1713,17 @@
     }
   },
   "settings": {
-    "title": "Settings",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Settings",
     "organizationTitle": "Organization settings",
     "organizationSubtitle": "Manage the system team, access points, and connected channels.",
     "sectionsTitle": "Settings sections",
@@ -1152,13 +1752,43 @@
     "whatsNew": "What's new in this version"
   },
   "onboarding": {
-    "welcome": {
-      "title": "Welcome to Kamilya LMS",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "welcome": {
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Welcome to Kamilya LMS",
       "description": "Set up your organization in a few steps",
       "message": "We'll help you set up a learning platform for your team"
     },
     "company": {
-      "title": "Organization Info",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Organization Info",
       "description": "Enter your company details",
       "name": "Organization Name",
       "namePlaceholder": "Enter organization name",
@@ -1166,7 +1796,17 @@
       "logoHint": "Recommended size: 200x200 pixels"
     },
     "team": {
-      "title": "Team Setup",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Team Setup",
       "description": "Add employees and departments",
       "department": "Department",
       "departmentPlaceholder": "Department name",
@@ -1175,20 +1815,50 @@
       "employeesHint": "Invitations will be sent after setup"
     },
     "courses": {
-      "title": "First Course",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "First Course",
       "description": "Create the first course for your team",
       "titlePlaceholder": "Course title",
       "descriptionPlaceholder": "Course description"
     },
     "complete": {
-      "title": "Setup Complete",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Setup Complete",
       "description": "You're ready to go!",
       "message": "Congratulations! Your organization is set up. Start creating courses and inviting employees.",
       "start": "Start Working"
     }
   },
   "topbar": {
-    "activeRole": "Working mode",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "activeRole": "Working mode",
     "roleSwitchError": "Could not switch working mode",
     "impersonationAsSuperadmin": "Super admin view:",
     "impersonationViewingAs": "you are viewing the system as",
@@ -1218,7 +1888,17 @@
     "notificationsMarkAllError": "Could not mark notifications as read"
   },
   "dialogs": {
-    "delete": "Delete",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "delete": "Delete",
     "cancel": "Cancel",
     "confirmDeleteCourse": "Delete course? This action cannot be undone.",
     "confirmArchiveCourse": "Archive this course? It will leave the working list, while its learning history and published release remain preserved.",
@@ -1232,7 +1912,17 @@
     "confirmUnenrollUser": "Unenroll user from course?"
   },
   "toast": {
-    "courseCreated": "Course created",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "courseCreated": "Course created",
     "courseDeleted": "Course deleted",
     "courseArchived": "Course archived",
     "documentUploaded": "Document uploaded",
@@ -1252,7 +1942,17 @@
     "generationCancelled": "Generation cancelled"
   },
   "pipeline": {
-    "ingestion": "Processing documents",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "ingestion": "Processing documents",
     "architect": "Designing structure",
     "content_generation": "Generating content",
     "review": "Quality review",
@@ -1260,7 +1960,17 @@
     "saving": "Saving"
   },
   "positions": {
-    "title": "Positions",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Positions",
     "create": "Create position",
     "edit": "Edit position",
     "name": "Name",
@@ -1275,7 +1985,17 @@
     "save": "Save position"
   },
   "errors": {
-    "network": "Network error",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "network": "Network error",
     "serverError": "Server error",
     "notFound": "Not found",
     "forbidden": "Forbidden",
@@ -1284,7 +2004,17 @@
     "tryAgain": "Try again"
   },
   "sidebar": {
-    "overview": "Overview",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "overview": "Overview",
     "generation": "Course generation",
     "courses": "Courses",
     "admin": "Management",
@@ -1311,21 +2041,51 @@
     "certificateTemplate": "Certificate template",
     "trainingEvidenceForm": "Course completion form",
     "userRole": {
-      "superadmin": "Superadmin",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "superadmin": "Superadmin",
       "admin": "Administrator",
       "methodologist": "Methodologist",
       "student": "Learner"
     }
   },
   "commandPalette": {
-    "placeholder": "Search pages, settings...",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "placeholder": "Search pages, settings...",
     "noResults": "No results",
     "navigation": "navigation",
     "select": "select",
     "close": "close"
   },
   "errorPage": {
-    "notFoundTitle": "Page not found",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "notFoundTitle": "Page not found",
     "notFoundMessage": "The requested page does not exist",
     "serverErrorTitle": "Internal server error",
     "serverErrorMessage": "Something went wrong. We are working on a fix.",
@@ -1333,7 +2093,17 @@
     "refresh": "Refresh"
   },
   "a11y": {
-    "skipToContent": "Skip to main content",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "skipToContent": "Skip to main content",
     "closeDialog": "Close dialog",
     "mainNavigation": "Main navigation",
     "userMenu": "User menu",
@@ -1343,7 +2113,17 @@
     "formRequired": "All fields marked as required must be filled."
   },
   "providers": {
-    "title": "AI Providers",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "AI Providers",
       "description": "API keys and the approved model order for generation and embeddings.",
       "addKey": "Add key",
       "manageRouting": "Model order",
@@ -1364,7 +2144,17 @@
       "routingConflict": "The order changed in another tab. The current version has been reloaded.",
       "routingRetry": "Retry",
     "chatgptReserve": {
-      "button": "ChatGPT reserve",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "button": "ChatGPT reserve",
       "title": "ChatGPT reserve",
       "description": "Manual reserve, OFF by default, through the official Codex CLI using its managed ChatGPT subscription login.",
       "status": "Status",
@@ -1386,7 +2176,17 @@
       "docsWarning": "Uses ChatGPT subscription limits. This check confirms the CLI and login, not model answers, remaining quota, or commercial hosting eligibility.",
       "reasonUnknown": "Readiness is unavailable.",
       "reasons": {
-        "not_configured": "Codex CLI is not configured.",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "not_configured": "Codex CLI is not configured.",
         "authorization_required": "Sign in to the managed ChatGPT account used by Codex CLI.",
         "unavailable": "Codex CLI is unavailable.",
         "protocol_mismatch": "Codex CLI readiness protocol does not match.",
@@ -1421,17 +2221,47 @@
     "deleteError": "Failed to delete key",
     "loadError": "Failed to load keys",
     "providersList": {
-        "deepseek": "DeepSeek (primary LLM)",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "deepseek": "DeepSeek (primary LLM)",
       "voyage": "Voyage (Embeddings primary)",
       "cohere": "Cohere (Embeddings fallback)"
     },
     "superadminOnly": "Superadmin only"
   },
   "superadmin": {
-    "title": "Platform Admin",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Platform Admin",
     "superadminOnly": "Superadmin only",
     "operations": {
-      "unavailable": "Unavailable",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "unavailable": "Unavailable",
       "none": "None",
       "cpu": "CPU usage",
       "rss": "RSS memory",
@@ -1454,7 +2284,17 @@
       "database": { "title": "Database pool", "pool": "Pool type", "connections": "Capacity", "checkedOut": "Checked out", "overflow": "Overflow" },
       "process": { "title": "API process", "uptime": "Uptime", "pid": "PID", "python": "Python", "started": "Started" },
       "crmOutbox": {
-        "title": "CRM leads",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "title": "CRM leads",
         "pending": "Awaiting delivery",
         "delivered": "Delivered",
         "dead": "Need attention",
@@ -1472,7 +2312,17 @@
         "error": "Could not return leads to the queue"
       },
       "cleanup": {
-        "title": "Synthetic tenant cleanup",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "title": "Synthetic tenant cleanup",
         "description": "A preview runs first and never deletes. Only demo tenants older than 24 hours with an allowed prefix qualify.",
         "previewOnly": "Preview only, no deletion",
         "candidates": "Candidates: {count}",
@@ -1496,7 +2346,17 @@
         "error": "Cleanup failed"
       },
       "staleRecovery": {
-        "title": "Stale AI job recovery",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "title": "Stale AI job recovery",
         "description": "Preview jobs that have remained queued or running without activity, then cancel them without deleting history.",
         "previewOnly": "Dry-run preview",
         "threshold": "Threshold: older than {hours} hours",
@@ -1516,7 +2376,17 @@
       }
     },
     "tenants": {
-      "title": "Tenants",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Tenants",
       "previewCount": "Tenants shown: {count}",
       "description": "Manage organizations, subscriptions and their admins.",
       "create": "New tenant",
@@ -1524,7 +2394,17 @@
       "search": "Search by name or slug",
       "noTenants": "No tenants yet",
       "fields": {
-        "name": "Name",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "name": "Name",
         "slug": "Slug",
         "plan": "Plan",
         "status": "Status",
@@ -1539,7 +2419,17 @@
         "activity": "Activity"
       },
       "stats": {
-        "users": "Users",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "users": "Users",
         "activeUsers": "Active users",
         "admins": "Admins",
         "courses": "Courses",
@@ -1550,7 +2440,17 @@
         "never": "never"
       },
       "subscription": {
-        "title": "Subscription",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "title": "Subscription",
         "plan": "Plan",
         "status": "Status",
         "trialEndsAt": "Trial ends",
@@ -1573,26 +2473,76 @@
       "open": "Open",
       "publishedOfTotal": "Published: {published} of {totalText}",
       "source": {
-        "lead": "lead: {intent}",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "lead": "lead: {intent}",
         "manual": "manual mode"
       },
       "activity": {
-        "created": "created {date}",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "created": "created {date}",
         "lastLogin": "login {date}"
       },
       "trialUntil": "until {date}",
       "lead": {
-        "phoneMissing": "no phone",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "phoneMissing": "no phone",
         "telegramMissing": "no telegram"
       },
       "impersonate": {
-        "label": "Sign in as:",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "label": "Sign in as:",
         "submit": "Sign in",
         "entering": "Signing in as {name} ({role})…",
         "error": "Sign-in failed: {error}"
       },
       "launch": {
-        "contact": "Registration contact",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "contact": "Registration contact",
         "usage": "Trial usage",
         "actions": "Manual actions",
         "activatePaid": "Activate paid for {daysText}",
@@ -1606,22 +2556,62 @@
       }
     },
     "launch": {
-      "title": "Launch first tenant",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Launch first tenant",
       "subtitle": "When the first tenant appears, start with this sequence.",
       "openTenants": "Open tenants",
       "steps": {
-        "1": "Verify trial and lead contact",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "1": "Verify trial and lead contact",
         "2": "Add a methodologist or sign in via impersonation",
         "3": "Manually activate paid access after payment"
       }
     },
     "admins": {
-      "title": "Admins and Methodologists",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Admins and Methodologists",
       "add": "Add member",
       "addTitle": "Add Admin / Methodologist",
       "noAdmins": "No admins or methodologists in this tenant yet",
       "fields": {
-        "name": "Name",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "name": "Name",
         "email": "Email",
         "telegram": "Telegram ID",
         "role": "Role",
@@ -1630,7 +2620,17 @@
         "actions": "Actions"
       },
       "form": {
-        "identifier": "Identifier",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "identifier": "Identifier",
         "identifierHelp": "Provide email OR Telegram ID. Both is fine.",
         "firstName": "First name",
         "lastName": "Last name",
@@ -1648,38 +2648,108 @@
       "identifierRequired": "Email or Telegram ID required"
     },
     "plans": {
-      "free": "Free",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "free": "Free",
       "trial": "Trial",
       "pro": "Pro",
       "enterprise": "Enterprise"
     },
     "statuses": {
-      "active": "Active",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "active": "Active",
       "trial": "Trial",
       "suspended": "Suspended",
       "archived": "Archived"
     },
     "roles": {
-      "admin": "Admin",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "admin": "Admin",
       "methodologist": "Methodologist",
       "superadmin": "Superadmin"
     }
   },
   "demo": {
-    "banner": {
-      "title": "Demo mode",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "banner": {
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Demo mode",
       "subtitle": "This is a sandbox for exploring Kamilya LMS.",
       "limits": "Courses {courses}/{coursesLimit} · Documents {documents}/{documentsLimit} · AI generation {aiToday}/1 today",
       "registerCta": "Register for full access"
     },
     "limitModal": {
-      "title": "Demo limit reached",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Demo limit reached",
       "defaultMessage": "Demo mode has free-usage limits.",
       "registerCta": "Register",
       "closeCta": "Got it"
     },
     "login": {
-      "title": "Demo access",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Demo access",
       "subtitle": "A shared workspace with demonstration data. It does not create a company or personal account.",
       "exampleSubtitle": "Try the interactive example first without signing in or recording a result.",
       "openExample": "Open the interactive example",
@@ -1694,7 +2764,17 @@
     }
   },
   "quizAssignments": {
-    "navLabel": "Course quizzes",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "navLabel": "Course quizzes",
     "title": "Assignments",
     "assignHeading": "Assign to employees",
     "assignDescription": "Pick employees or positions from the list and optionally set a due date. After assignment the quiz will appear in their \"My quizzes\" section.",
@@ -1751,18 +2831,48 @@
     "availableCount": "available: {count}"
   },
   "integrations": {
-    "title": "Notification integrations",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Notification integrations",
     "subtitle": "SMTP, Telegram, WhatsApp — each channel is configured separately. Kamilya is just a tool: credentials and risks stay with your organization.",
     "disclaimerTitle": "Kamilya is middleware, not a provider",
     "disclaimerBody": "SMTP server, Telegram bot, and WhatsApp number are yours. Meta banning your number, email landing in spam, deliverability — these are your risks. Kamilya encrypts your credentials and uses them only to send on your behalf.",
     "lastTest": "Last test: {date} — {status}",
     "tab": {
-      "whatsapp": "WhatsApp",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "whatsapp": "WhatsApp",
       "smtp": "SMTP (email)",
       "telegram": "Telegram"
     },
     "whatsapp": {
-      "title": "WhatsApp",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "WhatsApp",
       "description": "Each employee receives invitations via WhatsApp if this channel is configured for them. The number is a work phone; HR admin scans the QR.",
       "loadError": "Could not get wa-gateway status: {error}",
       "alreadyConnected": "WhatsApp is already connected",
@@ -1793,7 +2903,17 @@
       "connectedTo": "Connected to {phone}"
     },
     "smtp": {
-      "title": "SMTP (email)",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "SMTP (email)",
       "description": "Used for email notifications. Server is yours (Yandex, Gmail, corporate, transactional provider).",
       "configured": "Configured",
       "host": "SMTP host",
@@ -1810,7 +2930,17 @@
       "testing": "Sending..."
     },
     "telegram": {
-      "title": "Telegram",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Telegram",
       "description": "Each employee with a linked telegram_id receives invitations via Telegram.",
       "configured": "Configured",
       "botToken": "Bot Token",
@@ -1827,7 +2957,17 @@
     }
   },
   "staffPage": {
-      "title": "Employees",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Employees",
       "importTitle": "Import employees",
       "backToEmployees": "Back to employees",
       "accessDenied": "This section is unavailable",
@@ -1853,7 +2993,17 @@
     "structureEmptyHint": "Use the Import tab to upload employees from Excel/CSV."
   },
   "trainingRulesPage": {
-    "title": "Training rules",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Training rules",
     "loading": "Loading…",
     "subtitle": "Set required courses for the organization and its departments.",
     "scopeLabel": "Rule scope",
@@ -1890,7 +3040,17 @@
     "openPosition": "Open position card"
   },
   "trainingProceduresPage": {
-    "title": "Training confirmation",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Training confirmation",
     "navLabel": "Training confirmation",
     "subtitle": "Configure how the organization records employee acknowledgement, internal knowledge checks and a separate work-admission decision.",
     "evidenceBoundary": "Configuring a procedure does not confirm that the action has occurred. OTP confirms entry of a one-time code and is not a digital signature. Commission composition and decision rules are configured in advance; the actual attestation or separate admission decision is recorded in its dedicated workflow. A test result is not, by itself, an admission decision.",
@@ -1944,7 +3104,17 @@
       "retentionPeriods": { "365": "1 year", "1095": "3 years", "1825": "5 years", "3650": "10 years", "7300": "20 years" }
   },
   "trainingRetentionPage": {
-    "title": "Result retention periods",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Result retention periods",
     "navLabel": "Result retention periods",
     "subtitle": "See how long the organization retains training, knowledge-check and confirmation results.",
     "readOnlyNotice": "This section is read-only. Retention policies are approved centrally; policy changes and evidence deletion are unavailable from the methodologist workspace.",
@@ -1960,7 +3130,17 @@
     "accessDenied": "Evidence retention is unavailable"
   },
   "trainingLog": {
-    "openActions": {"title": "Actions in progress", "owner": "Owner", "unknownOwner": "Unspecified", "error": "Could not load open actions.", "empty": "There are no open actions for this assignment."},
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "openActions": {"title": "Actions in progress", "owner": "Owner", "unknownOwner": "Unspecified", "error": "Could not load open actions.", "empty": "There are no open actions for this assignment."},
     "completedActions": {"title": "Action history", "closedOn": "Completed on {date}", "cancelledOn": "Cancelled on {date}", "empty": "This assignment has no completed or cancelled actions yet.", "error": "Could not load action history.", "more": "Show more"},
     "recordsLabel": "Training records",
     "history": {"include": "Include historical assignments", "cancelled": "Cancelled history", "superseded": "Superseded history"},
@@ -1971,16 +3151,56 @@
     "selectedAssignment": "Showing the specific assignment selected from the learning overview.",
     "forbidden": "Training log is available to admins and methodologists only.",
     "filters": {
-      "title": "Filters",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Filters",
       "reset": "Reset"
     },
     "filter": {
-      "search": {
-        "label": "Search",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "search": {
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "label": "Search",
         "placeholder": "Name, email or personnel number"
       },
       "status": {
-        "label": "Status",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "label": "Status",
         "all": "All statuses",
         "assigned": "Assigned",
         "inProgress": "In progress",
@@ -1988,7 +3208,17 @@
         "overdue": "Overdue"
       },
       "delivery": {
-        "label": "Course type",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "label": "Course type",
         "all": "All types",
         "native": "Native",
         "scorm": "SCORM 1.2"
@@ -1997,11 +3227,31 @@
       "dateTo": "Date to"
     },
     "summary": {
-      "total": "Total rows: {count}",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "total": "Total rows: {count}",
       "showing": "Showing {from}–{to}"
     },
     "table": {
-      "fullName": "Employee",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "fullName": "Employee",
       "personnelNumber": "Personnel #",
       "department": "Department",
       "position": "Position",
@@ -2018,7 +3268,17 @@
       "actions": "Actions"
     },
     "badge": {
-      "native": "Native",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "native": "Native",
       "scorm": "SCORM",
       "completed": "Completed",
       "assigned": "Assigned",
@@ -2033,11 +3293,31 @@
       "certificateRevoked": "Revoked"
     },
     "export": {
-      "csv": "Download CSV",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "csv": "Download CSV",
       "success": "Export started"
     },
     "evidence": {
-      "pending": "Documentary confirmation pending",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "pending": "Documentary confirmation pending",
       "confirmed": "Confirmed",
       "incomplete": "Package not ready",
       "revoked": "Revoked",
@@ -2056,7 +3336,17 @@
       "clearSelection": "Clear selection",
       "shareButton": "Share via restricted link",
       "share": {
-        "title": "Share evidence package",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "title": "Share evidence package",
         "description": "Create a restricted link to a fixed package. The link is not an electronic signature and does not publish the package openly.",
         "selectedRecords": "Selected records: {count}. The package will be generated once and fixed for this link.",
         "format": "Package format",
@@ -2075,21 +3365,51 @@
         "copied": "Copied",
         "revoke": "Revoke link",
         "errors": {
-          "invalidDownloads": "Enter between 1 and 100 downloads.",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },          "invalidDownloads": "Enter between 1 and 100 downloads.",
           "invalidExpiry": "Enter a future link expiry date.",
           "create": "Could not create the restricted link.",
           "copy": "Could not copy the link.",
           "revoke": "Could not revoke the link."
         },
         "toasts": {
-          "created": "Restricted link created.",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },          "created": "Restricted link created.",
           "copied": "Link copied.",
           "revoked": "Link revoked."
         }
       }
     },
     "errors": {
-      "loadFailed": "Failed to load training log",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "loadFailed": "Failed to load training log",
       "exportFailed": "Failed to export CSV"
     },
     "empty": "No rows match the selected filters",
@@ -2097,7 +3417,17 @@
     "emptyHint": "Records appear after courses are assigned to employees."
   },
   "evidenceConfirmation": {
-    "pdfDescription": "Download your individual completion record. You can print it, sign it by hand and return it to the head office.",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "pdfDescription": "Download your individual completion record. You can print it, sign it by hand and return it to the head office.",
     "downloadingPdf": "Preparing PDF…",
     "downloadPdf": "Download completion record",
     "downloadFailed": "Could not download the completion record.",
@@ -2143,15 +3473,45 @@
     "errors": { "load": "Could not load result details", "request": "Could not send the code", "verify": "Could not confirm the action" }
   },
   "kiosk": {
-    "printSheet": {
-      "sharedKiosk": "Shared kiosk",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "printSheet": {
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "sharedKiosk": "Shared kiosk",
       "scanHint": "Scan the QR code and enter your personnel number",
       "closeHint": "Close the tab after completing the course.",
       "print": "Print"
     }
   },
   "invitations": {
-    "navLabel": "Invitations",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "navLabel": "Invitations",
     "title": "Employee invitations",
     "subtitle": "Create an invite link for a learner and send it through your usual work channel.",
     "createTitle": "New invitation",
@@ -2186,7 +3546,17 @@
     "status": { "pending": "Pending", "accepted": "Accepted", "expired": "Expired", "revoked": "Revoked", "superseded": "Replaced" }
   },
   "onboarding": {
-    "title": "Get your LMS ready",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "title": "Get your LMS ready",
     "subtitle": "Walk through these steps — each one helps employees get value from the LMS faster.",
     "adminTitle": "Organization setup",
     "adminSubtitle": "Add a methodologist who will manage the learning workflow.",
@@ -2203,7 +3573,17 @@
     "basisStartHint": "Choose a template and adapt it to the organisation before publishing."
   },
   "trialStatus": {
-    "active": "Trial active",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "active": "Trial active",
     "nearingExpiry": "Trial ending soon",
     "expired": "Trial ended",
     "expiredHint": "Contact support to continue using the platform.",
@@ -2213,7 +3593,17 @@
     "contact": "Contact support"
   },
   "support": {
-    "open": "Support",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "open": "Support",
     "title": "Contact support",
     "description": "Describe the problem — we will receive your workspace details and the page where it occurred.",
     "category": "Category",
@@ -2234,27 +3624,97 @@
     "defaultEmailSubject": "Kamilya LMS problem"
   },
   "publicUi": {
-    "languageSwitcher": { "label": "Select interface language" },
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "languageSwitcher": { "label": "Select interface language" },
     "login": {
-      "title": "Sign in to Kamilya LMS", "method": "Sign-in method", "codeExpired": "Code expired", "tooManyRequests": "Too many requests. Wait a minute or refresh the page.", "workEmailRequired": "Enter your work email.", "codeSentTitle": "Code sent", "codeSentDescription": "If the email is registered, the message will arrive within a minute.", "sendCodeError": "Could not send the code.", "signInErrorTitle": "Sign-in error", "sixDigitCode": "Enter the six-digit code from the email.", "invalidCode": "The code is incorrect or has expired.", "generateCodeError": "Could not generate a code.", "workEmail": "Work email", "sending": "Sending...", "getCode": "Get code", "codeFromEmail": "Code from email", "sentTo": "We sent a code to {email}. Valid for: {time}.", "checking": "Checking...", "signIn": "Sign in", "changeEmail": "Change email", "generating": "Generating...", "getTelegramCode": "Get Telegram code", "yourCode": "Your sign-in code:", "codeAria": "Code: {code}", "copied": "Copied", "copyCode": "Copy code", "codeValid": "Code valid for:", "openBot": "Open bot", "newCode": "Get a new code", "registerCompany": "Register a company", "tryDemo": "Try the demo"
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "title": "Sign in to Kamilya LMS", "method": "Sign-in method", "codeExpired": "Code expired", "tooManyRequests": "Too many requests. Wait a minute or refresh the page.", "workEmailRequired": "Enter your work email.", "codeSentTitle": "Code sent", "codeSentDescription": "If the email is registered, the message will arrive within a minute.", "sendCodeError": "Could not send the code.", "signInErrorTitle": "Sign-in error", "sixDigitCode": "Enter the six-digit code from the email.", "invalidCode": "The code is incorrect or has expired.", "generateCodeError": "Could not generate a code.", "workEmail": "Work email", "sending": "Sending...", "getCode": "Get code", "codeFromEmail": "Code from email", "sentTo": "We sent a code to {email}. Valid for: {time}.", "checking": "Checking...", "signIn": "Sign in", "changeEmail": "Change email", "generating": "Generating...", "getTelegramCode": "Get Telegram code", "yourCode": "Your sign-in code:", "codeAria": "Code: {code}", "copied": "Copied", "copyCode": "Copy code", "codeValid": "Code valid for:", "openBot": "Open bot", "newCode": "Get a new code", "registerCompany": "Register a company", "tryDemo": "Try the demo"
     },
     "superadminLogin": {
-      "error": "Sign-in error", "title": "Platform operator", "subtitle": "Kamilya LMS superadmin sign-in", "password": "Password", "signingIn": "Signing in…", "submit": "Sign in as superadmin", "notice": "This sign-in is only for an authorised platform operator.", "tenantLogin": "Standard sign-in for tenant users", "back": "Back"
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "error": "Sign-in error", "title": "Platform operator", "subtitle": "Kamilya LMS superadmin sign-in", "password": "Password", "signingIn": "Signing in…", "submit": "Sign in as superadmin", "notice": "This sign-in is only for an authorised platform operator.", "tenantLogin": "Standard sign-in for tenant users", "back": "Back"
     },
     "registration": {
-      "intent": { "tryLabel": "Try", "tryHint": "14 days and free generation", "demoLabel": "Demo", "demoHint": "Show the workflow to your team", "buyLabel": "Buy", "buyHint": "Send a request to a manager" },
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "intent": { "tryLabel": "Try", "tryHint": "14 days and free generation", "demoLabel": "Demo", "demoHint": "Show the workflow to your team", "buyLabel": "Buy", "buyHint": "Send a request to a manager" },
       "validEmail": "Enter a valid email address.", "codeSent": "Code sent", "codeSentDescription": "Enter the six-digit code from the email. It is valid for 5 minutes.", "sendCodeError": "Could not send the code", "requiredFields": "Complete the required fields and confirm your email with the six-digit code.", "trialCreated": "Trial created", "trialCreatedDescription": "{tenant}: one standard AI course and one job-description course are available free of charge.", "registrationError": "Registration error", "genericError": "Could not create the trial. Check the form and try again.", "trialBadge": "14-day trial", "heroTitle": "Create a Kamilya LMS workspace for your company", "heroDescription": "The first user receives the methodologist and administrator roles. After registration, the methodologist workspace opens so you can prepare one standard AI course and one job-description course, then switch to administration.", "generationTitle": "2 AI generations", "generationDescription": "One standard course and one job-description course.", "learnersTitle": "Up to 10 learners", "learnersDescription": "Enough to evaluate the complete learning workflow.", "workspaceTitle": "Dedicated workspace", "workspaceDescription": "Your own company, administrator, structure, employees, and learning data.", "formTitle": "Company registration", "formDescription": "Access opens after email confirmation.", "company": "Company", "companyPlaceholder": "Kamilya Foods LLP", "contact": "Contact person", "contactPlaceholder": "Kamilla Akhmetova", "sending": "Sending...", "resendCode": "Send code again", "getCode": "Get code", "emailHelp": "The workspace is created only after this address is confirmed. No password is required: future sign-ins can use a one-time email code.", "code": "Code from email", "codeHelp": "The code is valid for 5 minutes and only for registering this email.", "phone": "Phone", "companySize": "Company size", "notSelected": "Not selected", "billingId": "Business or personal ID", "optional": "Optional", "goal": "Goal", "comment": "Comment", "commentPlaceholder": "For example: we want to test training for the sales team", "confirmations": "Confirmations", "privacyBefore": "I consent to personal-data processing under the", "privacyLink": "Privacy Notice", "privacyAfter": ".", "termsBefore": "On behalf of the organisation, I have read and accept the", "termsLink": "Website and Trial Access Terms", "termsAfter": ".", "legalLanguageNotice": "The legal documents for this consent are provided in Russian; consent is recorded against the Russian version dated 10 August 2026.", "creating": "Creating trial...", "submit": "Confirm email and create trial", "existingAccess": "Already have access", "sharedDemo": "Shared demo workspace without registration"
     },
     "invite": {
-      "reasons": { "invitationNotFound": "Invitation not found. Check the link or ask your methodologist to send a new one.", "alreadyAccepted": "This invitation has already been accepted. Sign in using the code sent by email.", "superseded": "This invitation was replaced. Use the most recent link you received.", "revoked": "This invitation was revoked. Contact your organisation's methodologist.", "expired": "This invitation has expired. Ask your methodologist to create a new one." },
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "reasons": { "invitationNotFound": "Invitation not found. Check the link or ask your methodologist to send a new one.", "alreadyAccepted": "This invitation has already been accepted. Sign in using the code sent by email.", "superseded": "This invitation was replaced. Use the most recent link you received.", "revoked": "This invitation was revoked. Contact your organisation's methodologist.", "expired": "This invitation has expired. Ask your methodologist to create a new one." },
       "sendCodeError": "Could not send the code. Try again later.", "sixDigitCode": "Enter the six-digit code from the email.", "invalidCode": "The code is incorrect or has expired.", "incompleteTitle": "Incomplete link", "incompleteMessage": "Open the complete link from the invitation. It must include a protected access token.", "unavailableTitle": "Invitation unavailable", "contactMethodologist": "Contact your organisation's methodologist.", "title": "You have been invited to training", "subtitle": "Check your details and confirm access using the code sent to your work email.", "details": "Invitation details", "organization": "Organisation", "employee": "Employee", "confirmationEmail": "Confirmation email", "assignedTraining": "Assigned training", "sending": "Sending code...", "getCode": "Get code", "code": "Code from email", "codeHelp": "The code is valid for 5 minutes and confirms access to the specified email.", "checking": "Checking...", "confirm": "Confirm and start training", "resendIn": "Send again in {seconds}s", "resend": "Send code again", "identityProblem": "The details or email are incorrect", "identityHelp": "Do not continue activation. Ask the methodologist to correct the employee record and create a new invitation.", "expires": "Invitation valid until {date}", "loading": "Loading", "goToLogin": "Go to sign in"
     },
     "assignmentAccess": { "invalid": "The link or PIN is invalid. Check the details or request a new link from your methodologist.", "title": "Access assigned training", "subtitle": "Enter the six-digit PIN provided with the link.", "checking": "Checking...", "open": "Open training" },
     "legal": { "operator": "Document. KZ LLP · BIN 080340022947 · 152L Radostovets Street, Bostandyk District, Almaty 050060, Kazakhstan", "privacy": "Privacy Notice", "terms": "Website and Trial Access Terms", "kazakhVersion": "Kazakh", "russianVersion": "Russian", "documentLanguage": "Document language: {language}", "russian": "Russian", "kazakh": "Kazakh" }
   },
   "authenticatedUi": {
-    "staffWorkspaceSearch": {
-      "employeeCard": "Employee record",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "staffWorkspaceSearch": {
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "employeeCard": "Employee record",
       "backToEmployees": "Back to employees",
       "backToEmployee": "Return to employee record",
       "showInStructure": "Show in organization",
@@ -2313,13 +3773,43 @@
       "actionsColumn": "Actions"
     },
     "editorPreview": {
-      "aria": "Lesson content preview",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "aria": "Lesson content preview",
       "label": "Employee preview",
       "empty": "Enter lesson content to see the preview."
     },
     "adminStaff": {
-      "actions": {
-        "add": "Add",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "actions": {
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "add": "Add",
         "archive": "Archive",
         "assign": "Assign",
         "cancel": "Cancel",
@@ -2333,7 +3823,17 @@
         "saving": "Saving…"
       },
       "employee": {
-        "cancelTermination": "Do not terminate",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "cancelTermination": "Do not terminate",
         "closingAccess": "Closing access…",
         "confirmTermination": "Confirm termination",
         "description": "Changes do not affect the position, assigned courses, or training history. Termination closes access but does not delete history.",
@@ -2358,7 +3858,17 @@
         "updateError": "Could not update the employee"
       },
       "fields": {
-        "branch": "Branch",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "branch": "Branch",
         "department": "Department",
         "departmentRequired": "Department *",
         "firstName": "First name",
@@ -2374,7 +3884,17 @@
         "positionRequired": "Position *"
       },
       "import": {
-        "ambiguousRow": "Ambiguous row",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "ambiguousRow": "Ambiguous row",
         "analyzed": "File analyzed. Nothing has been changed yet.",
         "actionCreate": "Create",
         "actionUpdate": "Update",
@@ -2461,7 +3981,17 @@
         "sourceEvidence": "Source evidence",
         "startAnalysis": "Analyze file",
         "steps": {
-          "approval": "Approval",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },          "approval": "Approval",
           "done": "Done",
           "file": "File",
           "mapping": "Mapping",
@@ -2471,7 +4001,17 @@
         "title": "Import from Excel or CSV"
       },
       "manual": {
-        "addEmployee": "+ Add employee",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "addEmployee": "+ Add employee",
         "createError": "Could not add the employee",
         "intro": "Employees can be imported from a file or added manually.",
         "newEmployee": "New employee",
@@ -2479,7 +4019,17 @@
         "required": "Fill in the personnel number, first name, last name, and position"
       },
       "structure": {
-        "addBranch": "+ Add branch",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "addBranch": "+ Add branch",
         "addDepartment": "+ Add department",
         "archiveConfirm": "Archive “{name}”? A unit with active departments or positions cannot be archived.",
         "archived": "Unit archived",
@@ -2539,7 +4089,17 @@
       }
     },
     "positions": {
-      "activeTemplate": "Active template",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },      "activeTemplate": "Active template",
       "addOption": "Add option",
       "addQuestion": "Add question",
       "aiIssues": "AI notes: {count}",
@@ -2678,7 +4238,17 @@
       "sourceDepartment": "Department",
       "sourcePosition": "Position",
       "status": {
-        "archived": "Archived",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "archived": "Archived",
         "draft": "Draft",
         "failed": "Failed",
         "partial": "Partially ready",
@@ -2688,7 +4258,17 @@
       },
       "subtitle": "Position registry. Open a card to configure the profile, job description, competencies, and mandatory training.",
       "tabs": {
-        "competencies": "Competencies",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },        "competencies": "Competencies",
         "history": "Version history",
         "instruction": "Job description",
         "profile": "Profile",
@@ -2718,7 +4298,17 @@
     "quizUi": { "mcq": "One correct answer", "multiple": "Multiple correct answers", "trueFalse": "True / false", "matching": "Matching", "createFailed": "Could not create test", "aiFailed": "AI generation failed", "selectLesson": "Select a lesson first", "created": "Test created: added {added} of {total}", "saveFailed": "Could not save", "minChoices": "Add at least two answer choices", "correctChoice": "Mark the correct answer", "questionUpdated": "Question updated", "questionAdded": "Question added", "saveQuestionFailed": "Could not save question", "deleteQuestionFailed": "Could not delete question", "deleteQuizFailed": "Could not delete test", "timeInvalid": "Time must be a positive number of minutes or empty", "settingsSaved": "Test settings saved", "approved": "Test approved for publishing and training", "approveFailed": "Could not approve test", "title": "Tests and questions", "description": "Create and edit tests. Select a lesson, add questions manually, or generate a draft from lesson content with AI.", "selectCourse": "Select a course", "selectModule": "Select a module", "selectLesson": "Select a lesson", "hasTest": " (test already exists)", "attemptLimit": "Attempt limit", "generateDraft": "Or generate a draft with AI", "difficulty": "Difficulty", "easy": "Easy (onboarding)", "medium": "Medium", "hard": "Hard (senior)", "preferences": "Preferences (optional)", "generate": "Generate draft", "generating": "Generating draft…", "draftReady": "Draft ready", "draftHint": "Scroll down to review and save.", "draftLabel": "AI draft:", "draftInstruction": "Select a lesson above — AI will read its content and suggest questions. Generation is unavailable without a selected lesson.", "reviewBeforeSave": "AI draft — review before saving", "reject": "Reject", "tests": "Tests", "loading": "Loading…", "empty": "No tests yet. Click Create test above.", "approveAfterReview": "Approve after review", "settings": "Test settings", "editSettings": "Edit settings", "minutes": "min", "attempts": "Attempts", "deleteTitle": "Delete test", "deleteDescription": "This will permanently delete the test and all its questions.", "deleteTest": "Delete test", "questions": "Questions", "question": "question", "noLesson": "No lesson linked", "aiWarning": "This test was created by AI or needs review after the lesson changed. Compare every correct answer with the material, ensure incorrect choices are plausible and similar in length, and confirm there is only one correct answer. Then explicitly approve the test.", "editQuestion": "Edit question", "newQuestion": "New question", "questionDescription": "Formulate the question, set the points, and mark the correct answers.", "questionText": "Question text", "questionType": "Question type", "singleOption": "One correct option", "multipleOptions": "Multiple correct options", "matchingUnavailable": "Matching (editor unavailable yet)", "points": "Points for a correct answer", "explanation": "Explanation after answer", "answerChoices": "Answer choices", "selectAll": "Mark all correct options.", "selectOne": "Mark one correct option.", "addChoice": "Add option", "markChoice": "Mark option {index} correct", "choicePlaceholder": "Option {index}…", "removeChoice": "Remove option {index}", "course": "Course", "module": "Module", "lesson": "Lesson", "minutesShort": "min", "guidancePlaceholder": "For example: add more practical scenarios", "secondsShort": "{seconds} sec", "generatedIn": "generated in {seconds} sec", "reviewWarning": "Review the questions and answers before saving.", "timeLimitHint": "Leave empty for no time limit", "loadOrCreate": "Load an existing test or create a new one", "questionPlaceholder": "Enter the question text…", "explanationPlaceholder": "Explanation shown to the learner after answering…", "assistantDisabled": "Save the question, explanation, or choices before generating a suggestion.", "assistantAvailable": "The assistant is available for saved questions with one correct answer and stable answer choices." }
   },
   "courseAssignments": {
-    "deadlineOptions": {"title":"Additional deadline settings","validity":"Link valid for {days} days","window":"{minutes} min. to complete","noWindow":"No completion time limit"},
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "deadlineOptions": {"title":"Additional deadline settings","validity":"Link valid for {days} days","window":"{minutes} min. to complete","noWindow":"No completion time limit"},
     "emptyEnrollments": "This course has no assignments yet. Select employees to assign the training.",
     "repeat": {"action": "Assign again", "reason": "Reason for repeating (required)", "historyPreserved": "A new assignment will be created. Previous progress and results remain in history.", "confirm": "Create repeat assignment", "success": "New assignment created; prior history preserved.", "failed": "Could not create repeat assignment"},
     "title": "Course assignments and access",
@@ -2741,7 +4331,17 @@
 "ui": {"focusedEnrollment": "Showing the selected assignment. Operations run separately from the plan.", "showAllEnrollments": "Show all assignments","activationTitle": "Account activation link", "activationDescription": "This is separate from course assignment. The course assignment has already been saved.", "copyLink": "Copy link", "personalAccessTitle": "Employee personal access", "pinNotice": "The PIN is shown only now; send it separately from the link.", "copyPin": "Copy PIN", "expiresAt": "Valid until", "completionWindow": " After the first sign-in, {minutes} minutes are available for completion.", "searchCourse": "Find a course…", "courseLabel": "Course to assign", "noCourses": "Nothing found. Try a shorter query.", "ofTotal": "of {total}", "statusFilter": "Status filter", "searchEmployee": "Search employees", "noFilteredEnrollments": "No records match the filter", "source": "Source", "access": "Access", "notification": "Notification", "action": "Action", "missingUser": "employee not found", "reissueAccess": "Reissue access", "createAccess": "Create access", "getLink": "Get link", "activeUntil": "Active until", "resend": "Resend", "notRequired": "Not required", "learners": "Learners", "assignCount": "Assign ({count})", "deliveryLegend": "How the employee will receive access", "email": "Email", "emailHint": "Send an invitation or notification to the HR email address.", "personalLink": "Personal link and PIN", "personalLinkHint": "Works on a phone and does not require a standard sign-in or an email address.", "completionWindowLabel": "Completion time after first sign-in, minutes", "unlimited": "No limit", "completionWindowHint": "The timer starts when the employee opens the assignment for the first time.", "linkValidityLabel": "Link validity, days", "linkValidityHint": "This is the sign-in period for the link, not the course-completion time.", "dueDateLabel": "Complete by (optional)", "dueDateAria": "Complete by", "dueDateHint": "The absolute deadline applies together with the timer after first sign-in.", "singleEmployeeHint": "Select one employee for a personal link: the PIN is shown only once.", "availableCount": "Available: {available} of {total}", "selectCourseHint": "Select a course on the left first", "searchLearner": "Find a learner by name, email, or personnel number…", "allAlreadyAssigned": "All employees are already enrolled or do not match the filter", "selectCourseToList": "Select a course on the left to see the list", "emailMissing": "Email not provided", "accessLinkAfterAssignment": "An access link will be created after assignment", "personalLinkRequired": "Choose a personal link and PIN for this employee", "recurringTitle": "Recurring training", "recurringDescription": "For published non-SCORM courses. Each repeat assignment has its own deadline and result.", "course": "Course", "selectCourse": "Select a course", "learner": "Learner", "selectLearner": "Select a learner", "cadence": "Frequency, days", "dueDays": "Completion period, days", "saveDraft": "Save draft", "recurringHint": "You may select an employee who has already completed this course; the draft does not change the current assignment.", "noRules": "No rules yet.", "learningProgram": "Learning program", "learningCourse": "Training course", "learnerFallback": "Learner", "notScheduled": "not scheduled", "recurrenceSummary": "Every {cadence} days, due in {due} days · Next run: {next}", "occurrenceSummary": "Latest period: {status}. Due: {due}.", "completedSummary": "Completed: {completed}.", "draft": "Draft", "active": "Active", "stopped": "Stopped", "stop": "Stop", "start": "Start", "reminderTitle": "Deadline reminder", "reminderDescription": "This is a rule setting. It does not confirm email delivery or enable delivery globally. A new deadline applies only to future periods; past periods are not re-added. After disabling it, new reminders will no longer be eligible for delivery; a request already accepted by the service may not be cancelled.", "enableReminder": "Enable reminder", "daysBeforeDue": "Days before deadline", "daysBeforeDueForRule": "Days before deadline for rule {id}", "saveReminder": "Save reminder", "saving": "Saving…", "saved": "Saved", "unsaved": "Unsaved changes", "showReminderStatuses": "Show reminder statuses", "loadingReminderStatuses": "Loading statuses…", "reminderHistoryError": "Could not load reminder statuses. Try again.", "noReminderStatuses": "No reminder statuses yet.", "reminderStatusesForRule": "Reminder statuses for rule {id}", "reminderStatusSummary": "{status} · attempts: {attempts} · scheduled: {scheduled}", "sentSummary": "sent: {sent}", "reasonSummary": "reason: {reason}"}
   },
   "courseApproval": {
-    "statusPending": "Pending", "statusApproved": "Approved", "statusChangesRequested": "Changes requested", "statusSuperseded": "Superseded", "statusQueued": "Queued", "statusAccepted": "Accepted", "statusDelivered": "Delivered", "statusFailed": "Delivery failed", "statusTerminal": "Permanent delivery failure", "statusIssued": "Issued", "statusOpened": "Opened", "statusPinVerified": "PIN verified", "statusActive": "Active", "statusExpired": "Expired", "statusRevoked": "Revoked", "statusNotStarted": "Not started", "statusInProgress": "In progress", "statusCompleted": "Completed", "statusDecisionPending": "Decision pending", "statusUnset": "Not set", "statusScheduled": "Scheduled", "statusDue": "Due", "statusOverdue": "Overdue", "statusClosed": "Closed",
+  "proctoringPlayer": {
+    "title": "Recording review",
+    "front": "Computer",
+    "side": "Phone",
+    "gap": "Recording gap",
+    "collecting": "Recording is still being assembled",
+    "events": "Events",
+    "jump": "Jump to moment",
+    "noEvents": "No markers",
+    "syncWarning": "Track timing is approximate"
+  },    "statusPending": "Pending", "statusApproved": "Approved", "statusChangesRequested": "Changes requested", "statusSuperseded": "Superseded", "statusQueued": "Queued", "statusAccepted": "Accepted", "statusDelivered": "Delivered", "statusFailed": "Delivery failed", "statusTerminal": "Permanent delivery failure", "statusIssued": "Issued", "statusOpened": "Opened", "statusPinVerified": "PIN verified", "statusActive": "Active", "statusExpired": "Expired", "statusRevoked": "Revoked", "statusNotStarted": "Not started", "statusInProgress": "In progress", "statusCompleted": "Completed", "statusDecisionPending": "Decision pending", "statusUnset": "Not set", "statusScheduled": "Scheduled", "statusDue": "Due", "statusOverdue": "Overdue", "statusClosed": "Closed",
     "decisionSubmittedTitle": "Decision saved",
     "decisionSubmittedDescription": "The review is complete. You can close this window; the link does not need to be reopened.",
     "publishRequiresApproval": "Separate approval is enabled for this course. Open Course approval and obtain a reviewer decision. If approval is not required, turn off the setting there.",
