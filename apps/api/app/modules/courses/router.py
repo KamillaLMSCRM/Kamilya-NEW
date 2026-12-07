@@ -1466,6 +1466,7 @@ async def _complete_course_for_user(db: AsyncSession, course_id: UUID, user: Use
     )
     from app.modules.enrollments.context import current_enrollment
     from app.modules.lessons.models import Lesson, Module
+    from app.modules.proctoring.models import ProctoringAttemptOutcome
     from app.modules.quizzes.models import Question, Quiz, QuizAttempt
 
     assignment_enrollment_id = getattr(user, "assignment_access_enrollment_id", None)
@@ -1596,6 +1597,11 @@ async def _complete_course_for_user(db: AsyncSession, course_id: UUID, user: Use
                 QuizAttempt.tenant_id == user.tenant_id,
                 QuizAttempt.passed.is_(True),
                 QuizAttempt.enrollment_id == (enrollment.id if enrollment else None),
+                ~select(ProctoringAttemptOutcome.quiz_attempt_id).where(
+                    ProctoringAttemptOutcome.quiz_attempt_id == QuizAttempt.id,
+                    ProctoringAttemptOutcome.tenant_id == QuizAttempt.tenant_id,
+                    ProctoringAttemptOutcome.status != "confirmed",
+                ).exists(),
             )
         )
         or 0

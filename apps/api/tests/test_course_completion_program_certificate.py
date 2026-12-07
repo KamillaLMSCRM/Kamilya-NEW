@@ -102,3 +102,27 @@ async def test_completion_with_empty_program_transitions_does_not_issue_program_
     issue_program.assert_not_awaited()
     assert response["certificate_id"] == str(certificate.id)
     assert response["certificate_number"] == certificate.certificate_number
+
+
+@pytest.mark.asyncio
+async def test_course_certificate_requires_recognized_quiz_result():
+    from fastapi import HTTPException
+    from sqlalchemy.dialects import postgresql
+
+    from app.modules.courses.router import _complete_course_for_user
+
+    _, user, course_id, release, course, enrollment, certificate, evidence = _context()
+    db = _db(course, release)
+    db.scalar.side_effect = [1, 1, 1, 0]
+
+    with ExitStack() as stack:
+        mocks = [stack.enter_context(patcher) for patcher in _completion_patches(enrollment, certificate, evidence, [])]
+        with pytest.raises(HTTPException) as blocked:
+            await _complete_course_for_user(db, course_id, user)
+
+    assert blocked.value.detail["reason"] == "quizzes_incomplete"
+    query = db.scalar.await_args.args[0].compile(dialect=postgresql.dialect())
+    assert "proctoring_attempt_outcomes.quiz_attempt_id = quiz_attempts.id" in str(query)
+    assert "proctoring_attempt_outcomes.tenant_id = quiz_attempts.tenant_id" in str(query)
+    assert "confirmed" in query.params.values()
+    mocks[4].assert_not_awaited()
