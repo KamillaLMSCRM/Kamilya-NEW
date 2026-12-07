@@ -25,6 +25,24 @@ def test_technical_failure_opens_a_retake() -> None:
     assert service.review_target_state("technical_failure") == "technical_failure"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("decision", ["technical_failure", "rejected"])
+async def test_review_requires_a_reason_if_the_attempt_is_not_confirmed(monkeypatch, decision) -> None:
+    from app.modules.media import router as media_router
+
+    session = SimpleNamespace(id=uuid4(), quiz_attempt_id=uuid4())
+    monkeypatch.setattr(media_router, "load_review_session", AsyncMock(return_value=session))
+    db = AsyncMock()
+    user = SimpleNamespace(id=uuid4(), tenant_id=uuid4(), role="methodologist")
+
+    with pytest.raises(HTTPException) as failure:
+        await review_session(session.id, ReviewIn(decision=decision, reason="   "), db, user)
+
+    assert failure.value.status_code == 400
+    assert failure.value.detail == "proctoring_review_reason_required"
+    db.flush.assert_not_awaited()
+
+
 def test_unknown_decision_is_rejected_early() -> None:
     with pytest.raises(service.MediaError) as error:
         service.review_target_state("approved")

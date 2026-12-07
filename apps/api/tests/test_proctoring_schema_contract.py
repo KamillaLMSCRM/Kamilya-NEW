@@ -9,10 +9,18 @@ revision chain stays linear.
 import re
 from pathlib import Path
 
+from app.modules.proctoring.models import ProctoringSession
+from app.modules.proctoring.states import SessionState
+
 MIGRATIONS = Path(__file__).parents[1] / "alembic" / "versions"
 
 CORE = MIGRATIONS / "0200_proctoring_core.py"
 REVIEW = MIGRATIONS / "0201_proctoring_review_and_quota.py"
+
+
+def test_session_state_column_fits_every_state() -> None:
+    state_type = ProctoringSession.__table__.c.state.type
+    assert max(len(state.value) for state in SessionState) <= state_type.length
 
 PROCTORING_TABLES = {
     "proctoring_policies",

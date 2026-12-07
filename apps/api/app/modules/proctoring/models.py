@@ -183,7 +183,7 @@ class ProctoringSession(Base):
         UUID(as_uuid=True), ForeignKey("quiz_attempts.id", ondelete="RESTRICT"), nullable=True
     )
     state: Mapped[str] = mapped_column(
-        String(16), nullable=False, server_default=sa.text("'active'")
+        String(20), nullable=False, server_default=sa.text("'active'")
     )
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=sa.func.now()

@@ -831,6 +831,8 @@ async def review_session(
         session = await load_review_session(db, user, session_id, lock=True)
         if session.quiz_attempt_id is None:
             raise service.MediaError("proctoring_attempt_not_submitted", status_code=409)
+        if payload.decision != "confirmed" and len((payload.reason or "").strip()) < 3:
+            raise service.MediaError("proctoring_review_reason_required", status_code=400)
         prior = await db.scalar(
             select(ProctoringReview)
             .where(

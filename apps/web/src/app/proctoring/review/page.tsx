@@ -58,6 +58,7 @@ export default function ProctoringReviewPage() {
   const [tracks, setTracks] = useState<PlaybackTrack[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
   const currentQuizId = queue.find((item) => item.session_id === selected)?.quiz_id ?? null;
 
   const fetcher = useCallback<typeof fetch>(
@@ -122,11 +123,13 @@ export default function ProctoringReviewPage() {
   }, [base, fetcher, selected, token]);
 
   const decide = async (decision: 'confirmed' | 'rejected' | 'technical_failure') => {
-    if (!selected) return;
+    const comment = reason.trim();
+    if (!selected || (decision !== 'confirmed' && comment.length < 3)) return;
     setBusy(true);
     setError(null);
     try {
-      await decideReview(fetcher, base, selected, decision);
+      await decideReview(fetcher, base, selected, decision, comment || undefined);
+      setReason('');
       setTracks([]);
       setSelected(null);
       await loadQueue();
@@ -154,7 +157,10 @@ export default function ProctoringReviewPage() {
               <li key={item.session_id}>
                 <button
                   type="button"
-                  onClick={() => setSelected(item.session_id)}
+                  onClick={() => {
+                    if (selected !== item.session_id) setReason('');
+                    setSelected(item.session_id);
+                  }}
                   aria-pressed={selected === item.session_id}
                   className={`w-full rounded-lg px-2 py-2 text-left text-sm ${
                     selected === item.session_id ? 'bg-muted font-medium' : 'hover:bg-muted/60'
@@ -182,17 +188,29 @@ export default function ProctoringReviewPage() {
                 </Link>
               ) : null}
             </div>
-            <ReviewPlayer tracks={tracks} />            <div className="flex flex-wrap gap-2">
+            <ReviewPlayer tracks={tracks} />
+            <label className="grid gap-1 text-sm">
+              <span>{t('proctoringReview.reason')}</span>
+              <textarea
+                className="min-h-20 rounded-lg border border-border bg-background p-2"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                maxLength={1000}
+                disabled={busy}
+              />
+              <span className="text-xs text-muted-foreground">{t('proctoringReview.reasonHint')}</span>
+            </label>
+            <div className="flex flex-wrap gap-2">
               <Button onClick={() => void decide('confirmed')} disabled={busy}>
                 {t('proctoringReview.confirm')}
               </Button>
-              <Button variant="outline" onClick={() => void decide('rejected')} disabled={busy}>
+              <Button variant="outline" onClick={() => void decide('rejected')} disabled={busy || reason.trim().length < 3}>
                 {t('proctoringReview.reject')}
               </Button>
               <Button
                 variant="outline"
                 onClick={() => void decide('technical_failure')}
-                disabled={busy}
+                disabled={busy || reason.trim().length < 3}
               >
                 {t('proctoringReview.technical')}
               </Button>
