@@ -1,0 +1,137 @@
+/**
+ * Media API client for proctoring capture.
+ *
+ * The browser uploads segments straight to object storage with the presigned
+ * URL; this client only asks for links, confirms what the server stored and
+ * reports technical events. Nothing here carries video bytes through the API.
+ */
+
+export type CameraRole = 'front' | 'side';
+
+export interface PresignedSegment {
+  index: number;
+  key: string;
+  url: string;
+}
+
+export interface PresignResponse {
+  segments: PresignedSegment[];
+  expires_in: number;
+}
+
+export interface ConfirmPayload {
+  role: CameraRole;
+  generation: number;
+  index: number;
+  size: number;
+  sha256: string;
+  capture_started_at: string;
+  duration_ms: number;
+  session_id?: string;
+  preparation_id?: string;
+}
+
+export interface ConfirmResponse {
+  accepted: boolean;
+  code: string | null;
+  gap: boolean;
+}
+
+export interface TechnicalEvent {
+  role?: CameraRole;
+  event_type: string;
+  source: 'server' | 'browser' | 'analyzer';
+  started_at: string;
+  ended_at?: string;
+  detector_version?: string;
+  payload?: Record<string, unknown>;
+}
+
+export interface MediaTarget {
+  session_id?: string;
+  preparation_id?: string;
+}
+
+export class MediaApiError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+  ) {
+    super(code);
+    this.name = 'MediaApiError';
+  }
+}
+
+type Fetcher = typeof fetch;
+
+async function call<T>(
+  fetcher: Fetcher,
+  base: string,
+  path: string,
+  body?: unknown,
+  init: RequestInit = {},
+): Promise<T> {
+  const response = await fetcher(`${base}${path}`, {
+    ...init,
+    method: init.method ?? 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init.headers ?? {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const detail = await response
+      .json()
+      .then((value: { detail?: unknown }) => (typeof value.detail === 'string' ? value.detail : ''))
+      .catch(() => '');
+    throw new MediaApiError(detail || `http_${response.status}`, response.status);
+  }
+  return (await response.json()) as T;
+}
+
+export function presignSegments(
+  fetcher: Fetcher,
+  base: string,
+  target: MediaTarget,
+  role: CameraRole,
+  generation: number,
+  indexes: number[],
+): Promise<PresignResponse> {
+  return call<PresignResponse>(fetcher, base, '/media/segments/presign', {
+    ...target,
+    role,
+    generation,
+    indexes,
+  });
+}
+
+export function confirmSegment(
+  fetcher: Fetcher,
+  base: string,
+  payload: ConfirmPayload,
+): Promise<ConfirmResponse> {
+  return call<ConfirmResponse>(fetcher, base, '/media/segments/confirm', payload);
+}
+
+export function reportEvent(
+  fetcher: Fetcher,
+  base: string,
+  target: MediaTarget,
+  event: TechnicalEvent,
+): Promise<{ accepted: boolean }> {
+  return call(fetcher, base, '/media/events', { ...target, ...event });
+}
+
+export function finalizeSession(
+  fetcher: Fetcher,
+  base: string,
+  sessionId: string,
+): Promise<{ state: string; upload_window_ends_at: string }> {
+  return call(fetcher, base, `/media/sessions/${sessionId}/finalize`, undefined);
+}
+
+/** Phone routes use the ticket in the path instead of an authenticated session. */
+export function ticketPath(ticket: string, suffix: string): string {
+  return `/media/t/${encodeURIComponent(ticket)}${suffix}`;
+}
