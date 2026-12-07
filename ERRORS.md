@@ -1064,7 +1064,7 @@
 
 # Error and Recurrence Prevention Log
 
-Current as of: 2026-12-04.
+Current as of: 2026-12-07.
 ## UX-DESIGN-001 - Workflow acceptance was mistaken for delivery of the requested production design
 
 - Date:2026-11-02; local visual follow-up, no deployment.
@@ -12001,6 +12001,8 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 ## PROCTORING-001 - A valid policy write could not return a policy
 
 - Date: 2026-12-07.
+- Symptom: the API could not save a recording policy and the review queue route was missing.
 - Cause: the policy insert omitted its required author, the response expression absorbed the next route decorator, and version allocation was not serialized per quiz.
 - Fix: require an owned quiz and an authorized role, lock the quiz during version allocation, record the author, and register the review queue as its own route.
 - Prevention: test the assembled HTTP surface and consecutive policy writes on PostgreSQL as `lms_app`. A router import alone does not prove that a route is registered or that an insert can commit.
+- Verification: the proctoring API tests exercised route registration and writes, and a disposable PostgreSQL DEV rehearsal created policy versions 1 and 2 as lms_app.
