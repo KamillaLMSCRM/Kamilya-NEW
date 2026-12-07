@@ -441,7 +441,8 @@ def upgrade() -> None:
         sa.Column("byte_size", sa.BigInteger, nullable=False),
         sa.Column("sha256", sa.String(64), nullable=False),
         sa.Column("state", sa.String(12), nullable=False, server_default=sa.text("'pending'")),
-        sa.Column("gap_started_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("capture_started_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("duration_ms", sa.Integer, nullable=False),
         sa.Column(
             "received_at",
             sa.DateTime(timezone=True),
@@ -455,6 +456,7 @@ def upgrade() -> None:
         sa.CheckConstraint("segment_index >= 0", name="ck_proctoring_segment_index"),
         sa.CheckConstraint("byte_size > 0", name="ck_proctoring_segment_size"),
         sa.CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="ck_proctoring_segment_checksum"),
+        sa.CheckConstraint("duration_ms BETWEEN 1 AND 60000", name="ck_proctoring_segment_duration"),
         sa.UniqueConstraint(
             "session_id",
             "role",
@@ -617,6 +619,7 @@ def install_segment_immutability(schema: str) -> None:
                 OR NEW.segment_index IS DISTINCT FROM OLD.segment_index
                 OR NEW.sha256 IS DISTINCT FROM OLD.sha256
                 OR NEW.byte_size IS DISTINCT FROM OLD.byte_size
+                OR NEW.duration_ms IS DISTINCT FROM OLD.duration_ms
             ) THEN
                 RAISE EXCEPTION 'proctoring_segment_immutable'
                     USING ERRCODE='check_violation';

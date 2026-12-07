@@ -305,7 +305,8 @@ class ProctoringMediaSegment(Base):
     state: Mapped[str] = mapped_column(
         String(12), nullable=False, server_default=sa.text("'pending'")
     )
-    gap_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    capture_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     received_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=sa.func.now()
     )
@@ -316,6 +317,7 @@ class ProctoringMediaSegment(Base):
         CheckConstraint("segment_index >= 0", name="ck_proctoring_segment_index"),
         CheckConstraint("byte_size > 0", name="ck_proctoring_segment_size"),
         CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="ck_proctoring_segment_checksum"),
+        CheckConstraint("duration_ms BETWEEN 1 AND 60000", name="ck_proctoring_segment_duration"),
         UniqueConstraint(
             "session_id",
             "role",

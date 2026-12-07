@@ -40,6 +40,7 @@ from app.modules.admin.superadmin.router import router as superadmin_router
 from app.modules.admin.tenant_ai_providers.router import router as tenant_ai_providers_router
 from app.modules.ai.router import router as ai_router
 from app.modules.announcements.router import router as announcements_router
+from app.modules.media.router import router as media_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.browser_session import get_browser_session_policy
 from app.modules.auth.router import router as auth_router
@@ -276,6 +277,7 @@ app.include_router(student_router, prefix=f"{settings.API_PREFIX}", tags=["stude
 app.include_router(learning_paths_router, prefix=f"{settings.API_PREFIX}", tags=["learning-paths"])
 app.include_router(competencies_router, prefix=f"{settings.API_PREFIX}", tags=["competencies"])
 app.include_router(announcements_router, prefix=f"{settings.API_PREFIX}", tags=["announcements"])
+app.include_router(media_router, prefix=f"{settings.API_PREFIX}")
 app.include_router(surveys_router, prefix=f"{settings.API_PREFIX}", tags=["surveys"])
 app.include_router(support_router, prefix=f"{settings.API_PREFIX}", tags=["support"])
 app.include_router(cohorts_router, prefix=f"{settings.API_PREFIX}", tags=["cohorts"])
