@@ -100,8 +100,10 @@ class Settings(BaseSettings):
     # if the selected backend is misconfigured.
     STORAGE_BACKEND: str = "local"
 
-    # S3-compatible object storage for proctoring media (MinIO and compatible).
-    # Used with a dedicated media host; see docs/product/proctoring-media-spec.md.
+    # S3-compatible object storage for proctoring media (Garage on a dedicated
+    # media host in DEV). See docs/product/proctoring-media-spec.md. The region
+    # must match the server; Garage accepts us-east-1, which generic clients
+    # assume when they read the bucket location.
     S3_ENDPOINT_URL: str = ""
     S3_REGION: str = "us-east-1"
     S3_BUCKET: str = ""

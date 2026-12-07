@@ -35,7 +35,7 @@ def test_segment_key_is_deterministic_and_readable():
 
 def test_preparation_keys_live_in_their_own_namespace():
     key = keys.preparation_key(TENANT, PREP, "side", 0)
-    assert key == f"{TENANT}/prep/{PREP}/side/000000"
+    assert key == f"prep/{TENANT}/{PREP}/side/000000"
 
 
 def test_unknown_role_and_bad_generation_are_rejected():

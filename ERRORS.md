@@ -11979,3 +11979,12 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: use the existing worker key digest for the key and the stage digest for the response identity.
 - Verification: DEV returned the saved lesson stage after a real journal write, and the resumed task read the same response from PostgreSQL.
 - Prevention: verify the detailed status with a checkpoint written by the actual worker journal on DEV PostgreSQL. Build local fixtures with the existing journal key function.
+
+## MEDIA-STORAGE-001 - The free media server lost its builds and its licence
+
+- Date: 2026-12-07.
+- Symptom: the DEV media host answered `410 Gone` for every MinIO download URL, and the build found under the new path refused every write with "No license is installed".
+- Cause: the MinIO community edition is end of life. Releases stopped on 2025-10-15, prebuilt binaries were withdrawn, the repository was archived on 2026-04-25, and three CVEs are fixed only in AIStor. AIStor Free costs nothing, but its licence of 2026-11-14 permits one node, up to 10 TiB, development and testing only, and forbids production use.
+- Fix: provision Garage 2.6 instead (AGPL-3.0, S3 API, presigned URLs, CORS, prefix expiration) with `scripts/ops/provision_media_storage.sh`. Application code did not change: only `S3_*` settings, with the bucket region set to `us-east-1`, which S3 clients assume.
+- Verification: `scripts/dev/check_media_storage_live.py` passes on CT141 - presigned PUT 200, HEAD size match, byte-identical GET, CORS preflight 200, delete, and 404 on a link issued before the delete.
+- Prevention: before adopting an infrastructure dependency, check that its licence still covers the intended environment, not only that the binary runs. Keep media behind the `StorageBackend` abstraction so the engine stays a configuration change. Garage has no conditional write (`If-None-Match` is ignored), so immutability is enforced by the database and by re-hashing each segment during assembly.

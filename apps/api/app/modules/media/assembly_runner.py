@@ -8,6 +8,7 @@ stretched into the video.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess  # noqa: S404 - ffmpeg is an external binary by design
 import tempfile
@@ -29,12 +30,22 @@ from app.modules.proctoring.models import ProctoringMediaSegment, ProctoringSess
 Runner = Callable[..., Any]
 
 
-def _download(url: str, target: Path, *, client: httpx.Client) -> None:
+def _download(url: str, target: Path, *, client: httpx.Client) -> str:
+    """Fetch one segment and return the SHA-256 of the bytes actually stored.
+
+    The media store has no conditional write (Garage ignores If-None-Match), so
+    the only defence against a late overwrite is checking the object against the
+    checksum recorded when the segment was confirmed.
+    """
+
+    digest = hashlib.sha256()
     with client.stream("GET", url) as response:
         response.raise_for_status()
         with target.open("wb") as handle:
             for chunk in response.iter_bytes():
+                digest.update(chunk)
                 handle.write(chunk)
+    return digest.hexdigest()
 
 
 def _run_ffmpeg(args: list[str], runner: Runner) -> None:
@@ -99,7 +110,14 @@ def assemble_track(
                 if url is None:
                     continue
                 target = work / f"{row.segment_index:06d}.webm"
-                _download(url, target, client=http)
+                actual = _download(url, target, client=http)
+                if actual != row.sha256:
+                    # Never let different bytes enter the recording silently:
+                    # the reviewer must see a failed assembly, not a wrong video.
+                    raise RuntimeError(
+                        f"segment {row.segment_index} drifted: stored {actual[:12]} "
+                        f"does not match confirmed {row.sha256[:12]}"
+                    )
                 paths.append(str(target))
         finally:
             if owned_client:

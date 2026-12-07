@@ -32,7 +32,9 @@ def _uuid(value: UUID) -> str:
 def preparation_prefix(tenant_id: UUID, preparation_id: UUID, role: str) -> str:
     """Trial uploads live outside the session namespace and expire quickly."""
 
-    return f"{_uuid(tenant_id)}/prep/{_uuid(preparation_id)}/{_role(role)}"
+    # ``prep/`` comes first so one bucket lifecycle rule can expire trial
+    # uploads across tenants without touching recorded sessions.
+    return f"prep/{_uuid(tenant_id)}/{_uuid(preparation_id)}/{_role(role)}"
 
 
 def session_prefix(tenant_id: UUID, session_id: UUID, role: str, generation: int) -> str:
