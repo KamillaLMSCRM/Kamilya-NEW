@@ -20,6 +20,8 @@ import { OrderingAnswer, orderingCopy } from '@/features/quiz/OrderingAnswer';
 import { attemptChoiceOrder } from '@/lib/attemptChoiceOrder';
 import { getLearnerWorkspaceCopy } from '@/features/learner-workspace/copy';
 import { LearnerEvidenceConfirmation } from '@/features/learner-workspace/LearnerEvidenceConfirmation';
+import { ProctoringCheck } from '@/features/proctoring/ProctoringCheck';
+import { useQuizProctoring } from '@/features/proctoring/useQuizProctoring';
 
 interface QuizChoice extends MatchingChoice {
   id: string;
@@ -141,6 +143,13 @@ function ScopedQuizPlayer() {
   const [assignmentRemainingSeconds, setAssignmentRemainingSeconds] = useState<number | null>(null);
   const [downloadingAttemptId, setDownloadingAttemptId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const proctoring = useQuizProctoring({
+    quizId,
+    enrollmentId: quiz?.attempt_enrollment_id ?? null,
+    apiBase: `${API_URL}/v1`,
+    token: token ?? null,
+    durationMinutes: quiz?.time_limit ?? 60,
+  });
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const handleSubmitRef = useRef<() => void>(() => undefined);
   const attemptStartedAtRef = useRef(Date.now());
@@ -403,6 +412,7 @@ function ScopedQuizPlayer() {
           ? (quiz.time_limit * 60 - (timeLeft || 0))
           : Math.max(0, Math.round((Date.now() - attemptStartedAtRef.current) / 1000)),
       };
+      await proctoring.finish();
       const res = await fetch(`${API_URL}/v1/quizzes/${quizId}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -634,6 +644,9 @@ function ScopedQuizPlayer() {
             activityKind="quiz"
           />
         )}
+
+        {/* Proctoring check and recording state */}
+        {!result ? <ProctoringCheck controller={proctoring} /> : null}
 
         {/* Question Navigation */}
         {!result && (

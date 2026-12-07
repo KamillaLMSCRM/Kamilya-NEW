@@ -1,5 +1,25 @@
 {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -11,7 +31,27 @@
     "syncWarning": "Track timing is approximate"
   },  "nextCourseAction": {"title":"Next step","languages":"Course languages — {languages}","translationRequired":"Approve the translation ({languages}) or update the course languages before approving the course.","openLanguages":"Go to course languages","pendingQuizzes":"Tests awaiting approval — {count}","loading":"Checking course readiness…","unavailable":"Could not determine the next step.","loadingApproved":"Opening the approved revision…","loadingSelection":"Opening the selected documents…","retrySelection":"Reload the selected documents","courseSource":"Save the review of the lessons and tests against the source first.","quizReview":"Approve the course tests before publishing.","languageReview":"Approve the translation or update the course languages before publishing."},
   "learningTelegram": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -33,7 +73,27 @@
     "renew": "Get a new link",
     "updateFailed": "Could not complete the action. Check the code or get a new link.",
     "status": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -52,7 +112,27 @@
       "unknown": "Status unavailable"
     },
     "steps": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -68,7 +148,27 @@
     }
   },
   "tenantAi": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -107,7 +207,27 @@
     "removeConfirm": "Remove this connection and return to platform settings?"
   },
   "common": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -164,7 +284,27 @@
     "minutes": "min",
     "hours": "h",
     "date": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -179,7 +319,27 @@
       "invalid": "Enter a valid date in dd/mm/yyyy format"
     },
     "counts": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -215,7 +375,27 @@
     }
   },
   "asyncOperation": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -239,7 +419,27 @@
     "cancelQueued": "Cancel queued job"
   },
   "assignmentSources": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -252,7 +452,27 @@
   },    "title": "Assignment source",
     "managedByRule": "Managed by rule",
     "manual": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -266,7 +486,27 @@
       "description": "A methodologist assigned the course directly. This assignment can be removed on this page."
     },
     "position": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -280,7 +520,27 @@
       "description": "The course was assigned by a position rule. Change the rule in the position card or training rules."
     },
     "department": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -294,7 +554,27 @@
       "description": "The course was assigned by a department rule. Change it in training rules."
     },
     "organization": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -308,7 +588,27 @@
       "description": "The course is mandatory for every employee in the organization. Change the organization-level rule."
     },
     "cohort": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -322,7 +622,27 @@
       "description": "This historical assignment came from the former group rule. Its result is retained; new delivery starts from a program or rule."
     },
     "learningPath": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -336,7 +656,27 @@
       "description": "The course is part of a learning program assigned to the employee. Change the program or its audience."
     },
     "recurring": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -350,7 +690,27 @@
       "description": "The course was reassigned by a training cycle. Change the cycle or its audience."
     },
     "auto": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -364,7 +724,27 @@
       "description": "The course was assigned by an automatic rule. Check the employee's training rules."
     },
     "unknown": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -379,7 +759,27 @@
     }
   },
   "nav": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -422,7 +822,27 @@
     "methodologistWorkbench": "Methodologist workspace"
   },
   "auth": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -462,7 +882,27 @@
     "company": "Company"
   },
   "landing": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -478,7 +918,27 @@
     "getStarted": "Get Started Free",
     "learnMore": "Learn More",
     "features": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -504,7 +964,27 @@
     "footer": "© 2026 Kamilya LMS. AI-first corporate learning for Kazakhstan."
   },
   "dashboard": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -535,7 +1015,27 @@
     "aiGeneration": "AI generation",
     "aiPipeline": "Course creation progress",
     "kanban": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -567,7 +1067,27 @@
     "basisDescription": "Choose a template, adapt it to your organisation, and review it before publishing."
   },
   "aiAssistant": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -611,7 +1131,27 @@
     "cohort": "Group",
     "confidence": { "high": "High confidence", "medium": "Medium confidence", "low": "Low confidence" },
     "reason": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -632,7 +1172,27 @@
       "instruction_source": "The course was created from this position instruction."
     },
     "warning": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -654,7 +1214,27 @@
   "completionUx": {"training":"Training completed","documentary":"Documentary confirmation","documentaryHint":"Documentary confirmation is separate from course completion and certification.","goToCompletion":"Go to course completion","finishHint":"The last lesson will open. Choose “Complete course” to finish."},
   "generationDraft": {"title":"Course draft is ready","hint":"Next, check the lessons and quizzes against the sources in the editor.","review":"Review the course draft"},
   "courses": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -720,7 +1300,27 @@
     "aiBadge": "AI",
     "delete": "Delete",
     "blueprint": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -776,7 +1376,27 @@
       "stepHint": "Complete the short answers in this step. Your entries remain when you go back.",
       "finalHint": "The editor opens next: review and approve the course before publishing it.",
       "steps": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -796,7 +1416,27 @@
         "incidentsDescription": "Where to report problems and which differences apply to roles or branches."
       },
       "fields": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -838,7 +1478,27 @@
     }
   },
   "cohorts": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -851,7 +1511,27 @@
   },    "title": "Employee groups", "subtitle": "Build an audience once and reuse it when assigning learning programs.", "audienceHint": "A group stores employees only. Courses are assigned through learning programs or rules.", "learnerHint": "Your learning groups will appear here", "new": "New group", "name": "Name", "namePlaceholder": "For example, new managers 2026", "description": "Description", "members": "members", "responsible": "Training owner", "responsibleNone": "Not assigned", "responsibleHint": "Once assigned, the owner sees only their organization units and groups in reporting.", "create": "Create group", "save": "Save members", "empty": "No groups yet", "created": "Group created", "saved": "Group members saved", "loadFailed": "Could not load groups", "saveFailed": "Could not save"
   },
   "surveys": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -864,7 +1544,27 @@
   },    "title": "Feedback", "managerSubtitle": "Collect feedback after course completion", "learnerSubtitle": "Rate a course you completed", "name": "Survey name", "namePlaceholder": "For example, course feedback", "course": "Course", "selectCourse": "Select a course", "question": "Question", "questionPlaceholder": "How useful was the course?", "create": "Create survey", "questions": "questions", "empty": "No surveys yet", "noPending": "No surveys available", "alreadySubmitted": "Response already submitted", "created": "Survey created", "submitted": "Thank you for your feedback", "loadFailed": "Could not load surveys", "saveFailed": "Could not save", "submitFailed": "Could not submit response"
   },
   "announcements": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -877,7 +1577,27 @@
   },    "title": "Announcements", "subtitle": "Send updates to employees and course learners", "subject": "Subject", "subjectPlaceholder": "For example, new completion deadline", "course": "Course", "allCourses": "All employees", "message": "Message", "messagePlaceholder": "Notification text", "create": "Save draft", "send": "Send", "draft": "Draft", "delivery": "Sent: {sent} of {total}", "empty": "No announcements yet", "created": "Draft created", "sent": "Sent to recipients: {count}", "loadFailed": "Could not load announcements", "saveFailed": "Could not save", "sendFailed": "Could not send", "forbidden": "This section is available to methodologists and administrators"
   },
   "competencies": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -890,7 +1610,27 @@
   },    "title": "Competency matrix", "subtitle": "Link competencies to positions and courses", "new": "New competency", "name": "Name", "namePlaceholder": "For example, customer focus", "description": "Description", "descriptionPlaceholder": "What should the employee be able to do?", "positions": "Positions", "courses": "Courses", "create": "Create", "save": "Save", "empty": "No competencies yet", "created": "Competency created", "saved": "Matrix saved", "loadFailed": "Could not load the matrix", "saveFailed": "Could not save", "forbidden": "This section is available to methodologists and administrators"
   },
   "learningCycles": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -905,7 +1645,27 @@
     "title": "Learning cycles", "subtitle": "Manage retraining cycles and overdue assignments.", "forbidden": "This section is available to methodologists.", "createTitle": "New cycle rule", "identityHint": "Choose the learning target first, then choose the learner separately.", "targetType": "Target type", "target": "Learning target", "course": "Course", "program": "Program", "selectTarget": "Select a target", "learner": "Learner", "learnerInactive": "Inactive employee", "selectLearner": "Select a learner", "cadenceDays": "Interval, days", "cadenceHint": "How many days pass before the next learning period starts.", "dueDays": "Completion window, days", "dueHint": "How many days the employee has to complete each new period.", "saving": "Saving…", "createDraft": "Create rule", "created": "Learning cycle rule created", "saveFailed": "Could not create the rule", "activated": "Cycle activated", "deactivated": "Cycle stopped", "actionFailed": "Could not update the cycle", "rulesTitle": "Cycle rules", "rulesHint": "Course rules apply to published native courses; program timing is configured in the learning program.", "emptyRules": "No cycle rules yet.", "unknownTarget": "Learning target unavailable", "status": { "draft": "Draft", "active": "Active", "inactive": "Stopped" }, "cadenceDue": "Every {cadence} days · due in {due} days", "nextRun": "Next run", "lastRun": "Last run", "latestOccurrence": "Latest occurrence", "dueAt": "Due", "completedAt": "Completed", "noOccurrence": "No occurrence yet", "occurrence": { "assigned": "In progress", "overdue": "Overdue", "completed": "Completed on time", "completed_late": "Completed late", "skipped": "Skipped" }, "activate": "Activate", "deactivate": "Stop", "attentionTitle": "Needs attention", "attentionHint": "For unfinished course occurrences, resend the notification or open a corrective assignment.", "noAttention": "No unfinished course occurrences.", "selectAll": "Select all eligible", "selectOccurrence": "Select occurrence for {learner}", "resend": "Resend notification", "resendSelected": "Resend selected ({count})", "correctiveAssignment": "Corrective assignment", "resendQueued": "Resend request accepted", "resendFailed": "Could not resend the notification", "bulkComplete": "Resend requests accepted: {count}", "bulkPartial": "Succeeded: {succeeded}, failed: {failed}", "bulkSummary": "Result: {succeeded} succeeded, {failed} failed. Failures are listed below.", "historyTitle": "Cycle history", "historyHint": "Review every learning period and any deadline changes.", "historyLoading": "Loading cycle history…", "historyLoadFailed": "Could not load cycle history.", "emptyHistory": "No learning periods yet.", "sequence": "Period {number}", "originalDueAt": "Original deadline", "effectiveDueAt": "Current deadline", "deadlineAdjusted": "Deadline changed", "overrideDeadline": "Change deadline", "overrideDeadlineLabel": "New deadline", "overrideTimezoneHint": "Time is entered in {timezone} and saved with its time zone.", "overrideReason": "Reason for change", "overrideReasonHint": "Explain the change in 20–1000 characters.", "overrideReasonError": "Enter a reason of 20–1000 characters.", "overrideDeadlineError": "Enter a valid date and time.", "overrideSaving": "Saving…", "overrideSave": "Save new deadline", "overrideSaved": "Deadline updated", "overrideFailed": "Could not update the deadline"
   },
   "learningPaths": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -952,7 +1712,27 @@
     "scenarioGuidanceLabel": "Guidance",
     "scenarioSuggestedPurpose": "Suggested outcome:",
     "scenario": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -983,7 +1763,27 @@
     "title": "Learning programs", "managerDescription": "Combine courses into an ordered learning program", "learnerDescription": "Complete your assigned programs step by step", "new": "New program", "programList": "Program list", "programs": "Programs", "forbidden": "This section is available only to methodologists", "editor": "Program editor", "name": "Name", "purpose": "Purpose", "namePlaceholder": "For example, new employee onboarding", "descriptionPlaceholder": "What should the participant achieve?", "sequencingMode": "Course order", "sequential": "Sequential", "sequentialHint": "The next course opens after the previous one is completed", "freeOrder": "Any order", "freeOrderHint": "The participant can start any course", "stage": { "basic": "Basics", "content": "Content", "audience": "Audience", "review": "Review" }, "stages": "Stages", "basicHint": "Define the purpose of the program and how courses open", "contentHint": "Add courses and set their order", "availableCourses": "Available courses", "searchCourses": "Search courses", "add": "Add", "added": "Added", "remove": "Remove", "sequence": "Program sequence", "sequenceEmpty": "Add the first course to the program", "required": "Required", "optional": "Optional", "moveUp": "Move up", "moveDown": "Move down", "audienceHint": "Assign the published program to people or groups", "assignmentPublishRequired": "Assignments become available after the program is published", "searchAudience": "Search audience", "noAudience": "No audience found", "audience": { "learners": "Learners", "cohorts": "Cohorts", "departments": "Departments", "positions": "Positions" }, "assignmentSettings": "Assignment settings", "invalidAssignmentDates": "The end date must be on or after the start date.", "startsAt": "Start date", "dueAt": "Due date", "selectedAudience": "Selected: {count}", "assign": "Assign", "currentAssignments": "Current assignments", "until": "until", "cancelAssignment": "Cancel", "noAssignments": "No assignments yet", "reviewHint": "Review the content before publishing", "notSet": "Not set", "readyToPublish": "Ready to publish", "validation": { "name": "Program has a name", "courses": "At least one course is added", "order": "Courses have an explicit order" }, "publish": "Publish", "publishedImmutable": "Published programs cannot be edited. Create a new version.", "saveDraft": "Save draft", "newVersion": "Create new version", "versionCreated": "New version created", "assigned": "Program assigned", "assignFailed": "Could not assign program", "published": "Program published", "closeEditor": "Close", "back": "Back", "next": "Next", "learnerEmpty": "No learning programs have been assigned to you yet", "requiredCourses": "required courses", "completed": "Completed", "locked": "Locked", "reviewCourse": "Review", "startCourse": "Start", "lockedHint": "Complete the previous course first", "stepState": { "locked": "Locked", "available": "Available", "completed": "Completed" }, "courses": "courses", "learners": "learners", "empty": "No programs yet", "emptyTitle": "Build a program from your courses", "emptyDescription": "A program combines courses into a clear sequence and lets you assign it to specific learners or groups.", "loadFailed": "Could not load learning programs", "saveFailed": "Could not save", "status": { "draft": "Draft", "published": "Published", "archived": "Archived" }
   },
   "student": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1017,7 +1817,27 @@
     "passedOn": "Passed on"
   },
   "quiz": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1091,7 +1911,27 @@
     "false": "False"
   },
   "certificates": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1123,7 +1963,27 @@
     "download": "Download"
   },
   "certificateSettings": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1166,7 +2026,27 @@
     "saving": "Saving…"
   },
   "certificateVerification": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1199,7 +2079,27 @@
     "revokedReason": "Revocation reason"
   },
   "admin": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1218,7 +2118,27 @@
     "systemTeamLoadFailed": "Could not load the system team.",
     "viewSystemTeam": "Open system team",
     "stats": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1261,7 +2181,27 @@
     "noCourses": "No courses",
     "staffStructure": "Staff structure"
     ,"trial": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1282,7 +2222,27 @@
       "systemUsers": "System users"
     },
     "courseStatus": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1300,7 +2260,27 @@
     }
   },
   "users": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1323,7 +2303,27 @@
     "unblock": "Unblock",
     "blocked": "Blocked",
     "roles": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1358,7 +2358,27 @@
     "loadingList": "Loading...",
     "noUsersFound": "No users found",
     "teamPage": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1384,7 +2404,27 @@
       "addRoleButton": "Add role",
       "addingRole": "Adding role…",
       "roleDescriptions": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1398,7 +2438,27 @@
         "admin": "Manages the company team, settings, integrations, and kiosks."
       },
       "errors": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1432,7 +2492,27 @@
     "active": "Active"
   },
   "ai": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1471,7 +2551,27 @@
     "manualModulesHint": "Use only when the course structure has already been defined methodologically.",
     "language": "Language",
     "languages": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1509,7 +2609,27 @@
     "admissionRetryAfter": "Try again in approximately {minutes} min."
   },
   "aiGeneration": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1535,7 +2655,27 @@
     "fallback": { "backend": "The service returned an unknown error. Try again." }
   },
   "documents": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1546,7 +2686,27 @@
     "noEvents": "No markers",
     "syncWarning": "Track timing is approximate"
   },    "sourceActuality": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1695,7 +2855,27 @@
     "duplicateHint": "It matches “{title}”, version {version}. No duplicate copy was created.",
     "showExisting": "Show existing",
     "usageType": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1713,7 +2893,27 @@
     }
   },
   "settings": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1752,7 +2952,27 @@
     "whatsNew": "What's new in this version"
   },
   "onboarding": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1763,7 +2983,27 @@
     "noEvents": "No markers",
     "syncWarning": "Track timing is approximate"
   },    "welcome": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1778,7 +3018,27 @@
       "message": "We'll help you set up a learning platform for your team"
     },
     "company": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1796,7 +3056,27 @@
       "logoHint": "Recommended size: 200x200 pixels"
     },
     "team": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1815,7 +3095,27 @@
       "employeesHint": "Invitations will be sent after setup"
     },
     "courses": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1831,7 +3131,27 @@
       "descriptionPlaceholder": "Course description"
     },
     "complete": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1848,7 +3168,27 @@
     }
   },
   "topbar": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1888,7 +3228,27 @@
     "notificationsMarkAllError": "Could not mark notifications as read"
   },
   "dialogs": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1912,7 +3272,27 @@
     "confirmUnenrollUser": "Unenroll user from course?"
   },
   "toast": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1942,7 +3322,27 @@
     "generationCancelled": "Generation cancelled"
   },
   "pipeline": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1960,7 +3360,27 @@
     "saving": "Saving"
   },
   "positions": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -1985,7 +3405,27 @@
     "save": "Save position"
   },
   "errors": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2004,7 +3444,27 @@
     "tryAgain": "Try again"
   },
   "sidebar": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2041,7 +3501,27 @@
     "certificateTemplate": "Certificate template",
     "trainingEvidenceForm": "Course completion form",
     "userRole": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2058,7 +3538,27 @@
     }
   },
   "commandPalette": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2075,7 +3575,27 @@
     "close": "close"
   },
   "errorPage": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2093,7 +3613,27 @@
     "refresh": "Refresh"
   },
   "a11y": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2113,7 +3653,27 @@
     "formRequired": "All fields marked as required must be filled."
   },
   "providers": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2144,7 +3704,27 @@
       "routingConflict": "The order changed in another tab. The current version has been reloaded.",
       "routingRetry": "Retry",
     "chatgptReserve": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2176,7 +3756,27 @@
       "docsWarning": "Uses ChatGPT subscription limits. This check confirms the CLI and login, not model answers, remaining quota, or commercial hosting eligibility.",
       "reasonUnknown": "Readiness is unavailable.",
       "reasons": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2221,7 +3821,27 @@
     "deleteError": "Failed to delete key",
     "loadError": "Failed to load keys",
     "providersList": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2238,7 +3858,27 @@
     "superadminOnly": "Superadmin only"
   },
   "superadmin": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2251,7 +3891,27 @@
   },    "title": "Platform Admin",
     "superadminOnly": "Superadmin only",
     "operations": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2284,7 +3944,27 @@
       "database": { "title": "Database pool", "pool": "Pool type", "connections": "Capacity", "checkedOut": "Checked out", "overflow": "Overflow" },
       "process": { "title": "API process", "uptime": "Uptime", "pid": "PID", "python": "Python", "started": "Started" },
       "crmOutbox": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2312,7 +3992,27 @@
         "error": "Could not return leads to the queue"
       },
       "cleanup": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2346,7 +4046,27 @@
         "error": "Cleanup failed"
       },
       "staleRecovery": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2376,7 +4096,27 @@
       }
     },
     "tenants": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2394,7 +4134,27 @@
       "search": "Search by name or slug",
       "noTenants": "No tenants yet",
       "fields": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2419,7 +4179,27 @@
         "activity": "Activity"
       },
       "stats": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2440,7 +4220,27 @@
         "never": "never"
       },
       "subscription": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2473,7 +4273,27 @@
       "open": "Open",
       "publishedOfTotal": "Published: {published} of {totalText}",
       "source": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2487,7 +4307,27 @@
         "manual": "manual mode"
       },
       "activity": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2502,7 +4342,27 @@
       },
       "trialUntil": "until {date}",
       "lead": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2516,7 +4376,27 @@
         "telegramMissing": "no telegram"
       },
       "impersonate": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2532,7 +4412,27 @@
         "error": "Sign-in failed: {error}"
       },
       "launch": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2556,7 +4456,27 @@
       }
     },
     "launch": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2570,7 +4490,27 @@
       "subtitle": "When the first tenant appears, start with this sequence.",
       "openTenants": "Open tenants",
       "steps": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2586,7 +4526,27 @@
       }
     },
     "admins": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2601,7 +4561,27 @@
       "addTitle": "Add Admin / Methodologist",
       "noAdmins": "No admins or methodologists in this tenant yet",
       "fields": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2620,7 +4600,27 @@
         "actions": "Actions"
       },
       "form": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2648,7 +4648,27 @@
       "identifierRequired": "Email or Telegram ID required"
     },
     "plans": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2664,7 +4684,27 @@
       "enterprise": "Enterprise"
     },
     "statuses": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2680,7 +4720,27 @@
       "archived": "Archived"
     },
     "roles": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2696,7 +4756,27 @@
     }
   },
   "demo": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2707,7 +4787,27 @@
     "noEvents": "No markers",
     "syncWarning": "Track timing is approximate"
   },    "banner": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2723,7 +4823,27 @@
       "registerCta": "Register for full access"
     },
     "limitModal": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2739,7 +4859,27 @@
       "closeCta": "Got it"
     },
     "login": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2764,7 +4904,27 @@
     }
   },
   "quizAssignments": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2831,7 +4991,27 @@
     "availableCount": "available: {count}"
   },
   "integrations": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2847,7 +5027,27 @@
     "disclaimerBody": "SMTP server, Telegram bot, and WhatsApp number are yours. Meta banning your number, email landing in spam, deliverability — these are your risks. Kamilya encrypts your credentials and uses them only to send on your behalf.",
     "lastTest": "Last test: {date} — {status}",
     "tab": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2862,7 +5062,27 @@
       "telegram": "Telegram"
     },
     "whatsapp": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2903,7 +5123,27 @@
       "connectedTo": "Connected to {phone}"
     },
     "smtp": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2930,7 +5170,27 @@
       "testing": "Sending..."
     },
     "telegram": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2957,7 +5217,27 @@
     }
   },
   "staffPage": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -2993,7 +5273,27 @@
     "structureEmptyHint": "Use the Import tab to upload employees from Excel/CSV."
   },
   "trainingRulesPage": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3040,7 +5340,27 @@
     "openPosition": "Open position card"
   },
   "trainingProceduresPage": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3104,7 +5424,27 @@
       "retentionPeriods": { "365": "1 year", "1095": "3 years", "1825": "5 years", "3650": "10 years", "7300": "20 years" }
   },
   "trainingRetentionPage": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3130,7 +5470,27 @@
     "accessDenied": "Evidence retention is unavailable"
   },
   "trainingLog": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3151,7 +5511,27 @@
     "selectedAssignment": "Showing the specific assignment selected from the learning overview.",
     "forbidden": "Training log is available to admins and methodologists only.",
     "filters": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3165,7 +5545,27 @@
       "reset": "Reset"
     },
     "filter": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3176,7 +5576,27 @@
     "noEvents": "No markers",
     "syncWarning": "Track timing is approximate"
   },      "search": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3190,7 +5610,27 @@
         "placeholder": "Name, email or personnel number"
       },
       "status": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3208,7 +5648,27 @@
         "overdue": "Overdue"
       },
       "delivery": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3227,7 +5687,27 @@
       "dateTo": "Date to"
     },
     "summary": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3241,7 +5721,27 @@
       "showing": "Showing {from}–{to}"
     },
     "table": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3268,7 +5768,27 @@
       "actions": "Actions"
     },
     "badge": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3293,7 +5813,27 @@
       "certificateRevoked": "Revoked"
     },
     "export": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3307,7 +5847,27 @@
       "success": "Export started"
     },
     "evidence": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3336,7 +5896,27 @@
       "clearSelection": "Clear selection",
       "shareButton": "Share via restricted link",
       "share": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3365,7 +5945,27 @@
         "copied": "Copied",
         "revoke": "Revoke link",
         "errors": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3382,7 +5982,27 @@
           "revoke": "Could not revoke the link."
         },
         "toasts": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3399,7 +6019,27 @@
       }
     },
     "errors": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3417,7 +6057,27 @@
     "emptyHint": "Records appear after courses are assigned to employees."
   },
   "evidenceConfirmation": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3473,7 +6133,27 @@
     "errors": { "load": "Could not load result details", "request": "Could not send the code", "verify": "Could not confirm the action" }
   },
   "kiosk": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3484,7 +6164,27 @@
     "noEvents": "No markers",
     "syncWarning": "Track timing is approximate"
   },    "printSheet": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3501,7 +6201,27 @@
     }
   },
   "invitations": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3546,7 +6266,27 @@
     "status": { "pending": "Pending", "accepted": "Accepted", "expired": "Expired", "revoked": "Revoked", "superseded": "Replaced" }
   },
   "onboarding": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3573,7 +6313,27 @@
     "basisStartHint": "Choose a template and adapt it to the organisation before publishing."
   },
   "trialStatus": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3593,7 +6353,27 @@
     "contact": "Contact support"
   },
   "support": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3624,7 +6404,27 @@
     "defaultEmailSubject": "Kamilya LMS problem"
   },
   "publicUi": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3636,7 +6436,27 @@
     "syncWarning": "Track timing is approximate"
   },    "languageSwitcher": { "label": "Select interface language" },
     "login": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3649,7 +6469,27 @@
   },      "title": "Sign in to Kamilya LMS", "method": "Sign-in method", "codeExpired": "Code expired", "tooManyRequests": "Too many requests. Wait a minute or refresh the page.", "workEmailRequired": "Enter your work email.", "codeSentTitle": "Code sent", "codeSentDescription": "If the email is registered, the message will arrive within a minute.", "sendCodeError": "Could not send the code.", "signInErrorTitle": "Sign-in error", "sixDigitCode": "Enter the six-digit code from the email.", "invalidCode": "The code is incorrect or has expired.", "generateCodeError": "Could not generate a code.", "workEmail": "Work email", "sending": "Sending...", "getCode": "Get code", "codeFromEmail": "Code from email", "sentTo": "We sent a code to {email}. Valid for: {time}.", "checking": "Checking...", "signIn": "Sign in", "changeEmail": "Change email", "generating": "Generating...", "getTelegramCode": "Get Telegram code", "yourCode": "Your sign-in code:", "codeAria": "Code: {code}", "copied": "Copied", "copyCode": "Copy code", "codeValid": "Code valid for:", "openBot": "Open bot", "newCode": "Get a new code", "registerCompany": "Register a company", "tryDemo": "Try the demo"
     },
     "superadminLogin": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3662,7 +6502,27 @@
   },      "error": "Sign-in error", "title": "Platform operator", "subtitle": "Kamilya LMS superadmin sign-in", "password": "Password", "signingIn": "Signing in…", "submit": "Sign in as superadmin", "notice": "This sign-in is only for an authorised platform operator.", "tenantLogin": "Standard sign-in for tenant users", "back": "Back"
     },
     "registration": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3676,7 +6536,27 @@
       "validEmail": "Enter a valid email address.", "codeSent": "Code sent", "codeSentDescription": "Enter the six-digit code from the email. It is valid for 5 minutes.", "sendCodeError": "Could not send the code", "requiredFields": "Complete the required fields and confirm your email with the six-digit code.", "trialCreated": "Trial created", "trialCreatedDescription": "{tenant}: one standard AI course and one job-description course are available free of charge.", "registrationError": "Registration error", "genericError": "Could not create the trial. Check the form and try again.", "trialBadge": "14-day trial", "heroTitle": "Create a Kamilya LMS workspace for your company", "heroDescription": "The first user receives the methodologist and administrator roles. After registration, the methodologist workspace opens so you can prepare one standard AI course and one job-description course, then switch to administration.", "generationTitle": "2 AI generations", "generationDescription": "One standard course and one job-description course.", "learnersTitle": "Up to 10 learners", "learnersDescription": "Enough to evaluate the complete learning workflow.", "workspaceTitle": "Dedicated workspace", "workspaceDescription": "Your own company, administrator, structure, employees, and learning data.", "formTitle": "Company registration", "formDescription": "Access opens after email confirmation.", "company": "Company", "companyPlaceholder": "Kamilya Foods LLP", "contact": "Contact person", "contactPlaceholder": "Kamilla Akhmetova", "sending": "Sending...", "resendCode": "Send code again", "getCode": "Get code", "emailHelp": "The workspace is created only after this address is confirmed. No password is required: future sign-ins can use a one-time email code.", "code": "Code from email", "codeHelp": "The code is valid for 5 minutes and only for registering this email.", "phone": "Phone", "companySize": "Company size", "notSelected": "Not selected", "billingId": "Business or personal ID", "optional": "Optional", "goal": "Goal", "comment": "Comment", "commentPlaceholder": "For example: we want to test training for the sales team", "confirmations": "Confirmations", "privacyBefore": "I consent to personal-data processing under the", "privacyLink": "Privacy Notice", "privacyAfter": ".", "termsBefore": "On behalf of the organisation, I have read and accept the", "termsLink": "Website and Trial Access Terms", "termsAfter": ".", "legalLanguageNotice": "The legal documents for this consent are provided in Russian; consent is recorded against the Russian version dated 10 August 2026.", "creating": "Creating trial...", "submit": "Confirm email and create trial", "existingAccess": "Already have access", "sharedDemo": "Shared demo workspace without registration"
     },
     "invite": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3693,7 +6573,27 @@
     "legal": { "operator": "Document. KZ LLP · BIN 080340022947 · 152L Radostovets Street, Bostandyk District, Almaty 050060, Kazakhstan", "privacy": "Privacy Notice", "terms": "Website and Trial Access Terms", "kazakhVersion": "Kazakh", "russianVersion": "Russian", "documentLanguage": "Document language: {language}", "russian": "Russian", "kazakh": "Kazakh" }
   },
   "authenticatedUi": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3704,7 +6604,27 @@
     "noEvents": "No markers",
     "syncWarning": "Track timing is approximate"
   },    "staffWorkspaceSearch": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3773,7 +6693,27 @@
       "actionsColumn": "Actions"
     },
     "editorPreview": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3788,7 +6728,27 @@
       "empty": "Enter lesson content to see the preview."
     },
     "adminStaff": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3799,7 +6759,27 @@
     "noEvents": "No markers",
     "syncWarning": "Track timing is approximate"
   },      "actions": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3823,7 +6803,27 @@
         "saving": "Saving…"
       },
       "employee": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3858,7 +6858,27 @@
         "updateError": "Could not update the employee"
       },
       "fields": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3884,7 +6904,27 @@
         "positionRequired": "Position *"
       },
       "import": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -3981,7 +7021,27 @@
         "sourceEvidence": "Source evidence",
         "startAnalysis": "Analyze file",
         "steps": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -4001,7 +7061,27 @@
         "title": "Import from Excel or CSV"
       },
       "manual": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -4019,7 +7099,27 @@
         "required": "Fill in the personnel number, first name, last name, and position"
       },
       "structure": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -4089,7 +7189,27 @@
       }
     },
     "positions": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -4238,7 +7358,27 @@
       "sourceDepartment": "Department",
       "sourcePosition": "Position",
       "status": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -4258,7 +7398,27 @@
       },
       "subtitle": "Position registry. Open a card to configure the profile, job description, competencies, and mandatory training.",
       "tabs": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -4298,7 +7458,27 @@
     "quizUi": { "mcq": "One correct answer", "multiple": "Multiple correct answers", "trueFalse": "True / false", "matching": "Matching", "createFailed": "Could not create test", "aiFailed": "AI generation failed", "selectLesson": "Select a lesson first", "created": "Test created: added {added} of {total}", "saveFailed": "Could not save", "minChoices": "Add at least two answer choices", "correctChoice": "Mark the correct answer", "questionUpdated": "Question updated", "questionAdded": "Question added", "saveQuestionFailed": "Could not save question", "deleteQuestionFailed": "Could not delete question", "deleteQuizFailed": "Could not delete test", "timeInvalid": "Time must be a positive number of minutes or empty", "settingsSaved": "Test settings saved", "approved": "Test approved for publishing and training", "approveFailed": "Could not approve test", "title": "Tests and questions", "description": "Create and edit tests. Select a lesson, add questions manually, or generate a draft from lesson content with AI.", "selectCourse": "Select a course", "selectModule": "Select a module", "selectLesson": "Select a lesson", "hasTest": " (test already exists)", "attemptLimit": "Attempt limit", "generateDraft": "Or generate a draft with AI", "difficulty": "Difficulty", "easy": "Easy (onboarding)", "medium": "Medium", "hard": "Hard (senior)", "preferences": "Preferences (optional)", "generate": "Generate draft", "generating": "Generating draft…", "draftReady": "Draft ready", "draftHint": "Scroll down to review and save.", "draftLabel": "AI draft:", "draftInstruction": "Select a lesson above — AI will read its content and suggest questions. Generation is unavailable without a selected lesson.", "reviewBeforeSave": "AI draft — review before saving", "reject": "Reject", "tests": "Tests", "loading": "Loading…", "empty": "No tests yet. Click Create test above.", "approveAfterReview": "Approve after review", "settings": "Test settings", "editSettings": "Edit settings", "minutes": "min", "attempts": "Attempts", "deleteTitle": "Delete test", "deleteDescription": "This will permanently delete the test and all its questions.", "deleteTest": "Delete test", "questions": "Questions", "question": "question", "noLesson": "No lesson linked", "aiWarning": "This test was created by AI or needs review after the lesson changed. Compare every correct answer with the material, ensure incorrect choices are plausible and similar in length, and confirm there is only one correct answer. Then explicitly approve the test.", "editQuestion": "Edit question", "newQuestion": "New question", "questionDescription": "Formulate the question, set the points, and mark the correct answers.", "questionText": "Question text", "questionType": "Question type", "singleOption": "One correct option", "multipleOptions": "Multiple correct options", "matchingUnavailable": "Matching (editor unavailable yet)", "points": "Points for a correct answer", "explanation": "Explanation after answer", "answerChoices": "Answer choices", "selectAll": "Mark all correct options.", "selectOne": "Mark one correct option.", "addChoice": "Add option", "markChoice": "Mark option {index} correct", "choicePlaceholder": "Option {index}…", "removeChoice": "Remove option {index}", "course": "Course", "module": "Module", "lesson": "Lesson", "minutesShort": "min", "guidancePlaceholder": "For example: add more practical scenarios", "secondsShort": "{seconds} sec", "generatedIn": "generated in {seconds} sec", "reviewWarning": "Review the questions and answers before saving.", "timeLimitHint": "Leave empty for no time limit", "loadOrCreate": "Load an existing test or create a new one", "questionPlaceholder": "Enter the question text…", "explanationPlaceholder": "Explanation shown to the learner after answering…", "assistantDisabled": "Save the question, explanation, or choices before generating a suggestion.", "assistantAvailable": "The assistant is available for saved questions with one correct answer and stable answer choices." }
   },
   "courseAssignments": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",
@@ -4331,7 +7511,27 @@
 "ui": {"focusedEnrollment": "Showing the selected assignment. Operations run separately from the plan.", "showAllEnrollments": "Show all assignments","activationTitle": "Account activation link", "activationDescription": "This is separate from course assignment. The course assignment has already been saved.", "copyLink": "Copy link", "personalAccessTitle": "Employee personal access", "pinNotice": "The PIN is shown only now; send it separately from the link.", "copyPin": "Copy PIN", "expiresAt": "Valid until", "completionWindow": " After the first sign-in, {minutes} minutes are available for completion.", "searchCourse": "Find a course…", "courseLabel": "Course to assign", "noCourses": "Nothing found. Try a shorter query.", "ofTotal": "of {total}", "statusFilter": "Status filter", "searchEmployee": "Search employees", "noFilteredEnrollments": "No records match the filter", "source": "Source", "access": "Access", "notification": "Notification", "action": "Action", "missingUser": "employee not found", "reissueAccess": "Reissue access", "createAccess": "Create access", "getLink": "Get link", "activeUntil": "Active until", "resend": "Resend", "notRequired": "Not required", "learners": "Learners", "assignCount": "Assign ({count})", "deliveryLegend": "How the employee will receive access", "email": "Email", "emailHint": "Send an invitation or notification to the HR email address.", "personalLink": "Personal link and PIN", "personalLinkHint": "Works on a phone and does not require a standard sign-in or an email address.", "completionWindowLabel": "Completion time after first sign-in, minutes", "unlimited": "No limit", "completionWindowHint": "The timer starts when the employee opens the assignment for the first time.", "linkValidityLabel": "Link validity, days", "linkValidityHint": "This is the sign-in period for the link, not the course-completion time.", "dueDateLabel": "Complete by (optional)", "dueDateAria": "Complete by", "dueDateHint": "The absolute deadline applies together with the timer after first sign-in.", "singleEmployeeHint": "Select one employee for a personal link: the PIN is shown only once.", "availableCount": "Available: {available} of {total}", "selectCourseHint": "Select a course on the left first", "searchLearner": "Find a learner by name, email, or personnel number…", "allAlreadyAssigned": "All employees are already enrolled or do not match the filter", "selectCourseToList": "Select a course on the left to see the list", "emailMissing": "Email not provided", "accessLinkAfterAssignment": "An access link will be created after assignment", "personalLinkRequired": "Choose a personal link and PIN for this employee", "recurringTitle": "Recurring training", "recurringDescription": "For published non-SCORM courses. Each repeat assignment has its own deadline and result.", "course": "Course", "selectCourse": "Select a course", "learner": "Learner", "selectLearner": "Select a learner", "cadence": "Frequency, days", "dueDays": "Completion period, days", "saveDraft": "Save draft", "recurringHint": "You may select an employee who has already completed this course; the draft does not change the current assignment.", "noRules": "No rules yet.", "learningProgram": "Learning program", "learningCourse": "Training course", "learnerFallback": "Learner", "notScheduled": "not scheduled", "recurrenceSummary": "Every {cadence} days, due in {due} days · Next run: {next}", "occurrenceSummary": "Latest period: {status}. Due: {due}.", "completedSummary": "Completed: {completed}.", "draft": "Draft", "active": "Active", "stopped": "Stopped", "stop": "Stop", "start": "Start", "reminderTitle": "Deadline reminder", "reminderDescription": "This is a rule setting. It does not confirm email delivery or enable delivery globally. A new deadline applies only to future periods; past periods are not re-added. After disabling it, new reminders will no longer be eligible for delivery; a request already accepted by the service may not be cancelled.", "enableReminder": "Enable reminder", "daysBeforeDue": "Days before deadline", "daysBeforeDueForRule": "Days before deadline for rule {id}", "saveReminder": "Save reminder", "saving": "Saving…", "saved": "Saved", "unsaved": "Unsaved changes", "showReminderStatuses": "Show reminder statuses", "loadingReminderStatuses": "Loading statuses…", "reminderHistoryError": "Could not load reminder statuses. Try again.", "noReminderStatuses": "No reminder statuses yet.", "reminderStatusesForRule": "Reminder statuses for rule {id}", "reminderStatusSummary": "{status} · attempts: {attempts} · scheduled: {scheduled}", "sentSummary": "sent: {sent}", "reasonSummary": "reason: {reason}"}
   },
   "courseApproval": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
   "proctoringPlayer": {
+  "proctoringCheck": {
+    "needs-camera": "Check your camera before you start",
+    "checking": "Checking the camera and connection",
+    "waiting-phone": "Waiting for confirmation from the phone",
+    "recording": "Recording",
+    "failed": "The camera check did not pass",
+    "start": "Check camera",
+    "phone": "Open the link on the phone and allow the camera"
+  },
+
     "title": "Recording review",
     "front": "Computer",
     "side": "Phone",

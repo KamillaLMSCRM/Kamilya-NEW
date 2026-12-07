@@ -135,3 +135,77 @@ export function finalizeSession(
 export function ticketPath(ticket: string, suffix: string): string {
   return `/media/t/${encodeURIComponent(ticket)}${suffix}`;
 }
+
+export interface QuizProctoringStatus {
+  enabled: boolean;
+  reason: string | null;
+  policy_id: string | null;
+  mode: string | null;
+  camera_roles: string[];
+  retention_days: number | null;
+  preparation_id: string | null;
+  session_id: string | null;
+  session_state: string | null;
+}
+
+export interface CreatedPreparation {
+  id: string;
+  state: string;
+  expires_at: string;
+  roles: CameraRole[];
+}
+
+export interface PreparationStatus {
+  id: string;
+  state: string;
+  ready: boolean;
+  roles: Array<{ role: CameraRole; delivered: boolean }>;
+}
+
+export interface StartedSession {
+  id: string;
+  state: string;
+  started_at: string;
+  deadline_at: string;
+  quiz_id: string;
+}
+
+export function fetchQuizProctoring(
+  fetcher: Fetcher,
+  base: string,
+  quizId: string,
+): Promise<QuizProctoringStatus> {
+  return call<QuizProctoringStatus>(fetcher, base, `/media/quizzes/${quizId}/status`, undefined, {
+    method: 'GET',
+  });
+}
+
+export function createPreparation(
+  fetcher: Fetcher,
+  base: string,
+  payload: { quiz_id: string; policy_id: string; enrollment_id?: string; assignment_id?: string },
+): Promise<CreatedPreparation> {
+  return call<CreatedPreparation>(fetcher, base, '/media/preparations', payload);
+}
+
+export function fetchPreparationStatus(
+  fetcher: Fetcher,
+  base: string,
+  preparationId: string,
+): Promise<PreparationStatus> {
+  return call<PreparationStatus>(
+    fetcher,
+    base,
+    `/media/preparations/${preparationId}`,
+    undefined,
+    { method: 'GET' },
+  );
+}
+
+export function startSession(
+  fetcher: Fetcher,
+  base: string,
+  payload: { preparation_id: string; duration_minutes: number },
+): Promise<StartedSession> {
+  return call<StartedSession>(fetcher, base, '/media/sessions', payload);
+}

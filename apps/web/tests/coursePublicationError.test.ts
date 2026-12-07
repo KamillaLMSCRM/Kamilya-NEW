@@ -19,7 +19,8 @@ describe('publication approval failure messages', () => {
 
   it.each([ru, kk, en])('renders a localized instruction from the production conflict envelope', (locale) => {
     const payload = { error: 'conflict', message: "{'code': 'approval_required'}", details: { code: 'approval_required' } };
-    const result = coursePublicationError(payload, key => locale.courseApproval[key.split('.')[1] as keyof typeof locale.courseApproval]);
+    const approval = locale.courseApproval as unknown as Record<string, string>;
+    const result = coursePublicationError(payload, key => approval[key.split('.')[1]] ?? '');
     expect(result).toBe(locale.courseApproval.publishRequiresApproval);
     expect(result).not.toContain('approval_required');
   });

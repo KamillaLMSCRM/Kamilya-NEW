@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, text
@@ -18,6 +19,7 @@ from app.core.auth import require_tenant_user
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.storage import get_storage
+from app.models.tenant_settings import TenantSettings
 from app.modules.media import keys as media_keys
 from app.modules.media import service
 from app.modules.media.schemas import (
@@ -30,8 +32,11 @@ from app.modules.media.schemas import (
     PlaybackResponse,
     PreparationCreate,
     PreparationOut,
+    PreparationRoleStatus,
+    PreparationStatusOut,
     PresignRequest,
     PresignResponse,
+    QuizProctoringOut,
     SessionCreate,
     SessionOut,
     TicketOut,
@@ -41,8 +46,14 @@ from app.modules.proctoring.models import (
     ProctoringCameraBinding,
     ProctoringMediaSegment,
     ProctoringPolicy,
+    ProctoringPreparation,
+    ProctoringSession,
 )
-from app.modules.proctoring.states import required_camera_roles
+from app.modules.proctoring.states import (
+    PreparationState,
+    SessionState,
+    required_camera_roles,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +133,113 @@ async def create_preparation(
         )
     except service.MediaError as error:
         raise _fail(error) from error
+
+
+@router.get("/preparations/{preparation_id}", response_model=PreparationStatusOut)
+async def preparation_status(
+    preparation_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+    user=Depends(require_tenant_user()),  # noqa: B008
+):
+    """Tell the computer whether the phone has already delivered a trial segment."""
+
+    try:
+        preparation = await service.load_preparation(
+            db, tenant_id=user.tenant_id, preparation_id=preparation_id
+        )
+        if preparation.user_id != user.id:
+            raise HTTPException(
+                status_code=404, detail="proctoring_preparation_not_found"
+            )
+        readiness = service.preparation_readiness(
+            get_storage(),
+            tenant_id=user.tenant_id,
+            preparation_id=preparation_id,
+        )
+        return PreparationStatusOut(
+            id=preparation.id,
+            state=preparation.state,
+            ready=readiness["ready"],
+            roles=[PreparationRoleStatus(**item) for item in readiness["roles"]],
+        )
+    except service.MediaError as error:
+        raise _fail(error) from error
+
+
+@router.get("/quizzes/{quiz_id}/status", response_model=QuizProctoringOut)
+async def quiz_proctoring_status(
+    quiz_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+    user=Depends(require_tenant_user()),  # noqa: B008
+):
+    """Whether this quiz is recorded for this user and what to do next.
+
+    The tenant switch is checked first: with it off nothing else matters and the
+    quiz page renders exactly as before proctoring existed.
+    """
+
+    settings_row = await db.get(TenantSettings, user.tenant_id)
+    if settings_row is None or not settings_row.proctoring_camera_enabled:
+        return QuizProctoringOut(enabled=False, reason="tenant_switch_off")
+
+    policy = (
+        await db.execute(
+            select(ProctoringPolicy)
+            .where(
+                ProctoringPolicy.tenant_id == user.tenant_id,
+                ProctoringPolicy.quiz_id == quiz_id,
+            )
+            .order_by(ProctoringPolicy.version.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if policy is None:
+        return QuizProctoringOut(enabled=False, reason="no_policy")
+
+    session = (
+        await db.execute(
+            select(ProctoringSession)
+            .where(
+                ProctoringSession.tenant_id == user.tenant_id,
+                ProctoringSession.user_id == user.id,
+                ProctoringSession.quiz_id == quiz_id,
+                ProctoringSession.state.in_(
+                    [SessionState.ACTIVE.value, SessionState.FINALIZING.value]
+                ),
+            )
+            .order_by(ProctoringSession.started_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+    preparation = (
+        await db.execute(
+            select(ProctoringPreparation)
+            .where(
+                ProctoringPreparation.tenant_id == user.tenant_id,
+                ProctoringPreparation.user_id == user.id,
+                ProctoringPreparation.quiz_id == quiz_id,
+                ProctoringPreparation.state.in_(
+                    [PreparationState.OPEN.value, PreparationState.READY.value]
+                ),
+                ProctoringPreparation.expires_at > datetime.now(UTC),
+            )
+            .order_by(ProctoringPreparation.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+    return QuizProctoringOut(
+        enabled=True,
+        policy_id=policy.id,
+        mode=policy.mode,
+        camera_roles=[str(role) for role in (policy.required_camera_roles or [])]
+        or [role.value for role in required_camera_roles(policy.mode)],
+        retention_days=policy.retention_days,
+        preparation_id=preparation.id if preparation is not None else None,
+        session_id=session.id if session is not None else None,
+        session_state=session.state if session is not None else None,
+    )
 
 
 @router.post("/sessions", response_model=SessionOut)

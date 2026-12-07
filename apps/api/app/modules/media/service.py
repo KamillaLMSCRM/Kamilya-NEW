@@ -117,6 +117,36 @@ async def create_preparation(
     return preparation
 
 
+PREPARATION_PROBE_INDEX = 0
+
+
+def preparation_readiness(
+    storage: StorageBackend,
+    *,
+    tenant_id: uuid.UUID,
+    preparation_id: uuid.UUID,
+    roles: tuple[str, ...] = ("front", "side"),
+) -> dict[str, Any]:
+    """Which cameras already delivered a trial segment under ``prep/``.
+
+    Trial segments are objects, not rows: the presence of the first one is
+    enough to know that the camera and the network work. Readiness is computed,
+    never stored, so a wiped ``prep/`` prefix simply asks for the check again.
+    """
+
+    statuses: list[dict[str, Any]] = []
+    for role in roles:
+        key = media_keys.preparation_key(
+            tenant_id, preparation_id, role, PREPARATION_PROBE_INDEX
+        )
+        try:
+            delivered = storage.exists(key)
+        except StorageUnavailableError as exc:
+            raise MediaError("proctoring_storage_unavailable", status_code=503) from exc
+        statuses.append({"role": role, "delivered": delivered})
+    return {"ready": all(item["delivered"] for item in statuses), "roles": statuses}
+
+
 async def next_generation(
     db: AsyncSession, *, session_id: uuid.UUID, role: str
 ) -> int:

@@ -31,6 +31,32 @@ class TicketOut(BaseModel):
     prefix: str
 
 
+class PreparationRoleStatus(BaseModel):
+    role: str
+    delivered: bool
+
+
+class PreparationStatusOut(BaseModel):
+    id: UUID
+    state: str
+    ready: bool
+    roles: list[PreparationRoleStatus]
+
+
+class QuizProctoringOut(BaseModel):
+    """Everything the computer needs to run or skip the recording step."""
+
+    enabled: bool
+    reason: str | None = None
+    policy_id: UUID | None = None
+    mode: str | None = None
+    camera_roles: list[str] = Field(default_factory=list)
+    retention_days: int | None = None
+    preparation_id: UUID | None = None
+    session_id: UUID | None = None
+    session_state: str | None = None
+
+
 class PresignSegment(BaseModel):
     index: int = Field(ge=0)
     key: str
