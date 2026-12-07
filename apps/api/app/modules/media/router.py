@@ -20,6 +20,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.storage import get_storage
 from app.models.tenant_settings import TenantSettings
+from app.models.users import User
 from app.modules.media import keys as media_keys
 from app.modules.media import service
 from app.modules.media.schemas import (
@@ -37,6 +38,9 @@ from app.modules.media.schemas import (
     PresignRequest,
     PresignResponse,
     QuizProctoringOut,
+    ReviewIn,
+    ReviewOut,
+    ReviewQueueItem,
     SessionCreate,
     SessionOut,
     TicketOut,
@@ -47,13 +51,17 @@ from app.modules.proctoring.models import (
     ProctoringMediaSegment,
     ProctoringPolicy,
     ProctoringPreparation,
+    ProctoringReview,
     ProctoringSession,
 )
 from app.modules.proctoring.states import (
     PreparationState,
+    ProctoringTransitionError,
     SessionState,
     required_camera_roles,
+    transition_session,
 )
+from app.modules.quizzes.models import Quiz
 
 logger = logging.getLogger(__name__)
 
@@ -489,6 +497,104 @@ async def health(
             gap_seconds=session.gap_seconds,
             assembled=assembled,
         )
+    except service.MediaError as error:
+        raise _fail(error) from error
+
+
+@router.get("/review/queue", response_model=list[ReviewQueueItem])
+async def review_queue(
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+    user=Depends(require_tenant_user()),  # noqa: B008
+    limit: int = 50,
+):
+    """Recordings that are finished but have no reviewer decision yet."""
+
+    if not service.can_view(user.role, is_owner=False):
+        raise HTTPException(status_code=403, detail="proctoring_not_reviewer")
+    bounded = max(1, min(int(limit), 100))
+    rows = (
+        await db.execute(
+            select(
+                ProctoringSession,
+                Quiz.title,
+                User.first_name,
+                User.last_name,
+            )
+            .join(Quiz, Quiz.id == ProctoringSession.quiz_id)
+            .join(User, User.id == ProctoringSession.user_id)
+            .outerjoin(
+                ProctoringReview, ProctoringReview.session_id == ProctoringSession.id
+            )
+            .where(
+                ProctoringSession.tenant_id == user.tenant_id,
+                ProctoringSession.state.in_(
+                    [SessionState.FINALIZING.value, SessionState.COMPLETED.value]
+                ),
+                ProctoringReview.id.is_(None),
+            )
+            .order_by(ProctoringSession.started_at.desc())
+            .limit(bounded)
+        )
+    ).all()
+    return [
+        ReviewQueueItem(
+            session_id=session.id,
+            quiz_id=session.quiz_id,
+            quiz_title=title,
+            student_name=" ".join(part for part in (first, last) if part) or None,
+            state=session.state,
+            started_at=session.started_at,
+            finalized_at=session.finalized_at,
+            gap_seconds=session.gap_seconds or 0,
+        )
+        for session, title, first, last in rows
+    ]
+
+
+@router.post("/sessions/{session_id}/review", response_model=ReviewOut)
+async def review_session(
+    session_id: uuid.UUID,
+    payload: ReviewIn,
+    db: AsyncSession = Depends(get_db),  # noqa: B008
+    user=Depends(require_tenant_user()),  # noqa: B008
+):
+    """Append a reviewer decision and move the recording to its final state."""
+
+    if not service.can_view(user.role, is_owner=False):
+        raise HTTPException(status_code=403, detail="proctoring_not_reviewer")
+    try:
+        session = await service.load_session(
+            db, tenant_id=user.tenant_id, session_id=session_id
+        )
+        if session.state not in (
+            SessionState.FINALIZING.value,
+            SessionState.COMPLETED.value,
+        ):
+            raise service.MediaError(
+                "proctoring_session_not_reviewable", status_code=409
+            )
+        target = service.review_target_state(payload.decision)
+        session.state = transition_session(session.state, target).value
+        review = ProctoringReview(
+            tenant_id=user.tenant_id,
+            session_id=session.id,
+            reviewer_id=user.id,
+            decision=payload.decision,
+            reason=payload.reason,
+            created_at=datetime.now(UTC),
+        )
+        db.add(review)
+        await db.flush()
+        return ReviewOut(
+            session_id=session.id,
+            decision=review.decision,
+            state=session.state,
+            created_at=review.created_at,
+        )
+    except ProctoringTransitionError as error:
+        raise HTTPException(
+            status_code=409, detail="proctoring_session_not_reviewable"
+        ) from error
     except service.MediaError as error:
         raise _fail(error) from error
 

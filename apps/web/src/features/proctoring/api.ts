@@ -209,3 +209,60 @@ export function startSession(
 ): Promise<StartedSession> {
   return call<StartedSession>(fetcher, base, '/media/sessions', payload);
 }
+
+export interface ReviewQueueItem {
+  session_id: string;
+  quiz_id: string;
+  quiz_title: string | null;
+  student_name: string | null;
+  state: string;
+  started_at: string;
+  finalized_at: string | null;
+  gap_seconds: number;
+}
+
+export interface PlaybackItem {
+  role: string;
+  state: string;
+  timeline: Record<string, unknown>;
+  segments: Array<{ index: number; url: string; duration_ms: number; capture_started_at: string }>;
+  assembled_url: string | null;
+}
+
+export function fetchReviewQueue(
+  fetcher: Fetcher,
+  base: string,
+  limit = 50,
+): Promise<ReviewQueueItem[]> {
+  return call<ReviewQueueItem[]>(fetcher, base, `/media/review/queue?limit=${limit}`, undefined, {
+    method: 'GET',
+  });
+}
+
+export function fetchPlayback(
+  fetcher: Fetcher,
+  base: string,
+  sessionId: string,
+  role: CameraRole,
+): Promise<PlaybackItem> {
+  return call<PlaybackItem>(
+    fetcher,
+    base,
+    `/media/sessions/${sessionId}/playback?role=${role}`,
+    undefined,
+    { method: 'GET' },
+  );
+}
+
+export function decideReview(
+  fetcher: Fetcher,
+  base: string,
+  sessionId: string,
+  decision: 'confirmed' | 'rejected' | 'technical_failure',
+  reason?: string,
+): Promise<{ session_id: string; decision: string; state: string; created_at: string }> {
+  return call(fetcher, base, `/media/sessions/${sessionId}/review`, {
+    decision,
+    ...(reason ? { reason } : {}),
+  });
+}

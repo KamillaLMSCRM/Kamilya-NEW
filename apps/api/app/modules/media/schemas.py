@@ -57,6 +57,29 @@ class QuizProctoringOut(BaseModel):
     session_state: str | None = None
 
 
+class ReviewQueueItem(BaseModel):
+    session_id: UUID
+    quiz_id: UUID
+    quiz_title: str | None = None
+    student_name: str | None = None
+    state: str
+    started_at: datetime
+    finalized_at: datetime | None = None
+    gap_seconds: int = 0
+
+
+class ReviewIn(BaseModel):
+    decision: str = Field(pattern="^(confirmed|rejected|technical_failure)$")
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+class ReviewOut(BaseModel):
+    session_id: UUID
+    decision: str
+    state: str
+    created_at: datetime
+
+
 class PresignSegment(BaseModel):
     index: int = Field(ge=0)
     key: str

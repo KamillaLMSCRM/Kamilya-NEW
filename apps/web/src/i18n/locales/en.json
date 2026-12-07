@@ -1,4 +1,14 @@
 {
+  "proctoringReview": {
+    "title": "Recording review",
+    "empty": "The queue is empty",
+    "select": "Pick a recording on the left",
+    "confirm": "Confirm",
+    "reject": "Reject",
+    "technical": "Technical failure",
+    "failed": "Could not save the decision",
+    "noAccess": "This page is for methodologists and admins"
+  },
   "proctoringCheck": {
     "needs-camera": "Check your camera before you start",
     "checking": "Checking the camera and connection",
@@ -228,6 +238,7 @@
     }
   },
   "nav": {
+    "proctoringReview": "Recordings to review",
 
    "home": "Home",
     "dashboard": "Dashboard",

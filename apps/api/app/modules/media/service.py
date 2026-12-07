@@ -30,6 +30,7 @@ from app.modules.proctoring.models import (
 )
 from app.modules.proctoring.states import (
     PreparationState,
+    ReviewDecision,
     SessionState,
     transition,
     transition_session,
@@ -542,6 +543,26 @@ async def delete_session_media(
 
 def can_view(user_role: str, *, is_owner: bool) -> bool:
     return is_owner or user_role in ("methodologist", "admin", "superadmin")
+
+
+REVIEW_TARGET_STATE = {
+    ReviewDecision.CONFIRMED.value: SessionState.COMPLETED.value,
+    ReviewDecision.REJECTED.value: SessionState.COMPLETED.value,
+    ReviewDecision.TECHNICAL_FAILURE.value: SessionState.TECHNICAL_FAILURE.value,
+}
+
+
+def review_target_state(decision: str) -> str:
+    """Session state a reviewer decision moves the recording to.
+
+    Rejection still completes the recording: the bytes were fine, the behaviour
+    was not. A technical failure is the only branch that opens a retake.
+    """
+
+    try:
+        return REVIEW_TARGET_STATE[decision]
+    except KeyError as exc:
+        raise MediaError("proctoring_review_decision_unknown", status_code=400) from exc
 
 
 def require_session_owner_or_reviewer(session: ProctoringSession, *, user_id: uuid.UUID, role: str) -> None:
