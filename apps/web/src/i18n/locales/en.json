@@ -241,6 +241,8 @@
     "passwordLoginHint": "Use the password you set during registration or received from your administrator.",
     "loggingIn": "Signing in...",
     "loginFailed": "Could not sign in",
+    "corporateLogin": "Sign in with your company account",
+    "corporateLoginFailed": "Could not sign in with your company account. Try again or contact your administrator.",
     "accountCreated": "Account created! Please login.",
     "passwordMin": "Minimum 8 characters",
     "passwordMinHint": "Password must be at least 8 characters long",

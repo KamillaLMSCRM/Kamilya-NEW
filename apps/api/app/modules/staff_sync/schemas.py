@@ -29,6 +29,7 @@ class StaffSyncEventRequest(BaseModel):
     action: StaffSyncAction
     external_employee_id: str = Field(..., min_length=1, max_length=200)
     effective_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    source_sequence: int | None = Field(default=None, strict=True, ge=1, le=2**63 - 1)
     employee: StaffSyncEmployeeInput | None = None
 
     model_config = ConfigDict(extra="forbid")
@@ -37,6 +38,10 @@ class StaffSyncEventRequest(BaseModel):
     def validate_action_payload(self) -> StaffSyncEventRequest:
         if self.action == "upsert" and self.employee is None:
             raise ValueError("employee is required for upsert")
+        if self.source_sequence is not None and (
+            "effective_at" not in self.model_fields_set or self.effective_at.utcoffset() is None
+        ):
+            raise ValueError("ordered events require an explicit effective_at with time zone")
         return self
 
 

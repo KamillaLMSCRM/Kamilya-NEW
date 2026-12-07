@@ -42,6 +42,8 @@ RATE_LIMITS: dict[str, RateLimitConfig] = {
     "/api/v1/auth/generate-code": RateLimitConfig(requests_per_minute=10, requests_per_hour=60, burst_size=5),
     "/api/v1/auth/email/request-code": RateLimitConfig(requests_per_minute=5, requests_per_hour=20, burst_size=3),
     "/api/v1/auth/email/verify-code": RateLimitConfig(requests_per_minute=10, requests_per_hour=60, burst_size=5),
+    "/api/v1/auth/corporate/start": RateLimitConfig(requests_per_minute=10, requests_per_hour=60, burst_size=5),
+    "/api/v1/auth/corporate/finish": RateLimitConfig(requests_per_minute=10, requests_per_hour=60, burst_size=5),
     "/api/v1/invitations/": RateLimitConfig(requests_per_minute=10, requests_per_hour=60, burst_size=5),
     "/api/v1/kiosks/": RateLimitConfig(requests_per_minute=20, requests_per_hour=200, burst_size=5),
     "/api/v1/assignment-access/": RateLimitConfig(requests_per_minute=10, requests_per_hour=60, burst_size=5),
@@ -70,6 +72,8 @@ PUBLIC_AUTH_ENDPOINTS = frozenset(
         "/api/v1/auth/generate-code",
         "/api/v1/auth/email/request-code",
         "/api/v1/auth/email/verify-code",
+        "/api/v1/auth/corporate/start",
+        "/api/v1/auth/corporate/finish",
         "/api/v1/tenants/register",
         "/api/v1/tenants/register/request-code",
     }

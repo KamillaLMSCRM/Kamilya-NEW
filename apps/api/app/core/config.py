@@ -118,6 +118,7 @@ class Settings(BaseSettings):
     AUTH_COOKIE_PROFILE: Literal["same_site", "cross_site"] = "same_site"
     AUTH_COOKIE_SECURE: bool = True
     AUTH_REFRESH_BODY_FALLBACK: bool = False
+    AUTH_CORPORATE_OIDC_CONFIG: SecretStr = SecretStr("")
     # No-email assignment sessions remain memory-only access tokens: unlike a
     # normal login they never receive a refresh cookie. Keep the bounded TTL
     # long enough to complete a course without turning the copied credential

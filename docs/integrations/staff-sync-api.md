@@ -4,6 +4,9 @@ Status: canonical contract. The single-event vertical slice is deployed to
 Render dev at revision `0132` and release
 `cf12ee260f0080ebcc4d70b440d4849bb70f8a10`. No real tenant credential has
 been issued and no production activation is claimed.
+The ordered-feed extension and the 1C transport example are a local candidate.
+They require database integration and a run on the target 1C configuration
+before activating a customer feed.
 
 ## Scope and tenancy
 
@@ -13,11 +16,11 @@ token. A caller must not select or override a tenant through a request body.
 The implemented single-event endpoint is:
 
 ```text
-POST /v1/integrations/staff-sync/events
+POST /api/v1/integrations/staff-sync/events
 ```
 
 Credential management is available to a tenant administrator at
-`/v1/integrations/staff-sync/credential`. The machine endpoint resolves the
+`/api/v1/integrations/staff-sync/credential`. The machine endpoint resolves the
 tenant from the credential lookup function, sets database tenant context, and
 uses FORCE RLS tables. Issuing a credential remains an explicit activation.
 
@@ -84,6 +87,54 @@ Matching precedence:
 Email and phone are attributes, not identity. Conflicting email, duplicate
 personnel numbers, missing required identity, or an identity collision produces
 an item-level conflict and no mutation for that item.
+
+### Preparing a 1C connection
+
+Use the existing endpoint, with `source` fixed for the source connection (for
+example, `1c-hr`). Send the HR configuration's persistent employee record ID
+as `external_employee_id` and the actual personnel number, preserving leading
+zeroes. Agree on position external keys before the first load. A position is
+required when creating a missing employee. Existing employees from an Excel
+load can be linked by personnel number without resending their position. Actual
+placement changes subject to staff-workspace review use the reviewed transfer.
+
+Upserts preserve the current email, phone and hire date where the incoming
+values are missing, null or, for phone, blank. An empty upstream field does not
+erase those attributes. For a contact correction, send the new value or use
+the employee card to clear the field.
+
+Build a durable outgoing event in 1C with its ID, time in ISO 8601 including
+the offset, and JSON payload. Include `source_sequence`, a persistent integer
+starting at 1 for each employee identity in the source. Send over HTTPS with `Authorization: Bearer
+<integration token>`, `Content-Type: application/json` and the same event
+ID in `Idempotency-Key`. After a connection failure, retry the saved payload
+with the original ID and `effective_at`. Delay and retry transient failures,
+including throttling. Keep explicit conflicts for review and avoid automatic
+retries on invalid credentials or invalid input. Use per-employee ordered
+delivery and stop subsequent sends for that employee until an ambiguous
+outcome is resolved. An HTTP 200 with `status=conflict` is a rejected change.
+Use an explicit event for reactivation or termination. Missing employees in
+an extract are never a termination instruction.
+
+The [1C server transport module](1c_staff_sync_transport.bsl) accepts the saved
+event ID and JSON. The configuration-specific background job owns the durable
+queue, backoff and retry cap. Advance an employee's queue only on `delivered`.
+On `wait_predecessor`, deliver the missing event first. On `review`, show the
+blocked employee event to the operator. On `stop`, check the access settings
+before resuming. Transport errors return stable codes without logging tokens,
+raw response bodies or employee data. Use the approved HTTPS host and allow
+network access from the 1C server to that host.
+
+The server checks exact replay before checking the current sequence. A gap
+returns HTTP 409 `source_sequence_gap` with the expected number. A new event
+with an old number returns `source_sequence_stale`. After the first successful
+numbered event for the employee, new events without a number return
+`source_sequence_required`. Rejected business changes are recorded with the
+original event ID and do not advance the number. After resolving the issue,
+send the corrected change with a new event ID and the still-expected number.
+Reuse an event ID only for a byte-for-byte retry. Keep the stored sequence
+column when rolling back the application so restarting the ordered connector
+does not release already consumed numbers.
 
 ## Actions
 

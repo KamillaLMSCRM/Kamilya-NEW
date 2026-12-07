@@ -10,7 +10,7 @@ from typing import Any, cast
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,13 +57,32 @@ def integrity_conflict_code(exc: IntegrityError) -> str | None:
 
 
 def canonical_event_sha256(payload: StaffSyncEventRequest) -> str:
+    fields = payload.model_dump(mode="json")
+    if payload.source_sequence is None:
+        # Keep the digests of already accepted unnumbered events replayable.
+        fields.pop("source_sequence")
     canonical = json.dumps(
-        payload.model_dump(mode="json"),
+        fields,
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def require_next_sequence(sequence: int | None, last_sequence: int | None) -> None:
+    if sequence is None and last_sequence is None:
+        return
+    expected = (last_sequence or 0) + 1
+    if sequence == expected:
+        return
+    if sequence is None:
+        code = "source_sequence_required"
+    elif sequence < expected:
+        code = "source_sequence_stale"
+    else:
+        code = "source_sequence_gap"
+    raise HTTPException(status_code=409, detail={"code": code, "expected_source_sequence": expected})
 
 
 async def rotate_credential(
@@ -192,14 +211,17 @@ async def _assert_employee_keys_available(
 
 
 def _apply_employee_fields(user: User, employee: StaffSyncEmployeeInput) -> list[str]:
-    updates = {
+    updates: dict[str, object] = {
         "personnel_number": employee.personnel_number.strip(),
         "first_name": employee.first_name.strip(),
         "last_name": employee.last_name.strip(),
-        "email": str(employee.email).strip().lower() if employee.email else None,
-        "phone": (employee.phone or "").strip() or None,
-        "hire_date": employee.hire_date,
     }
+    if employee.email:
+        updates["email"] = str(employee.email).strip().lower()
+    if employee.phone and employee.phone.strip():
+        updates["phone"] = employee.phone.strip()
+    if employee.hire_date is not None:
+        updates["hire_date"] = employee.hire_date
     changed: list[str] = []
     for field, value in updates.items():
         if getattr(user, field) != value:
@@ -220,16 +242,7 @@ async def _upsert_employee(
     assert payload.employee is not None
     employee = payload.employee
     identity, user = await _identity_and_user(db, context, payload)
-    was_created = False
-    position = await _resolve_position(
-        db,
-        context.tenant_id,
-        employee.position_external_key,
-        required=user is None,
-    )
-
     if user is None:
-        was_created = False
         existing = await db.scalar(
             select(User).where(
                 User.tenant_id == context.tenant_id,
@@ -247,7 +260,16 @@ async def _upsert_employee(
                     "Personnel number and email point to different employee data",
                 )
             user = existing
-        else:
+
+    was_created = user is None
+    position = await _resolve_position(
+        db,
+        context.tenant_id,
+        employee.position_external_key,
+        required=was_created,
+    )
+    if identity is None:
+        if user is None:
             await _assert_employee_keys_available(
                 db,
                 context.tenant_id,
@@ -255,7 +277,6 @@ async def _upsert_employee(
                 current_user_id=None,
             )
             await assert_can_create_learners(db, context.tenant_id, requested=1)
-            was_created = True
             user = User(
                 tenant_id=context.tenant_id,
                 personnel_number=employee.personnel_number.strip(),
@@ -390,6 +411,21 @@ async def process_event(
             replayed=True,
         )
 
+    # Serialize progress checks and employee changes, including unnumbered writers.
+    # Framing the scope avoids lock-key aliasing for IDs containing colons.
+    employee_lock_scope = json.dumps([str(context.tenant_id), payload.source, payload.external_employee_id])
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+        {"lock_key": f"staff-sync-employee:{employee_lock_scope}"},
+    )
+    identity_scope = (
+        StaffSyncIdentity.tenant_id == context.tenant_id,
+        StaffSyncIdentity.source == payload.source,
+        StaffSyncIdentity.external_employee_id == payload.external_employee_id,
+    )
+    last_sequence = await db.scalar(select(StaffSyncIdentity.last_source_sequence).where(*identity_scope))
+    require_next_sequence(payload.source_sequence, last_sequence)
+
     event = StaffSyncEvent(
         tenant_id=context.tenant_id,
         credential_id=context.credential_id,
@@ -436,6 +472,15 @@ async def process_event(
                     user, event_status, changed = await _upsert_employee(
                         db, context, payload, allow_reactivate=True,
                     )
+            if payload.source_sequence is not None:
+                identity_id = await db.scalar(
+                    update(StaffSyncIdentity)
+                    .where(*identity_scope)
+                    .values(last_source_sequence=payload.source_sequence)
+                    .returning(StaffSyncIdentity.id)
+                )
+                if identity_id is None:
+                    raise RuntimeError("Accepted ordered Staff Sync event has no identity")
         cast(Any, event).employee_id = user.id
         cast(Any, event).status = event_status
         cast(Any, event).outcome_json = {"changed_fields": changed}

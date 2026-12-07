@@ -19,6 +19,7 @@ from app.core.auth import (
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.email import EmailService
+from app.core.trial_limits import assert_tenant_access
 from app.models.tenants import Tenant
 from app.models.users import User
 from app.modules.audit.service import log_action
@@ -28,6 +29,14 @@ from app.modules.auth.auth_sessions import (
     generate_auth_code,
 )
 from app.modules.auth.browser_session import BrowserSessionPolicy, get_browser_session_policy
+from app.modules.auth.corporate_oidc import (
+    CorporateOIDCFinish,
+    CorporateOIDCStart,
+    configured_provider,
+    consume_login,
+    exchange_code,
+    start_login,
+)
 from app.modules.auth.email_otp import consume_email_code, create_email_code
 from app.modules.auth.schemas import (
     LoginRequest,
@@ -449,6 +458,7 @@ class EmailCodeResponse(BaseModel):
 
 class AuthCapabilitiesResponse(BaseModel):
     telegram_login_enabled: bool
+    corporate_login_enabled: bool = False
 
 
 @router.get("/capabilities", response_model=AuthCapabilitiesResponse)
@@ -456,7 +466,68 @@ async def auth_capabilities() -> AuthCapabilitiesResponse:
     """Return safe, public capability flags for the login screen."""
     return AuthCapabilitiesResponse(
         telegram_login_enabled=is_telegram_login_enabled(),
+        corporate_login_enabled=configured_provider() is not None,
     )
+
+
+@router.post("/corporate/start")
+async def start_corporate_login(
+    req: CorporateOIDCStart,
+    response: Response,
+    policy: Annotated[BrowserSessionPolicy, Depends(_enforce_browser_session_request)],
+):
+    config = configured_provider()
+    if config is None:
+        raise HTTPException(status_code=404, detail={"code": "corporate_login_disabled"})
+    redirect_uri = f"{policy.application_origin}/login/corporate"
+    response.headers["Cache-Control"] = "no-store"
+    return {"authorization_url": await start_login(config, req.browser_binding, redirect_uri)}
+
+
+@router.post("/corporate/finish")
+async def finish_corporate_login(
+    req: CorporateOIDCFinish,
+    response: Response,
+    policy: Annotated[BrowserSessionPolicy, Depends(_enforce_browser_session_request)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    config = configured_provider()
+    if config is None:
+        raise HTTPException(status_code=404, detail={"code": "corporate_login_disabled"})
+    redirect_uri = f"{policy.application_origin}/login/corporate"
+    pending = await consume_login(config, req.state, req.browser_binding, redirect_uri)
+    user_id = await exchange_code(config, pending, req.code)
+
+    await db.execute(text("SELECT set_current_tenant(:tid)"), {"tid": str(config.tenant_id)})
+    await assert_tenant_access(db, config.tenant_id)
+    user = await db.scalar(
+        select(User)
+        .where(
+            User.id == user_id, User.tenant_id == config.tenant_id,
+            User.role == "student", User.is_active.is_(True), User.status == "active",
+        )
+        .with_for_update()
+    )
+    if user is None or await get_user_roles(db, user) != ["student"]:
+        raise HTTPException(status_code=401, detail={"code": "corporate_login_denied"})
+
+    now = datetime.now(UTC)
+    user.last_login = now
+    user_payload = await build_user_payload(db, user)
+    claims = {
+        "sub": str(user.id),
+        "tenant_id": config.tenant_id,
+        "active_role": "student",
+        "auth_time": int(now.timestamp()),
+    }
+    access_token = create_access_token({**claims, "roles": ["student"]})
+    refresh_token = create_refresh_token(claims)
+    await issue_refresh_session(db, user, refresh_token)
+    await log_action(db, config.tenant_id, "login.corporate_oidc", "user", resource_id=str(user.id), user_id=user.id)
+    await db.commit()
+    policy.set_refresh_cookie(response, refresh_token)
+    response.headers["Cache-Control"] = "no-store"
+    return {"verified": True, "access_token": access_token, "expires_in": 900, "user": user_payload}
 
 
 async def _lookup_login_user_by_email(db, email: str) -> dict | None:
