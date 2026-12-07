@@ -76,6 +76,7 @@ interface QuizAttempt {
   id: string;
   score_percent: number;
   passed: boolean;
+  review_pending?: boolean;
   started_at: string;
   completed_at: string | null;
 }
@@ -779,7 +780,7 @@ function ScopedQuizPlayer() {
                 {attempts.map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center gap-3 py-3 text-sm first:pt-0 last:pb-0">
                     <Badge variant={a.passed ? 'default' : 'outline'}>
-                      {a.score_percent}%
+                      {a.review_pending ? '—' : `${a.score_percent}%`}
                     </Badge>
                     <span className={`flex items-center gap-1 ${a.passed ? 'text-success' : 'text-destructive'}`}>
                       {a.passed ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}

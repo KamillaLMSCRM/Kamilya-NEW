@@ -52,6 +52,7 @@ from app.modules.proctoring.models import (
     ProctoringPolicy,
     ProctoringPreparation,
     ProctoringReview,
+    ProctoringReviewView,
     ProctoringSession,
 )
 from app.modules.proctoring.states import (
@@ -458,6 +459,19 @@ async def playback(
     try:
         session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id)
         service.require_session_owner_or_reviewer(session, user_id=user.id, role=user.role)
+        if session.user_id != user.id:
+            # A reviewer opening the recording is an auditable event: the
+            # decision must rest on a view that was actually recorded.
+            db.add(
+                ProctoringReviewView(
+                    tenant_id=user.tenant_id,
+                    session_id=session.id,
+                    reviewer_id=user.id,
+                    media_role=role,
+                    viewed_at=datetime.now(UTC),
+                )
+            )
+            await db.flush()
         result = await service.playback(
             db, get_storage(), tenant_id=user.tenant_id, session=session, role=role
         )

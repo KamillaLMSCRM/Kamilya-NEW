@@ -583,6 +583,32 @@ async def start_quiz_variant(
     return await _variant_view(db, quiz, user, variant, language, selection)
 
 
+async def _attempts_pending_review(
+    db: AsyncSession, *, user: User, quiz_id: UUID, attempt_ids: list[UUID]
+) -> set[UUID]:
+    """Attempts whose recording has no reviewer decision yet."""
+
+    if not attempt_ids:
+        return set()
+
+    from app.modules.proctoring.models import ProctoringReview, ProctoringSession
+
+    reviewed_sessions = select(ProctoringReview.session_id).where(
+        ProctoringReview.tenant_id == user.tenant_id
+    )
+    rows = (
+        await db.execute(
+            select(ProctoringSession.quiz_attempt_id).where(
+                ProctoringSession.tenant_id == user.tenant_id,
+                ProctoringSession.quiz_id == quiz_id,
+                ProctoringSession.quiz_attempt_id.in_(attempt_ids),
+                ProctoringSession.id.not_in(reviewed_sessions),
+            )
+        )
+    ).scalars()
+    return {row for row in rows if row is not None}
+
+
 async def _finalize_proctoring_for_submit(
     db: AsyncSession, *, user: User, quiz_id: UUID, attempt_id: UUID
 ) -> bool:
@@ -753,8 +779,18 @@ async def list_attempts(
     user=Depends(get_current_user),
 ):
     """Get user's attempts for a quiz."""
+
     await _require_quiz_access(db, quiz_id, user)
-    return await get_user_attempts(db, quiz_id, user.id, user.tenant_id)
+    attempts = await get_user_attempts(db, quiz_id, user.id, user.tenant_id)
+    pending = await _attempts_pending_review(
+        db, user=user, quiz_id=quiz_id, attempt_ids=[attempt.id for attempt in attempts]
+    )
+    return [
+        QuizAttemptResponse.model_validate(attempt).model_copy(
+            update={"review_pending": attempt.id in pending}
+        )
+        for attempt in attempts
+    ]
 
 
 @router.get("/{quiz_id}/stats")
