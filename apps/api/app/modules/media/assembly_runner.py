@@ -78,11 +78,10 @@ def assemble_track(
     )
     plan = plan_assembly(timeline)
     if plan.mode == "incomplete":
-        raise RuntimeError("no stored segments to assemble")
-    if plan.mode != "concat":
-        # The player still receives per-segment URLs; a single file with
-        # repaired timestamps is a later refinement, tracked by M2.
-        return {"mode": plan.mode, "assembled": False, "gaps": len(plan.gaps)}
+        return {"mode": "incomplete", "assembled": False, "gaps": 0}
+    # Concatenation is attempted even with gaps: the timeline already excludes
+    # them from media time, so the file and the manifest agree. Reencoding is a
+    # fallback only if the M0 spike shows the fragments cannot be joined.
 
     with tempfile.TemporaryDirectory(prefix="proctoring-") as workdir:
         work = Path(workdir)
