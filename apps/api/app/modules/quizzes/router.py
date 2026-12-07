@@ -507,14 +507,14 @@ async def get_quiz(
     )
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
-    structured_learner = user.role == "student" and any(q["type"] in {"ordering", MATCHING_PAIRS} for q in quiz["questions"])
-    if (language or structured_learner) and authorized_quiz.lesson_id:
+    learner = user.role == "student"
+    if (language or learner) and authorized_quiz.lesson_id:
         from app.modules.lessons.models import Lesson, Module
 
         course = await db.scalar(select(Course).join(Module, Module.course_id == Course.id)
                                  .join(Lesson, Lesson.module_id == Module.id)
                                  .where(Lesson.id == authorized_quiz.lesson_id, Course.tenant_id == user.tenant_id))
-        if course and structured_learner:
+        if course and learner:
             link_enrollment_id = getattr(user, "assignment_access_enrollment_id", None)
             if link_enrollment_id is not None:
                 quiz["attempt_enrollment_id"] = link_enrollment_id

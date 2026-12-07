@@ -279,9 +279,10 @@ def _preparation(state: str = "ready", expires_in_seconds: int = 600) -> Proctor
     )
 
 
-def test_start_session_closes_the_preparation_once():
-    preparation = _preparation()
-    session = start_session_from_preparation(preparation=preparation, duration_minutes=30)
+@pytest.mark.parametrize("state", ["open", "ready"])
+def test_start_session_closes_the_preparation_once(state):
+    preparation = _preparation(state=state)
+    session = start_session_from_preparation(preparation=preparation, duration_minutes=30, cameras_ready=True)
     assert session.state == "active"
     assert preparation.state == "started"
     assert session.deadline_at > session.started_at
@@ -290,15 +291,23 @@ def test_start_session_closes_the_preparation_once():
 def test_start_session_refuses_a_closed_preparation():
     preparation = _preparation(state="started")
     with pytest.raises(MediaError) as error:
-        start_session_from_preparation(preparation=preparation, duration_minutes=30)
+        start_session_from_preparation(preparation=preparation, duration_minutes=30, cameras_ready=True)
     assert error.value.code == "proctoring_preparation_already_started"
 
 
 def test_start_session_refuses_an_expired_preparation():
     preparation = _preparation(expires_in_seconds=-1)
     with pytest.raises(MediaError) as error:
-        start_session_from_preparation(preparation=preparation, duration_minutes=30)
+        start_session_from_preparation(preparation=preparation, duration_minutes=30, cameras_ready=True)
     assert error.value.code == "proctoring_preparation_expired"
+
+
+def test_start_session_requires_delivered_trial_recording():
+    preparation = _preparation(state="open")
+    with pytest.raises(MediaError) as error:
+        start_session_from_preparation(preparation=preparation, duration_minutes=30, cameras_ready=False)
+    assert error.value.code == "proctoring_camera_not_ready"
+    assert preparation.state == "open"
 
 
 # --- assembly -------------------------------------------------------------

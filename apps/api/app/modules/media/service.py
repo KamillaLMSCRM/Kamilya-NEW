@@ -109,16 +109,14 @@ async def current_recording_policy(
 
 
 async def load_preparation(
-    db: AsyncSession, *, tenant_id: uuid.UUID, preparation_id: uuid.UUID
+    db: AsyncSession, *, tenant_id: uuid.UUID, preparation_id: uuid.UUID, lock: bool = False
 ) -> ProctoringPreparation:
-    row = (
-        await db.execute(
-            select(ProctoringPreparation).where(
-                ProctoringPreparation.id == preparation_id,
-                ProctoringPreparation.tenant_id == tenant_id,
-            )
-        )
-    ).scalar_one_or_none()
+    query = select(ProctoringPreparation).where(
+        ProctoringPreparation.id == preparation_id, ProctoringPreparation.tenant_id == tenant_id,
+    )
+    if lock:
+        query = query.with_for_update()
+    row = (await db.execute(query)).scalar_one_or_none()
     if row is None:
         raise MediaError("proctoring_preparation_not_found", status_code=404)
     return row
@@ -406,6 +404,7 @@ def start_session_from_preparation(
     *,
     preparation: ProctoringPreparation,
     duration_minutes: int,
+    cameras_ready: bool,
     now: datetime | None = None,
 ) -> ProctoringSession:
     """Build the session row. The caller commits it atomically with the quota."""
@@ -415,8 +414,11 @@ def start_session_from_preparation(
         raise MediaError("proctoring_preparation_already_started", status_code=409)
     if preparation.expires_at < moment:
         raise MediaError("proctoring_preparation_expired", status_code=409)
-    transition(preparation.state, PreparationState.STARTED.value)
-    preparation.state = PreparationState.STARTED.value
+    if not cameras_ready:
+        raise MediaError("proctoring_camera_not_ready", status_code=409)
+    if preparation.state == PreparationState.OPEN.value:
+        preparation.state = transition(preparation.state, PreparationState.READY).value
+    preparation.state = transition(preparation.state, PreparationState.STARTED).value
     preparation.started_at = moment
     return ProctoringSession(
         tenant_id=preparation.tenant_id,

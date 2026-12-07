@@ -409,12 +409,19 @@ async def start_session(
 
     try:
         preparation = await service.load_preparation(
-            db, tenant_id=user.tenant_id, preparation_id=payload.preparation_id
+            db, tenant_id=user.tenant_id, preparation_id=payload.preparation_id, lock=True
         )
         if preparation.user_id != user.id:
             raise service.MediaError("proctoring_preparation_not_found", status_code=404)
+        policy = await db.get(ProctoringPolicy, preparation.policy_id)
+        if policy is None or policy.tenant_id != user.tenant_id or policy.quiz_id != preparation.quiz_id:
+            raise service.MediaError("proctoring_policy_not_found", status_code=404)
+        readiness = service.preparation_readiness(
+            service.get_media_storage(), tenant_id=user.tenant_id, preparation_id=preparation.id,
+            roles=tuple(role.value for role in required_camera_roles(policy.mode)),
+        )
         session = service.start_session_from_preparation(
-            preparation=preparation, duration_minutes=payload.duration_minutes
+            preparation=preparation, duration_minutes=payload.duration_minutes, cameras_ready=readiness["ready"],
         )
         db.add(session)
         await db.flush()
