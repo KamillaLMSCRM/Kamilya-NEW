@@ -20,6 +20,8 @@ import { OrderingAnswer, orderingCopy } from '@/features/quiz/OrderingAnswer';
 import { attemptChoiceOrder } from '@/lib/attemptChoiceOrder';
 import { getLearnerWorkspaceCopy } from '@/features/learner-workspace/copy';
 import { LearnerEvidenceConfirmation } from '@/features/learner-workspace/LearnerEvidenceConfirmation';
+import { ProctoringCheck } from '@/features/proctoring/ProctoringCheck';
+import { useQuizProctoring } from '@/features/proctoring/useQuizProctoring';
 
 interface QuizChoice extends MatchingChoice {
   id: string;
@@ -67,12 +69,14 @@ interface QuizResult {
   passed: boolean;
   message: string;
   training_evidence_event_id?: string;
+  review_pending?: boolean;
 }
 
 interface QuizAttempt {
   id: string;
   score_percent: number;
   passed: boolean;
+  review_pending?: boolean;
   started_at: string;
   completed_at: string | null;
 }
@@ -141,6 +145,13 @@ function ScopedQuizPlayer() {
   const [assignmentRemainingSeconds, setAssignmentRemainingSeconds] = useState<number | null>(null);
   const [downloadingAttemptId, setDownloadingAttemptId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const proctoring = useQuizProctoring({
+    quizId,
+    enrollmentId: quiz?.attempt_enrollment_id ?? null,
+    apiBase: `${API_URL}/v1`,
+    token: token ?? null,
+    durationMinutes: quiz?.time_limit ?? 60,
+  });
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const handleSubmitRef = useRef<() => void>(() => undefined);
   const attemptStartedAtRef = useRef(Date.now());
@@ -403,6 +414,7 @@ function ScopedQuizPlayer() {
           ? (quiz.time_limit * 60 - (timeLeft || 0))
           : Math.max(0, Math.round((Date.now() - attemptStartedAtRef.current) / 1000)),
       };
+      await proctoring.finish();
       const res = await fetch(`${API_URL}/v1/quizzes/${quizId}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -435,7 +447,11 @@ function ScopedQuizPlayer() {
         if (!isCurrentAction()) return;
         toast.dismiss();
         const scorePercent = data.attempt.score_percent;
-        toast.success(`${data.passed ? t('quiz.passed') : t('quiz.failed')} ${t('quiz.result', { score: scorePercent })}`);
+        if (data.review_pending) {
+          toast.success(t('quiz.reviewPending'));
+        } else {
+          toast.success(`${data.passed ? t('quiz.passed') : t('quiz.failed')} ${t('quiz.result', { score: scorePercent })}`);
+        }
       } else {
         const err = await res.json();
         if (!isCurrentAction()) return;
@@ -576,18 +592,30 @@ function ScopedQuizPlayer() {
 
         {/* Results Summary */}
         {result && (
-          <WorkspacePanel className={result.passed ? 'border-success/40' : 'border-destructive/40'} bodyClassName="space-y-4 text-center sm:p-8">
-              <div className={`${result.passed ? 'text-success' : 'text-destructive'}`}>
-                {result.passed ? <CheckCircle2 className="w-12 h-12 mx-auto" /> : <XCircle className="w-12 h-12 mx-auto" />}
+          <WorkspacePanel className={result.review_pending ? 'border-border' : result.passed ? 'border-success/40' : 'border-destructive/40'} bodyClassName="space-y-4 text-center sm:p-8">
+              <div className={result.review_pending ? 'text-muted-foreground' : result.passed ? 'text-success' : 'text-destructive'}>
+                {result.review_pending ? (
+                  <Loader2 className="w-12 h-12 mx-auto animate-spin" />
+                ) : result.passed ? (
+                  <CheckCircle2 className="w-12 h-12 mx-auto" />
+                ) : (
+                  <XCircle className="w-12 h-12 mx-auto" />
+                )}
               </div>
               <p className="text-lg font-semibold" role="status">
-                {result.message}
+                {result.review_pending ? t('quiz.reviewPending') : result.message}
               </p>
-              <p className="text-sm text-muted-foreground">{result.passed ? copy.passHint : copy.failHint}</p>
-              <p className="text-sm text-muted-foreground">
-                {resultScore}% · {t('quiz.passScore')}: {quiz.pass_score}%
-              </p>
-              {!result.passed && <div className="space-y-2"><p className="text-sm" role="status">{!attemptsLoaded ? t('quiz.attemptHistoryUnavailable') : attemptsUsed >= quiz.attempt_limit ? copy.exhausted : `${copy.attemptsRemaining}: ${Math.max(0, quiz.attempt_limit - attemptsUsed)}`}</p>{!attemptsLoaded && <Button variant="outline" onClick={() => void fetchQuiz()}>{t('common.retry')}</Button>}</div>}
+              {result.review_pending ? (
+                <p className="text-sm text-muted-foreground">{t('quiz.reviewPendingHint')}</p>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-foreground">{result.passed ? copy.passHint : copy.failHint}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {resultScore}% · {t('quiz.passScore')}: {quiz.pass_score}%
+                  </p>
+                </>
+              )}
+              {!result.review_pending && !result.passed && <div className="space-y-2"><p className="text-sm" role="status">{!attemptsLoaded ? t('quiz.attemptHistoryUnavailable') : attemptsUsed >= quiz.attempt_limit ? copy.exhausted : `${copy.attemptsRemaining}: ${Math.max(0, quiz.attempt_limit - attemptsUsed)}`}</p>{!attemptsLoaded && <Button variant="outline" onClick={() => void fetchQuiz()}>{t('common.retry')}</Button>}</div>}
               <Button
                 variant="outline"
                 onClick={() => void downloadAttempt(result.attempt.id)}
@@ -634,6 +662,9 @@ function ScopedQuizPlayer() {
             activityKind="quiz"
           />
         )}
+
+        {/* Proctoring check and recording state */}
+        {!result ? <ProctoringCheck controller={proctoring} /> : null}
 
         {/* Question Navigation */}
         {!result && (
@@ -749,7 +780,7 @@ function ScopedQuizPlayer() {
                 {attempts.map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center gap-3 py-3 text-sm first:pt-0 last:pb-0">
                     <Badge variant={a.passed ? 'default' : 'outline'}>
-                      {a.score_percent}%
+                      {a.review_pending ? '—' : `${a.score_percent}%`}
                     </Badge>
                     <span className={`flex items-center gap-1 ${a.passed ? 'text-success' : 'text-destructive'}`}>
                       {a.passed ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}

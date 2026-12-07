@@ -122,6 +122,7 @@ export const ROUTES: readonly AppRoute[] = [
   { id: 'learning-paths-manage', href: '/learning-paths', capability: 'manage_content', labelKey: 'learningPaths.title', section: 'delivery', icon: 'route', order: 60, sidebar: true, commandPalette: true },
   { id: 'course-assignments', href: '/assignments', capability: 'manage_assignments', match: 'prefix', labelKey: 'nav.assignmentsAndAccess', section: 'delivery', icon: 'assignment', order: 70, sidebar: true, commandPalette: true },
   { id: 'methodologist-workbench', href: '/methodologist-workbench', capability: 'manage_assignments', feature: 'methodologist-workbench', labelKey: 'nav.methodologistWorkbench', section: 'delivery', icon: 'sparkles', order: 72, sidebar: true, commandPalette: true },
+  { id: 'proctoring-review', href: '/proctoring/review', capability: 'manage_assignments', labelKey: 'nav.proctoringReview', section: 'delivery', icon: 'assignment', order: 73, sidebar: true, commandPalette: true },
   { id: 'learning-cycles', href: '/learning-cycles', capability: 'manage_assignments', labelKey: 'learningCycles.title', section: 'delivery', icon: 'calendar', order: 75, sidebar: true, commandPalette: true },
   { id: 'competencies', href: '/competencies', capability: 'manage_qualifications', labelKey: 'competencies.title', section: 'workforce', icon: 'target', order: 80, sidebar: false, commandPalette: false },
   { id: 'surveys-manage', href: '/surveys', capability: 'manage_communications' },

@@ -2,7 +2,7 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev openssh-client \
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg gcc libpq-dev openssh-client \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 10001 kamilya \

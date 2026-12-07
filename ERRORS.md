@@ -11979,3 +11979,28 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: use the existing worker key digest for the key and the stage digest for the response identity.
 - Verification: DEV returned the saved lesson stage after a real journal write, and the resumed task read the same response from PostgreSQL.
 - Prevention: verify the detailed status with a checkpoint written by the actual worker journal on DEV PostgreSQL. Build local fixtures with the existing journal key function.
+
+## MEDIA-STORAGE-001 - The free media server lost its builds and its licence
+
+- Date: 2026-12-07.
+- Symptom: the DEV media host answered `410 Gone` for every MinIO download URL, and the build found under the new path refused every write with "No license is installed".
+- Cause: the MinIO community edition is end of life. Releases stopped on 2025-10-15, prebuilt binaries were withdrawn, the repository was archived on 2026-04-25, and three CVEs are fixed only in AIStor. AIStor Free costs nothing, but its licence of 2026-11-14 permits one node, up to 10 TiB, development and testing only, and forbids production use.
+- Fix: provision Garage 2.6 instead (AGPL-3.0, S3 API, presigned URLs, CORS, prefix expiration) with `scripts/ops/provision_media_storage.sh`. Application code did not change: only `S3_*` settings, with the bucket region set to `us-east-1`, which S3 clients assume.
+- Verification: `scripts/dev/check_media_storage_live.py` passes on CT141 - presigned PUT 200, HEAD size match, byte-identical GET, CORS preflight 200, delete, and 404 on a link issued before the delete.
+- Prevention: before adopting an infrastructure dependency, check that its licence still covers the intended environment, not only that the binary runs. Keep media behind the `StorageBackend` abstraction so the engine stays a configuration change. Garage has no conditional write (`If-None-Match` is ignored), so immutability is enforced by the database and by re-hashing each segment during assembly.
+
+## I18N-001 - A locale block was inserted into every nested object
+
+- Date: 2026-12-07.
+- Symptom: the proctoring labels rendered as raw keys, and the locale files carried the same block hundreds of times.
+- Cause: the block was added with a whole-string replace of `{` followed by a newline. That substring also matches every nested object opening, so one edit copied the block into all of them; a follow-up fix only removed one copy.
+- Fix: remove every copy of the block and insert a single one at the root, then verify against the last good commit that no top-level key disappeared (63 before, 64 after, none missing).
+- Verification: `JSON.parse` of ru/kk/en, key-count comparison with the previous commit, `tsc`, eslint and the web tests.
+- Prevention: edit locale files with the exact-key edit tool, not a global replace. When a global replace is unavoidable, anchor it on the file start (`^{\n`) or use a JSON round-trip; count occurrences before and after.
+
+## PROCTORING-001 - A valid policy write could not return a policy
+
+- Date: 2026-12-07.
+- Cause: the policy insert omitted its required author, the response expression absorbed the next route decorator, and version allocation was not serialized per quiz.
+- Fix: require an owned quiz and an authorized role, lock the quiz during version allocation, record the author, and register the review queue as its own route.
+- Prevention: test the assembled HTTP surface and consecutive policy writes on PostgreSQL as `lms_app`. A router import alone does not prove that a route is registered or that an insert can commit.

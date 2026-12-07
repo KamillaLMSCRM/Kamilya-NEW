@@ -73,6 +73,14 @@ class StorageBackend(ABC):
         """
         ...
 
+    def put_url(self, key: str, expires_in: int | None = None) -> str:
+        """Return a URL a browser can PUT to directly, bypassing the API.
+
+        Only object-storage backends can presign. Others raise, and the caller
+        must route bytes through the API instead.
+        """
+        raise NotImplementedError(f"{self.name} does not support direct upload")
+
     @property
     @abstractmethod
     def name(self) -> str:
