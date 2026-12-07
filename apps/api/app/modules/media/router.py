@@ -9,10 +9,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-import logging
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, cast
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, text
@@ -68,8 +67,6 @@ from app.modules.proctoring.states import (
     transition_session,
 )
 from app.modules.quizzes.models import Quiz
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/media", tags=["proctoring-media"])
 
@@ -137,6 +134,7 @@ async def _ticket(
     *,
     role: str | None = None,
     session_id: uuid.UUID | None = None,
+    generation: int | None = None,
 ) -> MediaTicket:
     try:
         ticket = verify_media_ticket(token, secret=get_settings().JWT_SECRET)
@@ -146,6 +144,8 @@ async def _ticket(
         raise HTTPException(status_code=403, detail="proctoring_ticket_role_mismatch")
     if session_id is not None and ticket.session_id != session_id:
         raise HTTPException(status_code=403, detail="proctoring_ticket_session_mismatch")
+    if generation is not None and ticket.generation != generation:
+        raise HTTPException(status_code=403, detail="proctoring_ticket_generation_mismatch")
     await _set_ticket_context(db, ticket)
     if ticket.session_id is not None:
         binding = (
@@ -154,6 +154,7 @@ async def _ticket(
                     ProctoringCameraBinding.session_id == ticket.session_id,
                     ProctoringCameraBinding.role == ticket.role,
                     ProctoringCameraBinding.generation == ticket.generation,
+                    ProctoringCameraBinding.token_sha256 == hashlib.sha256(token.encode()).hexdigest(),
                     ProctoringCameraBinding.revoked_at.is_(None),
                 )
             )
@@ -274,7 +275,7 @@ async def issue_preparation_ticket(
 
 
 @router.get("/t/{ticket}/status")
-async def phone_status(ticket: str, db: DbSession) -> dict[str, str | None]:
+async def phone_status(ticket: str, db: DbSession) -> dict[str, str | int | None]:
     """Tells the phone whether the attempt has started and where to record.
 
     Before the start the phone writes to the preparation. As soon as a session
@@ -283,26 +284,33 @@ async def phone_status(ticket: str, db: DbSession) -> dict[str, str | None]:
 
     actor = await _ticket(db, ticket, role="side", session_id=None)
     if actor.session_id is not None:
-        return {"session_id": str(actor.session_id), "role": actor.role}
+        active_session = await service.load_session(db, tenant_id=actor.tenant_id, session_id=actor.session_id)
+        return {"session_id": str(active_session.id), "role": actor.role, "generation": actor.generation,
+                "state": active_session.state, "ticket": None}
     session = (
         await db.execute(
             select(ProctoringSession)
             .where(
                 ProctoringSession.preparation_id == actor.preparation_id,
-                ProctoringSession.state.in_(
-                    [SessionState.ACTIVE.value, SessionState.FINALIZING.value]
-                ),
+                ProctoringSession.tenant_id == actor.tenant_id,
+                ProctoringSession.user_id == actor.user_id,
             )
             .order_by(ProctoringSession.started_at.desc())
             .limit(1)
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if session is None:
-        return {"session_id": None, "role": actor.role, "ticket": None}
+        return {"session_id": None, "role": actor.role, "state": "preparing",
+                "generation": actor.generation, "ticket": None}
+    if session.state != SessionState.ACTIVE.value:
+        return {"session_id": str(session.id), "role": actor.role, "state": session.state,
+                "generation": actor.generation, "ticket": None}
 
     # The preparation ticket cannot post a session id, so the phone receives a
     # fresh session ticket together with the session it must switch to.
     generation = await service.next_generation(db, session_id=session.id, role=actor.role)
+    ttl = service.recording_ticket_ttl(session)
     session_token = create_media_ticket(
         secret=get_settings().JWT_SECRET,
         tenant_id=session.tenant_id,
@@ -310,14 +318,17 @@ async def phone_status(ticket: str, db: DbSession) -> dict[str, str | None]:
         role=actor.role,
         generation=generation,
         session_id=session.id,
+        ttl_seconds=ttl,
     )
     await service.issue_ticket_binding(
-        db, session=session, role=actor.role, token=session_token, generation=generation
+        db, session=session, role=actor.role, token=session_token, generation=generation, ttl_seconds=ttl
     )
     return {
         "session_id": str(session.id),
         "role": actor.role,
         "ticket": session_token,
+        "generation": generation,
+        "state": session.state,
     }
 
 
@@ -400,6 +411,8 @@ async def start_session(
         preparation = await service.load_preparation(
             db, tenant_id=user.tenant_id, preparation_id=payload.preparation_id
         )
+        if preparation.user_id != user.id:
+            raise service.MediaError("proctoring_preparation_not_found", status_code=404)
         session = service.start_session_from_preparation(
             preparation=preparation, duration_minutes=payload.duration_minutes
         )
@@ -419,13 +432,14 @@ async def start_session(
 @router.post("/sessions/{session_id}/tickets", response_model=TicketOut)
 async def issue_ticket(
     session_id: uuid.UUID,
-    role: str,
+    role: Literal["front", "side"],
     db: DbSession,
     user: TenantUser,
 ) -> TicketOut:
     try:
-        session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id)
+        session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id, lock=True)
         service.require_session_owner(session, user_id=user.id)
+        ttl = service.recording_ticket_ttl(session)
         generation = await service.next_generation(db, session_id=session.id, role=role)
         token = create_media_ticket(
             secret=get_settings().JWT_SECRET,
@@ -434,9 +448,10 @@ async def issue_ticket(
             role=role,
             generation=generation,
             session_id=session.id,
+            ttl_seconds=ttl,
         )
         binding = await service.issue_ticket_binding(
-            db, session=session, role=role, token=token, generation=generation
+            db, session=session, role=role, token=token, generation=generation, ttl_seconds=ttl
         )
         return TicketOut(
             ticket=token,
@@ -570,17 +585,9 @@ async def finalize(
     user: TenantUser,
 ) -> FinalizeResponse:
     try:
-        session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id)
+        session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id, lock=True)
         service.require_session_owner(session, user_id=user.id)
-        result = await service.finalize_session(db, session=session)
-        try:
-            from app.modules.media.tasks import assemble_track_task
-
-            for camera in ("front", "side"):
-                assemble_track_task.delay(str(session.id), str(session.tenant_id), camera)
-        except Exception:  # noqa: BLE001 - a missing broker must not fail finalize
-            logger.warning("media assembly was not enqueued for %s", session.id)
-        return FinalizeResponse(**result)
+        return FinalizeResponse(**await service.finalize_session(db, session=session))
     except service.MediaError as error:
         raise _fail(error) from error
 
@@ -901,7 +908,7 @@ async def phone_presign(
     payload: PresignRequest,
     db: DbSession,
 ) -> PresignResponse:
-    actor = await _ticket(db, ticket, role=payload.role, session_id=payload.session_id)
+    actor = await _ticket(db, ticket, role=payload.role, session_id=payload.session_id, generation=payload.generation)
     try:
         if actor.session_id is not None:
             await service.require_active_binding(
@@ -930,7 +937,7 @@ async def phone_confirm(
     payload: ConfirmRequest,
     db: DbSession,
 ) -> ConfirmResponse:
-    actor = await _ticket(db, ticket, role=payload.role, session_id=payload.session_id)
+    actor = await _ticket(db, ticket, role=payload.role, session_id=payload.session_id, generation=payload.generation)
     try:
         session = (
             await service.load_session(db, tenant_id=actor.tenant_id, session_id=actor.session_id)

@@ -73,6 +73,23 @@ interface FakeRecorder {
   onerror: (() => void) | null;
   start: (timeslice?: number) => void;
   stop: () => void;
+  addEventListener: (type: string, listener: () => void) => void;
+}
+
+function fakeRecorder(finalChunk?: Blob): FakeRecorder {
+  let stopListener: (() => void) | undefined;
+  return {
+    state: 'inactive', ondataavailable: null, onerror: null,
+    start() { this.state = 'recording'; },
+    stop() {
+      this.state = 'inactive';
+      queueMicrotask(() => {
+        if (finalChunk) this.ondataavailable?.({ data: finalChunk });
+        stopListener?.();
+      });
+    },
+    addEventListener(_type, listener) { stopListener = listener; },
+  };
 }
 
 function fakeStream(): MediaStream {
@@ -97,17 +114,7 @@ function buildDeps(overrides: Partial<CaptureDependencies> = {}): CaptureDepende
 describe('MediaCapture', () => {
   it('uploads and confirms a recorded chunk, then clears the queue', async () => {
     const deps = buildDeps();
-    const recorder: FakeRecorder = {
-      state: 'inactive',
-      ondataavailable: null,
-      onerror: null,
-      start() {
-        this.state = 'recording';
-      },
-      stop() {
-        this.state = 'inactive';
-      },
-    };
+    const recorder = fakeRecorder();
     const capture = new MediaCapture({
       role: 'front',
       generation: 1,
@@ -131,17 +138,7 @@ describe('MediaCapture', () => {
       .mockRejectedValueOnce(Object.assign(new Error('offline'), { status: 503 }))
       .mockResolvedValue(undefined);
     const deps = buildDeps({ upload });
-    const recorder: FakeRecorder = {
-      state: 'inactive',
-      ondataavailable: null,
-      onerror: null,
-      start() {
-        this.state = 'recording';
-      },
-      stop() {
-        this.state = 'inactive';
-      },
-    };
+    const recorder = fakeRecorder();
     const capture = new MediaCapture({
       role: 'front',
       generation: 1,
@@ -156,5 +153,21 @@ describe('MediaCapture', () => {
     expect(upload).toHaveBeenCalledTimes(2);
     expect(deps.sleep).toHaveBeenCalled();
     expect(deps.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves past a rejected chunk and waits for the final recorder event', async () => {
+    const confirm = vi.fn<CaptureDependencies['confirm']>()
+      .mockResolvedValueOnce({ accepted: false, code: 'segment_checksum_mismatch', gap: false })
+      .mockResolvedValueOnce({ accepted: true, code: null, gap: false });
+    const recorder = fakeRecorder(new Blob(['last segment']));
+    const deps = buildDeps({ confirm, recorderFactory: () => recorder as unknown as MediaRecorder });
+    const capture = new MediaCapture({ role: 'front', generation: 2, target: { session_id: 's1' }, deps });
+    capture.start(fakeStream());
+    recorder.ondataavailable?.({ data: new Blob(['first segment']) });
+
+    await capture.stop();
+
+    expect(confirm.mock.calls.map(([payload]) => payload.index)).toEqual([0, 1]);
+    expect(capture.status).toMatchObject({ state: 'stopped', pending: 0, gap: true });
   });
 });

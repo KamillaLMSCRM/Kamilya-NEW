@@ -168,10 +168,50 @@ async def test_browser_finalized_recording_is_bound_without_second_finalization(
     attempt = SimpleNamespace(id=uuid4(), enrollment_id=session.enrollment_id)
     stop = AsyncMock()
     monkeypatch.setattr(service, "finalize_session", stop)
-    monkeypatch.setattr(assemble_track_task, "delay", MagicMock())
+    publish = MagicMock()
+    monkeypatch.setattr(assemble_track_task, "apply_async", publish)
 
     await _finalize_proctoring_for_submit(db, session=session, attempt=attempt)
 
     assert session.quiz_attempt_id == attempt.id
     db.flush.assert_awaited_once()
     stop.assert_not_awaited()
+    publish.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_submit_publishes_recording_after_attempt_commit(monkeypatch) -> None:
+    from app.modules.audit import service as audit_service
+    from app.modules.media.tasks import assemble_track_task
+    from app.modules.quizzes import router as quizzes
+    from app.modules.quizzes.schemas import QuizSubmission
+
+    db = AsyncMock()
+    db.add = MagicMock()
+    user = SimpleNamespace(id=uuid4(), tenant_id=uuid4())
+    quiz_id, enrollment = uuid4(), uuid4()
+    attempt = SimpleNamespace(id=uuid4(), quiz_id=quiz_id, user_id=user.id, enrollment_id=enrollment,
+                              content_release_id=None, evidence_sha256=None, score_percent=100,
+                              total_points=1, earned_points=1, passed=True, started_at=datetime.now(UTC))
+    recording = SimpleNamespace(id=uuid4(), tenant_id=user.tenant_id, user_id=user.id, enrollment_id=enrollment,
+                                quiz_attempt_id=None, state="finalizing", policy_id=uuid4())
+    db.get.return_value = SimpleNamespace(mode="dual")
+    monkeypatch.setattr(quizzes, "_require_quiz_access", AsyncMock())
+    monkeypatch.setattr(quizzes, "_learner_variant", AsyncMock(return_value=None))
+    monkeypatch.setattr(quizzes, "_recording_for_submission", AsyncMock(return_value=recording))
+    monkeypatch.setattr(quizzes, "grade_quiz", AsyncMock(return_value={"attempt": attempt, "passed": True, "message": "Passed"}))
+    monkeypatch.setattr(audit_service, "log_action", AsyncMock())
+
+    def publish(*, args, countdown, retry_policy):
+        db.commit.assert_awaited_once()
+        assert recording.quiz_attempt_id == attempt.id
+        assert args == (str(recording.id), str(user.tenant_id), str(user.id))
+        assert countdown == service.UPLOAD_WINDOW_SECONDS
+
+    enqueue = MagicMock(side_effect=publish)
+    monkeypatch.setattr(assemble_track_task, "apply_async", enqueue)
+    request = SimpleNamespace(client=None, headers={})
+    response = await quizzes.submit_quiz(quiz_id, QuizSubmission(answers=[]), request, db, user)
+
+    assert response.review_pending
+    enqueue.assert_called_once()

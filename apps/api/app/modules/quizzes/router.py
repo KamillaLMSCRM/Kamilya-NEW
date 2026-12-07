@@ -586,32 +586,6 @@ async def start_quiz_variant(
     return await _variant_view(db, quiz, user, variant, language, selection)
 
 
-async def _attempts_pending_review(
-    db: AsyncSession, *, user: User, quiz_id: UUID, attempt_ids: list[UUID]
-) -> set[UUID]:
-    """Attempts whose recording has no reviewer decision yet."""
-
-    if not attempt_ids:
-        return set()
-
-    from app.modules.proctoring.models import ProctoringReview, ProctoringSession
-
-    reviewed_sessions = select(ProctoringReview.session_id).where(
-        ProctoringReview.tenant_id == user.tenant_id
-    )
-    rows = (
-        await db.execute(
-            select(ProctoringSession.quiz_attempt_id).where(
-                ProctoringSession.tenant_id == user.tenant_id,
-                ProctoringSession.quiz_id == quiz_id,
-                ProctoringSession.quiz_attempt_id.in_(attempt_ids),
-                ProctoringSession.id.not_in(reviewed_sessions),
-            )
-        )
-    ).scalars()
-    return {row for row in rows if row is not None}
-
-
 async def _recording_for_submission(
     db: AsyncSession, *, user: User, quiz_id: UUID
 ) -> ProctoringSession | None:
@@ -672,13 +646,6 @@ async def _finalize_proctoring_for_submit(
         await db.flush()
     else:
         await media_service.finalize_session(db, session=session)
-    try:
-        from app.modules.media.tasks import assemble_track_task
-
-        for camera in ("front", "side"):
-            assemble_track_task.delay(str(session.id), str(session.tenant_id), camera)
-    except Exception:  # noqa: BLE001 - assembly waits for the queue to recover
-        logger.warning("media assembly was not enqueued for %s", session.id)
 
 
 @router.post("/{quiz_id}/submit", response_model=QuizResultResponse)
@@ -769,11 +736,20 @@ async def submit_quiz(
             ip_address=request.client.host if request.client else None,
             user_agent=request.headers.get("user-agent"),
         )
-        return QuizResultResponse(
+        response = QuizResultResponse(
             **result,
             training_evidence_event_id=evidence_event_id,
             review_pending=review_pending,
         )
+        if recording is not None:
+            from app.modules.media.service import UPLOAD_WINDOW_SECONDS
+            from app.modules.media.tasks import queue_recording_assembly
+
+            policy = await db.get(ProctoringPolicy, recording.policy_id)
+            delay = UPLOAD_WINDOW_SECONDS if policy and policy.mode == "dual" else 0
+            await db.commit()
+            queue_recording_assembly(recording, delay_seconds=delay)
+        return response
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 
@@ -816,12 +792,22 @@ async def list_attempts(
 
     await _require_quiz_access(db, quiz_id, user)
     attempts = await get_user_attempts(db, quiz_id, user.id, user.tenant_id)
-    pending = await _attempts_pending_review(
-        db, user=user, quiz_id=quiz_id, attempt_ids=[cast(UUID, attempt.id) for attempt in attempts]
-    )
+    if not attempts:
+        return []
+    outcomes = await db.execute(select(
+        ProctoringAttemptOutcome.quiz_attempt_id, ProctoringAttemptOutcome.status,
+    ).where(
+        ProctoringAttemptOutcome.tenant_id == user.tenant_id,
+        ProctoringAttemptOutcome.quiz_attempt_id.in_([cast(UUID, attempt.id) for attempt in attempts]),
+    ))
+    statuses = dict(outcomes.tuples().all())
     return [
         QuizAttemptResponse.model_validate(attempt).model_copy(
-            update={"review_pending": attempt.id in pending}
+            update={
+                "review_pending": statuses.get(cast(UUID, attempt.id)) == "pending",
+                "proctoring_status": statuses.get(cast(UUID, attempt.id)),
+                "passed": bool(attempt.passed) and statuses.get(cast(UUID, attempt.id)) in (None, "confirmed"),
+            }
         )
         for attempt in attempts
     ]

@@ -36,15 +36,17 @@ RECEIVER_SHA_V3 = "5561169088dfdeade62f4566d468cfb0ae0d4587513138163efc892748db7
 RECEIVER_SHA_V4 = "4310ca718a53b48988a28501fa76517aa560e0e2246f0ec7b69821f4113ebc81"
 RECEIVER_SHA_V5 = "493f801fda8fb57d8aabfc2261fa7d23cb896069c001b464fe8d420b086bebe7"
 RECEIVER_SHA_V6 = "133ae5b74de1164d933eb379cea2ad0cdfe1751ec34f5759b3df62724f7e6f6b"
+RECEIVER_SHA_V7 = "7a6d03b7c472b3b27f9f24ee793823a52505936d1c8983fef2ac19e0f29fbc24"
 IMAGE_RE = re.compile(r"ghcr\.io/kamillalmscrm/kamilya-api@sha256:[0-9a-f]{64}")
 HEALTH_CODE = r"""
+import os
 from app.core.celery_app import celery_app
 node="kamilya-dev-worker@vm126"
 i=celery_app.control.inspect(destination=[node],timeout=5)
 p=i.ping()
 q=i.active_queues()
 if not isinstance(p,dict) or set(p)!={node} or p[node]!={"ok":"pong"}: raise RuntimeError("ping_unverified")
-if not isinstance(q,dict) or set(q)!={node} or {row["name"] for row in q[node]}!={"ai","documents","maintenance"}: raise RuntimeError("queues_unverified")
+if not isinstance(q,dict) or set(q)!={node} or {row["name"] for row in q[node]}!=set(os.environ["CELERY_QUEUES"].split(",")): raise RuntimeError("queues_unverified")
 print("VM_DEV_CONSUMER_READY")
 """
 
@@ -82,7 +84,8 @@ def verify_container(row, staged, inherited):
         "StartedAt"
     ):
         raise ValueError("boot_invalid")
-    if config.get("Cmd") != COMMAND or config.get("Entrypoint") not in (None, []):
+    command = [f"--queues={staged['CELERY_QUEUES']}" if part.startswith("--queues=") else part for part in COMMAND]
+    if config.get("Cmd") != command or config.get("Entrypoint") not in (None, []):
         raise ValueError("command_invalid")
     if config.get("Hostname") != CONTAINER or config.get("User") != "10001:10001":
         raise ValueError("process_invalid")
@@ -167,6 +170,7 @@ def receiver_identity(staged, receiver_source):
         and staged.get("AI_QA_LUNA_PENDING_JOURNAL_DEV_ENABLED") == "false"
     )
     expected = (
+        RECEIVER_SHA_V7 if staged.get("CELERY_QUEUES") == "ai,documents,maintenance,media" else
         RECEIVER_SHA_V6 if staged.get("AI_QA_LOCAL_DEEPSEEK_DEV_ENABLED") == "true" else
         RECEIVER_SHA_V5
         if native
@@ -202,8 +206,9 @@ def main():
             and first_env.get("AI_QA_LUNA_PENDING_JOURNAL_DEV_ENABLED") == "false"
         )
         local = first_env.get("AI_QA_LOCAL_DEEPSEEK_DEV_ENABLED") == "true"
+        media = first_env.get("CELERY_QUEUES") == "ai,documents,maintenance,media"
         payload = secure_file(
-            ROOT / ("env-v6" if local else "env-v5" if native else "env-v2") / release / "runtime.env", 0o600
+            ROOT / ("env-v7" if media else "env-v6" if local else "env-v5" if native else "env-v2") / release / "runtime.env", 0o600
         )
         env_sha = hashlib.sha256(payload).hexdigest()
         if env_sha != expected["environment_sha256"]:
@@ -215,6 +220,7 @@ def main():
             and staged.get("CHATGPT_RESERVE_URL") == "http://172.17.0.1:19000/v1"
         )
         receiver_path = ROOT / (
+            "vm126_dev_worker_env_receiver-v7.py" if media else
             "vm126_dev_worker_env_receiver-v6.py" if local else
             "vm126_dev_worker_env_receiver-v5.py"
             if native

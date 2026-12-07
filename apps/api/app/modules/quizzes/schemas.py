@@ -155,6 +155,9 @@ class QuizAttemptResponse(BaseModel):
     # The recording exists and no reviewer has decided yet: the score is real but
     # the learner is not supposed to see it until the decision is recorded.
     review_pending: bool = Field(default=False, exclude_if=lambda value: not value)
+    proctoring_status: Literal['pending', 'confirmed', 'rejected', 'technical_failure'] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
     started_at: datetime
     completed_at: datetime | None = None
     time_spent_seconds: int | None = None

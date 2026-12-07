@@ -620,6 +620,8 @@
   "quiz": {
     "proctoringPending": "Submitted — the recording is waiting for review",
     "proctoringPendingHint": "The score appears after a reviewer watches the recording.",
+    "proctoringTechnicalRetake": "Technical issue. You can take the test again",
+    "proctoringRejected": "Attempt rejected after recording review",
     "answerAllBeforeFinish": "Answer every question before finishing the quiz.",
     "title": "Quiz",
     "create": "Create test",
@@ -2780,6 +2782,8 @@
     "noAccess": "This page is for methodologists and admins"
   },
   "proctoringCheck": {
+    "replacePhone": "Replace phone",
+    "replacePhoneFailed": "Could not create a link for the new phone. Try again.",
     "needs-camera": "Check your camera before you start",
     "checking": "Checking the camera and connection",
     "waiting-phone": "Waiting for confirmation from the phone",

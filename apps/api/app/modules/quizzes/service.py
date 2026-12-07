@@ -13,7 +13,12 @@ from app.modules.courses.release_service import canonical_json_sha256, ensure_co
 from app.modules.enrollments.context import current_enrollment, scoped_enrollment_id
 from app.modules.quizzes.matching import MATCHING_PAIRS, normalize_pair_answer, pair_key
 from app.modules.quizzes.models import Question, Quiz, QuizAttempt, QuizChoice
-from app.modules.quizzes.variant_attempts import ReleasedQuizVariant, load_variant_submission, selected_questions
+from app.modules.quizzes.variant_attempts import (
+    ReleasedQuizVariant,
+    consumes_attempt_budget,
+    load_variant_submission,
+    selected_questions,
+)
 
 
 @dataclass(frozen=True)
@@ -435,6 +440,7 @@ async def grade_quiz(
                 QuizAttempt.user_id == user_id,
                 QuizAttempt.tenant_id == tenant_id,
                 QuizAttempt.enrollment_id == enrollment.id,
+                consumes_attempt_budget(),
             )
         )
         or 0

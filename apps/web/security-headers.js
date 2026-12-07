@@ -1,4 +1,5 @@
 const PRODUCTION_API_ORIGIN = 'https://api.kml.kz';
+const DEV_MEDIA_ORIGIN = 'https://media-dev.kml.kz';
 
 const productionDirectives = [
   "default-src 'self'",
@@ -33,11 +34,16 @@ function resolveApiOrigin(apiUrl) {
 function buildSecurityHeaders({
   isDevelopment = process.env.NODE_ENV === 'development',
   apiUrl,
+  proctoringMedia = false,
+  allowCamera = false,
 } = {}) {
   const apiOrigin = resolveApiOrigin(apiUrl);
   const directives = productionDirectives.map((directive) => {
     if (directive.startsWith('connect-src')) {
-      return `connect-src 'self' ${apiOrigin}`;
+      return `connect-src 'self' ${apiOrigin}${proctoringMedia ? ' ' + DEV_MEDIA_ORIGIN : ''}`;
+    }
+    if (proctoringMedia && directive.startsWith('media-src')) {
+      return `${directive} ${DEV_MEDIA_ORIGIN}`;
     }
     if (isDevelopment && directive.startsWith('script-src')) {
       return `${directive} 'unsafe-eval'`;
@@ -52,7 +58,7 @@ function buildSecurityHeaders({
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     {
       key: 'Permissions-Policy',
-      value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
+      value: `camera=${allowCamera ? '(self)' : '()'}, microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()`,
     },
     { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
   ];

@@ -163,10 +163,11 @@ export class MediaCapture {
           this.queue.shift();
           continue;
         }
-        const uploaded = await this.uploadOne(segment, blob);
-        if (uploaded) {
-          this.queue.shift();
-          this.blobs.delete(segment.index);
+        const uploaded = await this.uploadOne(segment, blob).catch(() => false);
+        this.queue = this.queue.filter((item) => item.index !== segment.index);
+        if (this.blobs.delete(segment.index) && !uploaded) {
+          this.gap = true;
+          this.options.deps.reportGap?.(segment.startedAt, segment.startedAt + segment.durationMs);
         }
         this.options.onStatus?.(this.status);
       }
@@ -194,12 +195,7 @@ export class MediaCapture {
           duration_ms: segment.durationMs,
           ...target,
         });
-        if (result.accepted) return true;
-        if (result.code === 'segment_checksum_mismatch' || result.code === 'segment_size_mismatch') {
-          // Re-uploading the same bytes will not help: keep the record honest.
-          return true;
-        }
-        return false;
+        return result.accepted;
       } catch (error) {
         const status = error instanceof Error && 'status' in error ? Number((error as { status: unknown }).status) : -1;
         if (!shouldRetry(status, attempt)) return false;
@@ -211,8 +207,12 @@ export class MediaCapture {
 
   async stop(): Promise<void> {
     this.stopped = true;
-    if (this.recorder && this.recorder.state !== 'inactive') {
-      this.recorder.stop();
+    const recorder = this.recorder;
+    if (recorder && recorder.state !== 'inactive') {
+      await new Promise<void>((resolve) => {
+        recorder.addEventListener('stop', () => resolve(), { once: true });
+        recorder.stop();
+      });
     }
     await this.drain();
     this.setState('stopped');

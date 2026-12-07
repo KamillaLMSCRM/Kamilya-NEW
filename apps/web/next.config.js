@@ -2,9 +2,10 @@ const DEV_VERCEL_PROJECT_URL = 'kamilya-lms-dev.vercel.app';
 const DEV_API_URL = 'https://kamilya-lms-api.onrender.com/api';
 const { buildSecurityHeaders } = require('./security-headers');
 
+const isDevCabinet = process.env.VERCEL_PROJECT_PRODUCTION_URL === DEV_VERCEL_PROJECT_URL;
 const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL;
 const apiUrl =
-  process.env.VERCEL_PROJECT_PRODUCTION_URL === DEV_VERCEL_PROJECT_URL
+  isDevCabinet
     ? DEV_API_URL
     : configuredApiUrl;
 
@@ -32,6 +33,20 @@ const nextConfig = {
           source: '/login/corporate',
           headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
         },
+      ...(isDevCabinet ? [
+        ...['/courses/quiz/:quizId', '/m/:ticket'].map((source) => ({
+          source,
+          headers: buildSecurityHeaders({ apiUrl, proctoringMedia: true, allowCamera: true }),
+        })),
+        {
+          source: '/proctoring/review',
+          headers: buildSecurityHeaders({ apiUrl, proctoringMedia: true }),
+        },
+        {
+          source: '/m/:ticket',
+          headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+        },
+      ] : []),
     ];
   },
   // API calls now go cross-origin directly to the FastAPI backend.

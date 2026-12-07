@@ -15,6 +15,7 @@ import {
   confirmSegment,
   createPreparation,
   issuePreparationTicket,
+  issueSessionTicket,
   fetchPreparationStatus,
   fetchQuizProctoring,
   finalizeSession,
@@ -43,6 +44,7 @@ export interface ProctoringController {
   missingRoles: CameraRole[];
   phoneUrl: string | null;
   startCheck: () => Promise<void>;
+  replacePhone: () => Promise<void>;
   finish: () => Promise<void> | undefined;
 }
 
@@ -139,7 +141,7 @@ export function useQuizProctoring(options: Options): ProctoringController {
           setPhase('off');
           return;
         }
-        setPhase(loaded.session_id ? 'recording' : 'needs-camera');
+        setPhase('needs-camera');
       } catch {
         if (!cancelled) setPhase('off');
       }
@@ -163,6 +165,20 @@ export function useQuizProctoring(options: Options): ProctoringController {
       }
       if (!loaded.enabled || !loaded.policy_id) {
         setPhase('off');
+        return;
+      }
+
+      if (loaded.session_id && loaded.session_state === 'active') {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        streamRef.current = stream;
+        const binding = await issueSessionTicket(fetcher, apiBase, loaded.session_id, 'front');
+        const target = { session_id: loaded.session_id };
+        const capture = new MediaCapture({ role: 'front', generation: binding.generation,
+          target, deps: depsFor('front', binding.generation, target) });
+        capture.start(stream);
+        captureRef.current = capture;
+        sessionRef.current = loaded.session_id;
+        setPhase('recording');
         return;
       }
 
@@ -211,9 +227,7 @@ export function useQuizProctoring(options: Options): ProctoringController {
           .filter((role) => !role.delivered)
           .map((role) => role.role);
         setMissingRoles(missing);
-        // Starting without the phone is allowed: the missing side camera stays
-        // visible to the reviewer as an absent track.
-        if (preparation.roles.some((role) => role.role === 'front' && role.delivered)) {
+        if (preparation.ready) {
           ready = true;
           break;
         }
@@ -225,16 +239,18 @@ export function useQuizProctoring(options: Options): ProctoringController {
         preparation_id: preparationId,
         duration_minutes: Math.max(1, Math.min(Math.round(durationMinutes) || 60, 480)),
       });
+      const binding = await issueSessionTicket(fetcher, apiBase, session.id, 'front');
       const sessionTarget: MediaTarget = { session_id: session.id };
       const capture = new MediaCapture({
         role: 'front',
-        generation: 1,
+        generation: binding.generation,
         target: sessionTarget,
-        deps: depsFor('front', 1, sessionTarget),
+        deps: depsFor('front', binding.generation, sessionTarget),
       });
       capture.start(stream);
       captureRef.current = capture;
       sessionRef.current = session.id;
+      setPhoneUrl(null);
       if ('wakeLock' in navigator) {
         try {
           const manager = (navigator as unknown as { wakeLock: { request: (type: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock;
@@ -246,6 +262,8 @@ export function useQuizProctoring(options: Options): ProctoringController {
       setMissingRoles([]);
       setPhase('recording');
     } catch (error) {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
       const message =
         error instanceof Error
           ? error.name === 'NotAllowedError'
@@ -291,6 +309,21 @@ export function useQuizProctoring(options: Options): ProctoringController {
     }
   }, [finishRecording]);
 
+  const replacePhone = useCallback(async () => {
+    const sessionId = sessionRef.current;
+    if (!sessionId || busyRef.current) return;
+    busyRef.current = true;
+    setDetail(null);
+    try {
+      const binding = await issueSessionTicket(fetcher, apiBase, sessionId, 'side');
+      setPhoneUrl(`${window.location.origin}/m/${encodeURIComponent(binding.ticket)}`);
+    } catch {
+      setDetail('phone_connection_failed');
+    } finally {
+      busyRef.current = false;
+    }
+  }, [apiBase, fetcher]);
+
   useEffect(
     () => () => {
       streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -299,5 +332,5 @@ export function useQuizProctoring(options: Options): ProctoringController {
     [],
   );
 
-  return { phase, status, detail, missingRoles, phoneUrl, startCheck, finish };
+  return { phase, status, detail, missingRoles, phoneUrl, startCheck, replacePhone, finish };
 }

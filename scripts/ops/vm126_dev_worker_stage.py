@@ -34,6 +34,8 @@ RECEIVER_PATH_V5 = (
 RECEIVER_SHA_V5 = "493f801fda8fb57d8aabfc2261fa7d23cb896069c001b464fe8d420b086bebe7"
 RECEIVER_PATH_V6 = "/opt/kamilya-dev-worker/releases/vm126_dev_worker_env_receiver-v6.py"
 RECEIVER_SHA_V6 = "133ae5b74de1164d933eb379cea2ad0cdfe1751ec34f5759b3df62724f7e6f6b"
+RECEIVER_PATH_V7 = "/opt/kamilya-dev-worker/releases/vm126_dev_worker_env_receiver-v7.py"
+RECEIVER_SHA_V7 = "7a6d03b7c472b3b27f9f24ee793823a52505936d1c8983fef2ac19e0f29fbc24"
 STATUS_RE = re.compile(
     r"^STATUS\|status=(installed|already_present)\|release_sha=([0-9a-f]{40})\|payload_sha256=([0-9a-f]{64})\|keycount=([1-9][0-9]{0,2})$"
 )
@@ -83,8 +85,9 @@ def stage_payload(
         in payload.splitlines(keepends=True)
     )
     local = b"AI_QA_LOCAL_DEEPSEEK_DEV_ENABLED=true\n" in payload.splitlines(keepends=True)
+    media = b"CELERY_QUEUES=ai,documents,maintenance,media" in payload.splitlines()
     receiver_path = (
-        RECEIVER_PATH_V6 if local else
+        RECEIVER_PATH_V7 if media else RECEIVER_PATH_V6 if local else
         RECEIVER_PATH_V5
         if native
         else RECEIVER_PATH_V4
@@ -94,7 +97,7 @@ def stage_payload(
         else RECEIVER_PATH
     )
     expected_receiver_sha = (
-        RECEIVER_SHA_V6 if local else
+        RECEIVER_SHA_V7 if media else RECEIVER_SHA_V6 if local else
         RECEIVER_SHA_V5
         if native
         else RECEIVER_SHA_V4

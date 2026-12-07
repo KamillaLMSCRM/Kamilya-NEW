@@ -77,6 +77,7 @@ interface QuizAttempt {
   score_percent: number;
   passed: boolean;
   review_pending?: boolean;
+  proctoring_status?: 'pending' | 'confirmed' | 'rejected' | 'technical_failure';
   started_at: string;
   completed_at: string | null;
 }
@@ -164,7 +165,7 @@ function ScopedQuizPlayer() {
     mountedRef.current = true;
     return () => { mountedRef.current = false; loadGenerationRef.current += 1; };
   }, []);
-  const attemptsUsed = attempts.length;
+  const attemptsUsed = attempts.filter((attempt) => attempt.proctoring_status !== 'technical_failure').length;
   const canAttempt = user?.role === 'student' && quiz !== null && attemptsLoaded && attemptsUsed < quiz.attempt_limit;
 
   const getChoiceLabel = (choice: QuizChoice) => choice.text;
@@ -540,7 +541,7 @@ function ScopedQuizPlayer() {
     ? `${courseHref}#finish-course`
     : null;
   const displayedChoices = currentQ
-    ? quiz.variant_attempt_id ? currentQ.choices : attemptChoiceOrder(currentQ.choices, JSON.stringify([user?.tenant_id, user?.user_id, quizId]), currentQ.id, attemptsUsed)
+    ? quiz.variant_attempt_id ? currentQ.choices : attemptChoiceOrder(currentQ.choices, JSON.stringify([user?.tenant_id, user?.user_id, quizId]), currentQ.id, attempts.length)
     : [];
   const visibleRemainingSeconds = assignmentRemainingSeconds ?? timeLeft;
 
@@ -711,7 +712,7 @@ function ScopedQuizPlayer() {
               </p>
               {currentQ.type === MATCHING_PAIRS ? (
                 <MatchingAnswer choices={currentQ.choices} selected={answers[currentQ.id]} questionId={currentQ.id}
-                  scope={JSON.stringify([user?.tenant_id, user?.user_id, quizId])} attempt={attemptsUsed}
+                  scope={JSON.stringify([user?.tenant_id, user?.user_id, quizId])} attempt={attempts.length}
                   language={lang} disabled={attemptBlocked} onChange={(ids) => handleStructuredAnswer(currentQ.id, ids)} />
               ) : currentQ.type === 'ordering' ? (
                 <OrderingAnswer steps={displayedChoices.map((choice) => ({ ...choice, text: getChoiceLabel(choice) }))}
@@ -782,7 +783,9 @@ function ScopedQuizPlayer() {
                 {attempts.map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center gap-3 py-3 text-sm first:pt-0 last:pb-0">
                     <Badge variant={a.passed ? 'default' : 'outline'}>
-                      {a.review_pending ? '—' : `${a.score_percent}%`}
+                      {a.review_pending ? t('quiz.proctoringPending') : a.proctoring_status === 'technical_failure'
+                        ? t('quiz.proctoringTechnicalRetake') : a.proctoring_status === 'rejected'
+                          ? t('quiz.proctoringRejected') : `${a.score_percent}%`}
                     </Badge>
                     <span className={`flex items-center gap-1 ${a.passed ? 'text-success' : 'text-destructive'}`}>
                       {a.passed ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}

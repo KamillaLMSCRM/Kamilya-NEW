@@ -8,6 +8,7 @@ from sqlalchemy import Text, func, literal_column, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.courses import Course
 from app.models.enrollment import Enrollment
@@ -15,6 +16,7 @@ from app.modules.courses.release_models import ContentRelease
 from app.modules.courses.release_service import canonical_json_sha256
 from app.modules.enrollments.context import current_enrollment
 from app.modules.lessons.models import Lesson, Module
+from app.modules.proctoring.models import ProctoringAttemptOutcome
 from app.modules.quizzes.matching import MATCHING_PAIRS
 from app.modules.quizzes.models import Quiz, QuizAttempt, QuizVariantAttempt
 from app.modules.quizzes.variant_selection import select_question_variant
@@ -80,18 +82,30 @@ async def _locked_variant(db: AsyncSession, context: ReleasedQuizVariant, *, all
         await db.flush()
     if enrollment.content_release_id != context.release_id:
         raise variant_conflict('variant_assignment_changed')
-    number = await _next_attempt_number(db, context)
-    if number > context.bank['attempt_limit']:
+    number, used = await _variant_attempt_position(db, context)
+    if used >= context.bank['attempt_limit']:
         raise variant_conflict('variant_attempt_limit_reached')
     return number
 
 
-async def _next_attempt_number(db: AsyncSession, context: ReleasedQuizVariant) -> int:
+def consumes_attempt_budget() -> ColumnElement[bool]:
+    return ~select(ProctoringAttemptOutcome.quiz_attempt_id).where(
+        ProctoringAttemptOutcome.quiz_attempt_id == QuizAttempt.id,
+        ProctoringAttemptOutcome.tenant_id == QuizAttempt.tenant_id,
+        ProctoringAttemptOutcome.status == 'technical_failure',
+    ).exists()
+
+
+async def _variant_attempt_position(db: AsyncSession, context: ReleasedQuizVariant) -> tuple[int, int]:
     enrollment = context.enrollment
-    return int(await db.scalar(select(func.count(QuizAttempt.id)).where(
+    result = await db.execute(select(
+        func.count(QuizAttempt.id), func.count(QuizAttempt.id).filter(consumes_attempt_budget()),
+    ).where(
         QuizAttempt.tenant_id == enrollment.tenant_id, QuizAttempt.enrollment_id == enrollment.id,
         QuizAttempt.user_id == enrollment.user_id, QuizAttempt.quiz_id == UUID(context.bank['id']),
-    )) or 0) + 1
+    ))
+    submitted, used = result.one()
+    return int(submitted) + 1, int(used)
 
 
 def _selection_row(context: ReleasedQuizVariant, number: int) -> Select[tuple[QuizVariantAttempt]]:
@@ -108,8 +122,8 @@ def _selection_row(context: ReleasedQuizVariant, number: int) -> Select[tuple[Qu
 async def active_variant_selection(db: AsyncSession, context: ReleasedQuizVariant) -> QuizVariantAttempt | None:
     if context.enrollment.content_release_id != context.release_id:
         return None
-    number = await _next_attempt_number(db, context)
-    if number > context.bank['attempt_limit']:
+    number, used = await _variant_attempt_position(db, context)
+    if used >= context.bank['attempt_limit']:
         return None
     return cast(QuizVariantAttempt | None, await db.scalar(_selection_row(context, number)))
 

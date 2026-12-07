@@ -21,8 +21,11 @@ REDIS_HOST = "173.249.51.164"
 REDIS_PORT = 6380
 REDIS_DB = "/1"
 ISOLATED_MANAGED_CONNECTOR_URL = "http://172.17.0.1:19000/v1"
-VERSION = "v6"
-ENV_DIRECTORY = "env-v6"
+VERSION = "v7"
+ENV_DIRECTORY = "env-v7"
+STANDARD_QUEUES = "ai,documents,maintenance"
+MEDIA_QUEUES = STANDARD_QUEUES + ",media"
+MEDIA_KEYS = frozenset({"S3_ENDPOINT_URL", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"})
 KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 VALUE_RE = re.compile(r"^[^\x00\r\n]+$")
 RELEASE_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -77,7 +80,7 @@ ALLOWED_KEYS = frozenset(
         "CELERY_QUEUES",
         "CELERY_CONCURRENCY",
     }
-)
+) | MEDIA_KEYS
 REQUIRED_KEYS = frozenset(
     {
         "AI_DIRECT_LUNA_QA_DEV_ENABLED",
@@ -272,9 +275,19 @@ def validate_payload(
         values["AI_QA_LOCAL_DEEPSEEK_DEV_ENABLED"] != "true" or not native
     ):
         raise ValueError("local_deepseek_mode_invalid")
+    queues = values.get("CELERY_QUEUES")
+    if queues == MEDIA_QUEUES:
+        if (
+            not MEDIA_KEYS.issubset(values)
+            or values["S3_ENDPOINT_URL"] != "https://media-dev.kml.kz"
+            or values["S3_BUCKET"] != "proctoring-dev"
+            or values["S3_REGION"] != "us-east-1"
+        ):
+            raise ValueError("media_storage_scope_invalid")
+    elif queues != STANDARD_QUEUES or MEDIA_KEYS.intersection(values):
+        raise ValueError("worker_queue_scope_invalid")
     if (
-        values.get("CELERY_QUEUES") != "ai,documents,maintenance"
-        or values.get("CELERY_CONCURRENCY") != "1"
+        values.get("CELERY_CONCURRENCY") != "1"
         or values.get("AI_LESSON_CYCLE_DEV_ENABLED") != "true"
         or (
             not native
@@ -307,10 +320,11 @@ def build_payload_from_render_values(
     isolated_managed_connector: bool = False,
     native_mode: bool = False,
     local_deepseek: bool = False,
+    media: bool = False,
 ) -> bytes:
     """Normalize an authenticated Render worker snapshot without logging values."""
     if (type(native_mode) is not bool or type(isolated_managed_connector) is not bool
-            or type(local_deepseek) is not bool):
+            or type(local_deepseek) is not bool or type(media) is not bool):
         raise ValueError("mode_type_invalid")
     if local_deepseek and not native_mode:
         raise ValueError("local_deepseek_mode_invalid")
@@ -355,7 +369,7 @@ def build_payload_from_render_values(
     values = {
         key: value
         for key, value in source.items()
-        if key in ALLOWED_KEYS and value != ""
+        if key in ALLOWED_KEYS and value != "" and (media or key not in MEDIA_KEYS)
     }
     values.update(
         {
@@ -364,7 +378,7 @@ def build_payload_from_render_values(
             "AI_LESSON_CYCLE_DEV_TENANTS": json.dumps(
                 ["a7a2c055-fb0b-4f38-b17c-3ee47dd6cfb0"], separators=(",", ":")
             ),
-            "CELERY_QUEUES": "ai,documents,maintenance",
+            "CELERY_QUEUES": MEDIA_QUEUES if media else STANDARD_QUEUES,
             "CELERY_CONCURRENCY": "1",
         }
     )

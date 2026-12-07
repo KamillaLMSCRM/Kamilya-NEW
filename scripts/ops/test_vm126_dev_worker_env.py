@@ -79,6 +79,17 @@ def native_payload(release: str = RELEASE) -> bytes:
     return ("".join(f"{key}={values[key]}\n" for key in sorted(values))).encode()
 
 
+def test_media_queue_requires_dev_storage_scope() -> None:
+    original = payload().replace(b"CELERY_QUEUES=ai,documents,maintenance\n", b"CELERY_QUEUES=ai,documents,maintenance,media\n")
+    credentials = (b"S3_ENDPOINT_URL=https://media-dev.kml.kz\nS3_REGION=us-east-1\nS3_BUCKET=proctoring-dev\n"
+                   b"S3_ACCESS_KEY_ID=synthetic\nS3_SECRET_ACCESS_KEY=synthetic\n")
+    for malformed in (original, original + credentials.replace(b"proctoring-dev", b"proctoring-prod")):
+        with pytest.raises(ValueError, match="media_storage_scope_invalid"):
+            receiver.validate_payload(malformed, RELEASE, hashlib.sha256(malformed).hexdigest())
+    valid = original + credentials
+    assert receiver.validate_payload(valid, RELEASE, hashlib.sha256(valid).hexdigest())["release_sha"] == RELEASE
+
+
 def test_receiver_validates_dev_identity_and_idempotent_install(tmp_path: Path) -> None:
     body = payload()
     digest = hashlib.sha256(body).hexdigest()

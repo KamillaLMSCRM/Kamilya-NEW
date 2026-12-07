@@ -8,6 +8,8 @@ idempotent because a browser will retry.
 from __future__ import annotations
 
 import hashlib
+import json
+import math
 import uuid
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
@@ -123,16 +125,14 @@ async def load_preparation(
 
 
 async def load_session(
-    db: AsyncSession, *, tenant_id: uuid.UUID, session_id: uuid.UUID
+    db: AsyncSession, *, tenant_id: uuid.UUID, session_id: uuid.UUID, lock: bool = False
 ) -> ProctoringSession:
-    row = (
-        await db.execute(
-            select(ProctoringSession).where(
-                ProctoringSession.id == session_id,
-                ProctoringSession.tenant_id == tenant_id,
-            )
-        )
-    ).scalar_one_or_none()
+    query = select(ProctoringSession).where(
+        ProctoringSession.id == session_id, ProctoringSession.tenant_id == tenant_id
+    )
+    if lock:
+        query = query.with_for_update()
+    row = (await db.execute(query)).scalar_one_or_none()
     if row is None:
         raise MediaError("proctoring_session_not_found", status_code=404)
     return row
@@ -301,6 +301,13 @@ def presign_upload_batch(
     return items, expires_in
 
 
+def recording_ticket_ttl(session: ProctoringSession) -> int:
+    now = _now()
+    if session.state != SessionState.ACTIVE.value or session.deadline_at <= now:
+        raise MediaError("proctoring_recording_closed", status_code=409)
+    return math.ceil((session.deadline_at - now).total_seconds()) + UPLOAD_WINDOW_SECONDS
+
+
 async def confirm_segment(
     db: AsyncSession,
     storage: S3StorageBackend,
@@ -319,6 +326,11 @@ async def confirm_segment(
     """Verify the object, then record it. A retry returns the previous result."""
 
     if session is not None:
+        deadline = session.finalized_at or session.deadline_at
+        if session.state not in (SessionState.ACTIVE.value, SessionState.FINALIZING.value) or (
+            _now() > deadline + timedelta(seconds=UPLOAD_WINDOW_SECONDS)
+        ):
+            raise MediaError("proctoring_recording_closed", status_code=409)
         key = media_keys.segment_key(tenant_id, session.id, role, generation, index)
     elif preparation is not None:
         key = media_keys.preparation_key(tenant_id, preparation.id, role, index)
@@ -433,6 +445,13 @@ async def finalize_session(
     session: ProctoringSession,
     now: datetime | None = None,
 ) -> dict[str, Any]:
+    if session.finalized_at is not None and session.state in (
+        SessionState.FINALIZING.value, SessionState.COMPLETED.value
+    ):
+        return {
+            "state": session.state,
+            "upload_window_ends_at": session.finalized_at + timedelta(seconds=UPLOAD_WINDOW_SECONDS),
+        }
     moment = now or _now()
     target = transition_session(session.state, SessionState.FINALIZING.value)
     session.state = target.value
@@ -535,8 +554,13 @@ async def playback(
                 "capture_started_at": row.capture_started_at,
             }
         )
-    assembled_key = media_keys.assembled_key(tenant_id, session.id, role)
-    assembled = storage.get_url(assembled_key, PLAYBACK_TTL_SECONDS)
+    manifest = storage.get_bytes(media_keys.timeline_key(tenant_id, session.id, role))
+    assembled = None
+    if manifest is not None:
+        assembled_key = media_keys.assembled_key(tenant_id, session.id, role)
+        assembled = storage.get_url(assembled_key, PLAYBACK_TTL_SECONDS)
+        if assembled:
+            timeline = json.loads(manifest)
     return {
         "role": role,
         "state": session.state,

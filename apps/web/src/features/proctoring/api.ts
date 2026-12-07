@@ -280,10 +280,19 @@ export function phoneTargetStatus(
   fetcher: Fetcher,
   base: string,
   ticket: string,
-): Promise<{ session_id: string | null; role: string; ticket: string | null }> {
+): Promise<{ session_id: string | null; role: string; ticket: string | null; generation: number; state: string }> {
   return call(fetcher, base, `/media/t/${encodeURIComponent(ticket)}/status`, undefined, {
     method: 'GET',
   });
+}
+
+export function issueSessionTicket(
+  fetcher: Fetcher,
+  base: string,
+  sessionId: string,
+  role: CameraRole,
+): Promise<{ ticket: string; generation: number }> {
+  return call(fetcher, base, `/media/sessions/${sessionId}/tickets?role=${role}`);
 }
 
 export interface QuizPolicy {

@@ -1,9 +1,7 @@
 """Run the ffmpeg assembly for one track and store the result.
 
-The plan (concat vs reencode) comes from the timeline. This module only does
-IO: download acknowledged segments, run ffmpeg, upload the file and the
-timeline next to it. Gaps stay in the timeline; they are never silently
-stretched into the video.
+Reconstruct each MediaRecorder stream before normalizing the camera generations
+to a single playable track. Upload its manifest alongside the video.
 """
 
 from __future__ import annotations
@@ -13,8 +11,9 @@ import json
 import subprocess  # noqa: S404 - ffmpeg is an external binary by design
 import tempfile
 from collections.abc import Callable
+from itertools import groupby
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 from uuid import UUID
 
 import httpx
@@ -30,7 +29,7 @@ from app.modules.proctoring.models import ProctoringMediaSegment, ProctoringSess
 Runner = Callable[..., Any]
 
 
-def _download(url: str, target: Path, *, client: httpx.Client) -> str:
+def _download(url: str, target: BinaryIO, *, client: httpx.Client) -> str:
     """Fetch one segment and return the SHA-256 of the bytes actually stored.
 
     The media store has no conditional write (Garage ignores If-None-Match), so
@@ -39,22 +38,35 @@ def _download(url: str, target: Path, *, client: httpx.Client) -> str:
     """
 
     digest = hashlib.sha256()
-    with client.stream("GET", url) as response:
-        response.raise_for_status()
-        with target.open("wb") as handle:
+    try:
+        with client.stream("GET", url) as response:
+            response.raise_for_status()
             for chunk in response.iter_bytes():
                 digest.update(chunk)
-                handle.write(chunk)
+                target.write(chunk)
+    except httpx.HTTPError:
+        raise OSError("media_segment_download_failed") from None
     return digest.hexdigest()
 
 
 def _run_ffmpeg(args: list[str], runner: Runner) -> None:
-    result = runner(args, capture_output=True, check=False)
+    result = runner(args, capture_output=True, check=False, timeout=900)
     if getattr(result, "returncode", 1) != 0:
         message = getattr(result, "stderr", b"")
         if isinstance(message, bytes):
             message = message.decode(errors="replace")
         raise RuntimeError(f"ffmpeg failed: {message[:500]}")
+
+
+def _normalize_generation(source: Path, output: Path, runner: Runner) -> None:
+    # Uniform geometry and codec let us join a replacement phone to the first.
+    _run_ffmpeg([
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(source),
+        "-map", "0:v:0", "-an", "-vf",
+        "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=15",
+        "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+        str(output),
+    ], runner)
 
 
 def assemble_track(
@@ -73,52 +85,48 @@ def assemble_track(
     ffmpeg fails; the caller decides whether to retry.
     """
 
-    generation = segments[0].generation if segments else 1
-    timeline = build_timeline(
-        role=role,
-        generation=generation,
-        segments=[
-            SegmentRecord(
-                index=row.segment_index,
-                capture_started_at=row.capture_started_at,
-                duration_ms=row.duration_ms,
-                state=row.state,
-            )
-            for row in segments
-        ],
-    )
+    ordered = sorted(segments, key=lambda row: (row.generation, row.segment_index))
+    groups = [(generation, list(rows)) for generation, rows in groupby(ordered, key=lambda row: row.generation)]
+    records: list[SegmentRecord] = []
+    index_offset = 0
+    for _, rows in groups:
+        records.extend(SegmentRecord(
+            index=index_offset + row.segment_index,
+            capture_started_at=row.capture_started_at,
+            duration_ms=row.duration_ms,
+            state=row.state,
+        ) for row in rows)
+        index_offset += rows[-1].segment_index + 1
+    timeline = build_timeline(role=role, generation=groups[0][0] if groups else 1, segments=records)
     plan = plan_assembly(timeline)
     if plan.mode == "incomplete":
         return {"mode": "incomplete", "assembled": False, "gaps": 0}
-    # Concatenation is attempted even with gaps: the timeline already excludes
-    # them from media time, so the file and the manifest agree. Reencoding is a
-    # fallback only if the M0 spike shows the fragments cannot be joined.
-
     with tempfile.TemporaryDirectory(prefix="proctoring-") as workdir:
         work = Path(workdir)
         paths: list[str] = []
         owned_client = client is None
         http = client or httpx.Client(timeout=60.0)
         try:
-            for row in sorted(segments, key=lambda item: item.segment_index):
-                if row.state != "stored":
+            for generation, rows in groups:
+                stored = [row for row in rows if row.state == "stored"]
+                if not stored:
                     continue
-                key = media_keys.segment_key(
-                    tenant_id, session.id, role, row.generation, row.segment_index
-                )
-                url = storage.get_url(key, 300)
-                if url is None:
-                    continue
-                target = work / f"{row.segment_index:06d}.webm"
-                actual = _download(url, target, client=http)
-                if actual != row.sha256:
-                    # Never let different bytes enter the recording silently:
-                    # the reviewer must see a failed assembly, not a wrong video.
-                    raise RuntimeError(
-                        f"segment {row.segment_index} drifted: stored {actual[:12]} "
-                        f"does not match confirmed {row.sha256[:12]}"
-                    )
-                paths.append(str(target))
+                # A timeslice after a missing chunk can begin inside a container
+                # frame. Do not publish a file with an untrustworthy timeline.
+                if any(row.segment_index != index for index, row in enumerate(stored)):
+                    return {"mode": "incomplete", "assembled": False, "gaps": len(plan.gaps)}
+                source = work / f"generation-{generation}.bin"
+                with source.open("wb") as target:
+                    for row in stored:
+                        key = media_keys.segment_key(tenant_id, session.id, role, generation, row.segment_index)
+                        url = storage.get_url(key, 300)
+                        if url is None:
+                            raise OSError("media_segment_object_missing")
+                        if _download(url, target, client=http) != row.sha256:
+                            raise RuntimeError(f"segment {generation}/{row.segment_index} drifted after confirmation")
+                normalized = work / f"generation-{generation}.mp4"
+                _normalize_generation(source, normalized, runner)
+                paths.append(normalized.as_posix())
         finally:
             if owned_client:
                 http.close()
@@ -145,7 +153,7 @@ def assemble_track(
     return {
         "mode": plan.mode,
         "assembled": True,
-        "segments": len(paths),
+        "segments": len(plan.segment_indexes),
         "gaps": len(plan.gaps),
     }
 
@@ -160,6 +168,6 @@ async def load_segments(
             ProctoringMediaSegment.session_id == session_id,
             ProctoringMediaSegment.role == role,
         )
-        .order_by(ProctoringMediaSegment.segment_index)
+        .order_by(ProctoringMediaSegment.generation, ProctoringMediaSegment.segment_index)
     )
     return list(rows.scalars())

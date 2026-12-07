@@ -16,7 +16,7 @@ import type { ProctoringController } from './useQuizProctoring';
 
 export function ProctoringCheck({ controller }: { controller: ProctoringController }) {
   const { t } = useT();
-  const { phase, detail, missingRoles, phoneUrl, startCheck } = controller;
+  const { phase, detail, missingRoles, phoneUrl, startCheck, replacePhone, status } = controller;
 
   if (phase === 'off' || phase === 'loading') return null;
 
@@ -45,6 +45,11 @@ export function ProctoringCheck({ controller }: { controller: ProctoringControll
             {t('proctoringCheck.start')}
           </Button>
         ) : null}
+        {phase === 'recording' && status?.camera_roles.includes('side') ? (
+          <Button size="sm" variant="outline" onClick={() => void replacePhone()}>
+            {t('proctoringCheck.replacePhone')}
+          </Button>
+        ) : null}
       </div>
 
       {phase === 'waiting-phone' && missingPhone ? (
@@ -54,7 +59,7 @@ export function ProctoringCheck({ controller }: { controller: ProctoringControll
         </p>
       ) : null}
 
-      {phoneUrl && phase !== 'recording' ? (
+      {phoneUrl ? (
         <p className="mt-2 text-sm">
           <a className="break-all underline" href={phoneUrl}>
             {phoneUrl}
@@ -64,6 +69,9 @@ export function ProctoringCheck({ controller }: { controller: ProctoringControll
 
       {phase === 'failed' && detail ? (
         <p className="mt-2 text-sm text-destructive">{t('proctoringCheck.failed')}</p>
+      ) : null}
+      {phase === 'recording' && detail === 'phone_connection_failed' ? (
+        <p className="mt-2 text-sm text-destructive">{t('proctoringCheck.replacePhoneFailed')}</p>
       ) : null}
     </section>
   );

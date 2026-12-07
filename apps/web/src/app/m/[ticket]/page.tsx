@@ -12,10 +12,10 @@
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { phoneTargetStatus, ticketPath } from '@/features/proctoring/api';
+import { MediaApiError, phoneTargetStatus, ticketPath } from '@/features/proctoring/api';
 import { MediaCapture, type CaptureDependencies } from '@/features/proctoring/capture/MediaCapture';
 
-type PhoneState = 'starting' | 'preparing' | 'recording' | 'failed';
+type PhoneState = 'starting' | 'preparing' | 'recording' | 'finished' | 'failed';
 
 async function sha256Of(blob: Blob): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
@@ -36,11 +36,11 @@ export default function PhoneCapturePage() {
     if (!linkTicket) return;
     const base = `${process.env.NEXT_PUBLIC_API_URL}/v1`;
     let cancelled = false;
-    let polling: ReturnType<typeof setInterval> | null = null;
+    let polling: ReturnType<typeof setTimeout> | null = null;
     let ticket = linkTicket;
 
-    const post = async (path: string, body: unknown) => {
-      const response = await fetch(`${base}${ticketPath(ticket, path)}`, {
+    const post = async (captureTicket: string, path: string, body: unknown) => {
+      const response = await fetch(`${base}${ticketPath(captureTicket, path)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -51,8 +51,8 @@ export default function PhoneCapturePage() {
       return response.json();
     };
 
-    const deps: CaptureDependencies = {
-      presign: (indexes) => post('/segments/presign', { role: 'side', generation: 1, indexes }),
+    const captureDeps = (captureTicket: string, generation: number): CaptureDependencies => ({
+      presign: (indexes) => post(captureTicket, '/segments/presign', { role: 'side', generation, indexes }),
       upload: async (url, blob) => {
         const response = await fetch(url, {
           method: 'PUT',
@@ -63,24 +63,63 @@ export default function PhoneCapturePage() {
           throw Object.assign(new Error('upload_failed'), { status: response.status });
         }
       },
-      confirm: (payload) => post('/segments/confirm', payload),
+      confirm: (payload) => post(captureTicket, '/segments/confirm', payload),
       now: () => Date.now(),
       sleep: (ms) =>
         new Promise((resolve) => {
           setTimeout(resolve, ms);
         }),
       sha256: sha256Of,
-    };
+    });
 
-    const startCapture = (stream: MediaStream) => {
-      captureRef.current?.stop().catch(() => undefined);
-      const capture = new MediaCapture({ role: 'side', generation: 1, target: {}, deps });
+    const startCapture = (stream: MediaStream, captureTicket: string, generation: number) => {
+      void captureRef.current?.stop().catch(() => undefined);
+      const capture = new MediaCapture({ role: 'side', generation, target: {}, deps: captureDeps(captureTicket, generation) });
       capture.start(stream);
       captureRef.current = capture;
     };
 
+    const stopCapture = async () => {
+      const capture = captureRef.current;
+      const stream = streamRef.current;
+      captureRef.current = null;
+      streamRef.current = null;
+      await capture?.stop().catch(() => undefined);
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+
+    const poll = async () => {
+      try {
+        const status = await phoneTargetStatus(fetch, base, ticket);
+        if (cancelled) return;
+        if (status.state !== 'preparing' && status.state !== 'active') {
+          setState('finished');
+          await stopCapture();
+          return;
+        }
+        if (status.ticket && streamRef.current) {
+          ticket = status.ticket;
+          startCapture(streamRef.current, ticket, status.generation);
+          setState('recording');
+        }
+      } catch (error) {
+        if (error instanceof MediaApiError && [401, 403, 404].includes(error.status)) {
+          if (!cancelled) setState('finished');
+          await stopCapture();
+          return;
+        }
+      }
+      if (!cancelled) polling = setTimeout(() => void poll(), 3000);
+    };
+
     void (async () => {
       try {
+        const status = await phoneTargetStatus(fetch, base, ticket);
+        if (cancelled) return;
+        if (status.state !== 'active' && status.state !== 'preparing') {
+          setState('finished');
+          return;
+        }
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },
           audio: false,
@@ -91,26 +130,10 @@ export default function PhoneCapturePage() {
         }
         streamRef.current = stream;
         if (videoRef.current) videoRef.current.srcObject = stream;
-        startCapture(stream);
-        setState('preparing');
-
-        polling = setInterval(() => {
-          void (async () => {
-            try {
-              const status = await phoneTargetStatus(
-                (input, init) => fetch(input, init),
-                base,
-                ticket,
-              );
-              if (!status.session_id || !status.ticket || status.ticket === ticket) return;
-              ticket = status.ticket;
-              startCapture(stream);
-              setState('recording');
-            } catch {
-              // A failed poll must not stop the camera; the next tick retries.
-            }
-          })();
-        }, 3000);
+        ticket = status.ticket ?? ticket;
+        startCapture(stream, ticket, status.generation);
+        setState(status.state === 'active' ? 'recording' : 'preparing');
+        polling = setTimeout(() => void poll(), 3000);
       } catch {
         if (!cancelled) setState('failed');
       }
@@ -118,10 +141,8 @@ export default function PhoneCapturePage() {
 
     return () => {
       cancelled = true;
-      if (polling) clearInterval(polling);
-      void captureRef.current?.stop().catch(() => undefined);
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
+      if (polling) clearTimeout(polling);
+      void stopCapture();
     };
   }, [linkTicket]);
 
@@ -138,6 +159,7 @@ export default function PhoneCapturePage() {
         {state === 'starting' ? 'Включаем камеру…' : null}
         {state === 'preparing' ? 'Камера работает. Ждём начала теста.' : null}
         {state === 'recording' ? 'Идёт запись. Не блокируйте экран.' : null}
+        {state === 'finished' ? 'Запись завершена или ссылка больше не действует.' : null}
         {state === 'failed' ? 'Не удалось включить камеру. Разрешите доступ и обновите страницу.' : null}
       </p>
     </main>

@@ -63,7 +63,8 @@ export const PUBLIC_ROUTE_PREFIXES = [
 ] as const;
 
 export function isPublicRoute(pathname: string): boolean {
-  return PUBLIC_ROUTE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return /^\/m\/[^/]+$/.test(pathname)
+    || PUBLIC_ROUTE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
 export type NavigationSection =
