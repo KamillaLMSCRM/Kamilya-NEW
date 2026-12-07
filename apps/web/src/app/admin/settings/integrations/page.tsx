@@ -26,6 +26,7 @@ import { toast } from '@/components/ui/Toast';
 import {
   Mail,
   Send,
+  ChevronDown,
   MessageCircle,
   Wifi,
   WifiOff,
@@ -88,6 +89,32 @@ export default function IntegrationsPage() {
           {t('integrations.subtitle')}
         </p>
       </div>
+
+      <details className="group rounded-xl border border-border bg-card">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold marker:content-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+          {t('integrations.enterprise.title')}
+          <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="grid gap-6 border-t border-border px-4 py-4 lg:grid-cols-2">
+          <section aria-labelledby="staff-sync-guide" className="space-y-2">
+            <h2 id="staff-sync-guide" className="font-semibold">{t('integrations.enterprise.staffTitle')}</h2>
+            <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
+              <li>{t('integrations.enterprise.staffRequest')}</li>
+              <li>{t('integrations.enterprise.staffKey')}</li>
+              <li>{t('integrations.enterprise.staffCheck')}</li>
+              <li>{t('integrations.enterprise.staffOffboard')}</li>
+            </ol>
+          </section>
+          <section aria-labelledby="corporate-sign-in-guide" className="space-y-2">
+            <h2 id="corporate-sign-in-guide" className="font-semibold">{t('integrations.enterprise.signInTitle')}</h2>
+            <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
+              <li>{t('integrations.enterprise.signInRequest')}</li>
+              <li>{t('integrations.enterprise.signInLink')}</li>
+              <li>{t('integrations.enterprise.signInCheck')}</li>
+            </ol>
+          </section>
+        </div>
+      </details>
 
       {/* Disclaimer — Kamilya = middleware, tenant owns everything */}
       <div className="rounded-lg border border-amber-300/60 bg-amber-50/40 dark:bg-amber-950/20 p-4 flex items-start gap-3">

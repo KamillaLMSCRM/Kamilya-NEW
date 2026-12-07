@@ -33,6 +33,7 @@ export default function LoginPage() {
   const [emailCodeSent, setEmailCodeSent] = useState(false);
   const [telegramCode, setTelegramCode] = useState('');
   const [telegramEnabled, setTelegramEnabled] = useState(false);
+  const [corporateEnabled, setCorporateEnabled] = useState(false);
   const [expiresAt, setExpiresAt] = useState(0);
   const [timeLeft, setTimeLeft] = useState('');
   const [loading, setLoading] = useState(false);
@@ -63,7 +64,10 @@ export default function LoginPage() {
     api
       .get('/v1/auth/capabilities')
       .then((res) => {
-        if (mounted) setTelegramEnabled(res.data?.telegram_login_enabled === true);
+        if (mounted) {
+          setTelegramEnabled(res.data?.telegram_login_enabled === true);
+          setCorporateEnabled(res.data?.corporate_login_enabled === true);
+        }
       })
       .catch(() => {
         if (mounted) setTelegramEnabled(false);
@@ -220,6 +224,20 @@ export default function LoginPage() {
       }
       setError(err?.response?.data?.detail || t('publicUi.login.generateCodeError'));
     } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loginWithCorporateAccount() {
+    setError('');
+    setLoading(true);
+    try {
+      const binding = `${crypto.randomUUID()}-${crypto.randomUUID()}`;
+      sessionStorage.setItem('kamilya_corporate_binding', binding);
+      const response = await api.post('/v1/auth/corporate/start', { browser_binding: binding });
+      window.location.assign(response.data.authorization_url);
+    } catch {
+      setError(t('auth.corporateLoginFailed'));
       setLoading(false);
     }
   }
@@ -471,6 +489,12 @@ export default function LoginPage() {
         </div>
 
         <div className="mt-6 space-y-3 text-center text-sm text-muted-foreground">
+          {corporateEnabled && (
+            <Button type="button" variant="outline" className="min-h-11 w-full" disabled={loading}
+              onClick={loginWithCorporateAccount}>
+              {t('auth.corporateLogin')}
+            </Button>
+          )}
           <Link href="/register-tenant" className="text-primary hover:underline">
             {t('publicUi.login.registerCompany')}
           </Link>

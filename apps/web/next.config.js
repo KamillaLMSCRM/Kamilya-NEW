@@ -28,6 +28,10 @@ const nextConfig = {
         source: '/:path*',
         headers: buildSecurityHeaders({ apiUrl }),
       },
+        {
+          source: '/login/corporate',
+          headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+        },
     ];
   },
   // API calls now go cross-origin directly to the FastAPI backend.

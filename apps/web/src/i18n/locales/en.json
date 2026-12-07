@@ -241,6 +241,8 @@
     "passwordLoginHint": "Use the password you set during registration or received from your administrator.",
     "loggingIn": "Signing in...",
     "loginFailed": "Could not sign in",
+    "corporateLogin": "Sign in with your company account",
+    "corporateLoginFailed": "Could not sign in with your company account. Try again or contact your administrator.",
     "accountCreated": "Account created! Please login.",
     "passwordMin": "Minimum 8 characters",
     "passwordMinHint": "Password must be at least 8 characters long",
@@ -1749,6 +1751,18 @@
     "availableCount": "available: {count}"
   },
   "integrations": {
+    "enterprise": {
+      "title": "1C and corporate sign-in",
+      "staffTitle": "Staff records from 1C",
+      "signInTitle": "Sign in with Microsoft Entra ID",
+      "staffRequest": "Open Support and tell us which 1C configuration will send staff events. Agree with your IT team on how to match employees by personnel number.",
+      "staffKey": "Your organization needs a separate integration key. Send it to the 1C administrator through a secure channel. Keep it in your 1C integration settings.",
+      "staffCheck": "Send an event for a test employee. Open their record in Employees and check their details and access. Resend the same event and confirm that only one record exists.",
+      "staffOffboard": "When an employee leaves, send the corresponding event from 1C. Check that their access is disabled and their training results remain in the journal.",
+      "signInRequest": "Open Support and request Microsoft Entra ID sign-in. Your IT administrator will need an app registration and a test work account.",
+      "signInLink": "Confirm with the Kamilya team which learner to link to the test account. Once it is set up, sign out of Kamilya and select Sign in with your company account.",
+      "signInCheck": "Use the linked work account and check that the correct learner dashboard opens with their training assignments. Employees without a linked account can still use their usual sign-in methods."
+    },
     "title": "Notification integrations",
     "subtitle": "SMTP, Telegram, WhatsApp — each channel is configured separately. Kamilya is just a tool: credentials and risks stay with your organization.",
     "disclaimerTitle": "Kamilya is middleware, not a provider",

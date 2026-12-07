@@ -162,6 +162,14 @@ def test_operation_status_stream_keeps_0198_without_migration(version):
     assert manifest.migration.mode == "no-migration"
 
 
+def test_ordered_staff_sync_uses_additive_0199_epoch():
+    data = epoch_manifest("0.11.194", migration=True)
+    data["migration"].update(from_revision="0198", to_revision="0199")
+    manifest = release_plane.ReleaseManifest.parse(data)
+    assert manifest.correction_revisions == ("0198", "0199")
+    assert manifest.migration.rollback_compatible
+
+
 @pytest.mark.parametrize('flags', [True, False])
 def test_version71_epoch_is_exact_even_with_features_disabled(flags):
     data = epoch_manifest('0.11.71', migration=True, flags=flags)
