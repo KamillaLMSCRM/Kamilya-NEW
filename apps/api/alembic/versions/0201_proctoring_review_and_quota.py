@@ -8,7 +8,7 @@ quota; defaults keep proctoring off for every existing organisation.
 import re
 
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from alembic import op
 
@@ -318,6 +318,11 @@ def upgrade() -> None:
         sa.Column("proctoring_session_quota", sa.Integer, nullable=True),
         schema=schema,
     )
+    op.add_column(
+        "tenant_settings",
+        sa.Column("proctoring_review_grants", JSONB, nullable=False, server_default=sa.text("'{}'::jsonb")),
+        schema=schema,
+    )
     op.create_check_constraint(
         "ck_tenant_proctoring_retention",
         "tenant_settings",
@@ -344,6 +349,7 @@ def downgrade() -> None:
         "ck_tenant_proctoring_retention", "tenant_settings", type_="check", schema=schema
     )
     for column in (
+        "proctoring_review_grants",
         "proctoring_session_quota",
         "proctoring_retention_days",
         "proctoring_dual_camera_enabled",

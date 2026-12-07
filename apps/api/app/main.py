@@ -40,7 +40,6 @@ from app.modules.admin.superadmin.router import router as superadmin_router
 from app.modules.admin.tenant_ai_providers.router import router as tenant_ai_providers_router
 from app.modules.ai.router import router as ai_router
 from app.modules.announcements.router import router as announcements_router
-from app.modules.media.router import router as media_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.browser_session import get_browser_session_policy
 from app.modules.auth.router import router as auth_router
@@ -74,6 +73,7 @@ from app.modules.learning_reminders.telegram_router import router as telegram_le
 from app.modules.lessons.decision_practice_router import router as decision_practice_router
 from app.modules.lessons.router import router as lessons_router
 from app.modules.mandatory_training.router import router as mandatory_training_router
+from app.modules.media.router import router as media_router
 from app.modules.methodologist_workbench.assignment_router import router as methodologist_workbench_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.organization_units.router import router as organization_units_router

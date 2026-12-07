@@ -1,7 +1,8 @@
 from uuid import uuid4
 
 from sqlalchemy import TIMESTAMP, Boolean, CheckConstraint, Column, ForeignKey, Integer, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
 
@@ -30,6 +31,9 @@ class TenantSettings(Base):
     )
     proctoring_retention_days = Column(Integer, nullable=False, default=30, server_default="30")
     proctoring_session_quota = Column(Integer, nullable=True)
+    proctoring_review_grants: Mapped[dict[str, object]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
     created_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 

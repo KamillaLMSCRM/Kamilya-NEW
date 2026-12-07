@@ -44,8 +44,8 @@ def apply_rls(
     * ``session`` — owned through ``session_id`` (bindings, media, events,
       drafts); used where the row has no ``user_id`` column of its own.
 
-    Review endpoints set ``app.proctoring_reviewer`` for the request so a
-    granted reviewer can read other people's sessions inside the same tenant.
+    Review endpoints set the reviewer flag and the granted target IDs for
+    the current transaction. The flag alone never reveals a session.
     Updates stay tenant-scoped where a background task (deadline close,
     retention) must move a row without an authenticated participant.
     """
@@ -53,6 +53,10 @@ def apply_rls(
     target = f'"{schema}".{table}'
     superadmin = "COALESCE(current_setting('app.is_superadmin',true),'false')='true'"
     reviewer = "COALESCE(current_setting('app.proctoring_reviewer',true),'false')='true'"
+    scope_check = (
+        "assignment_id=ANY(string_to_array(NULLIF(current_setting('app.proctoring_assignments',true),''),',')::uuid[]) "
+        "OR enrollment_id=ANY(string_to_array(NULLIF(current_setting('app.proctoring_enrollments',true),''),',')::uuid[])"
+    )
     owner = (
         f"EXISTS (SELECT 1 FROM \"{schema}\".proctoring_sessions AS s "
         f"WHERE s.id = {table}.session_id "
@@ -63,11 +67,18 @@ def apply_rls(
         read_condition = TENANT
         write_condition = TENANT
     elif scope == "user":
-        readers = USER + (f" OR {reviewer}" if reviewer_read else "")
+        readers = USER + (f" OR ({reviewer} AND ({scope_check}))" if reviewer_read else "")
         read_condition = f"{TENANT} AND ({readers} OR {superadmin})"
         write_condition = TENANT if system_update else f"{TENANT} AND {USER}"
     elif scope == "session":
-        readers = owner + (f" OR {reviewer}" if reviewer_read else "")
+        session_visible = (
+            f'EXISTS (SELECT 1 FROM "{schema}".proctoring_sessions AS s '
+            f'WHERE s.id={table}.session_id AND s.tenant_id={table}.tenant_id)'
+        )
+        reviewer_access = reviewer
+        if table == "proctoring_media_segments":
+            reviewer_access += " AND current_setting('app.proctoring_view_media',true)='true'"
+        readers = owner + (f" OR ({reviewer_access} AND {session_visible})" if reviewer_read else "")
         read_condition = f"{TENANT} AND ({readers} OR {superadmin})"
         write_condition = TENANT
     else:  # pragma: no cover - guarded by callers

@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import cast
 from uuid import UUID, uuid4
@@ -513,7 +514,7 @@ async def get_superadmin(user: User = Depends(require_role("superadmin"))) -> Us
     return user
 
 
-def require_tenant_user():
+def require_tenant_user() -> Callable[..., Awaitable[User]]:
     """Reject platform superadmin (tenant_id IS NULL) from tenant-level endpoints.
 
     Most LMS features (courses, users, documents, AI generation) are

@@ -7,8 +7,10 @@ a silent jump. This module is pure and unit-tested; assembly and playback use it
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 # Two neighbours closer than this are the same continuous capture.
 DEFAULT_TOLERANCE_MS = 2_000
@@ -41,7 +43,7 @@ class Gap:
         return max(0, int((self.end - self.start).total_seconds() * 1000))
 
 
-def _as_record(item: SegmentRecord | dict) -> SegmentRecord:
+def _as_record(item: SegmentRecord | Mapping[str, Any]) -> SegmentRecord:
     if isinstance(item, SegmentRecord):
         return item
     return SegmentRecord(
@@ -53,7 +55,7 @@ def _as_record(item: SegmentRecord | dict) -> SegmentRecord:
 
 
 def find_gaps(
-    segments: list[SegmentRecord | dict],
+    segments: Sequence[SegmentRecord | Mapping[str, Any]],
     *,
     tolerance_ms: int = DEFAULT_TOLERANCE_MS,
 ) -> list[Gap]:
@@ -100,17 +102,17 @@ def build_timeline(
     *,
     role: str,
     generation: int,
-    segments: list[SegmentRecord | dict],
+    segments: Sequence[SegmentRecord | Mapping[str, Any]],
     tolerance_ms: int = DEFAULT_TOLERANCE_MS,
-) -> dict:
+) -> dict[str, Any]:
     """Manifest consumed by the player and by the reviewer screen."""
 
     records = sorted((_as_record(item) for item in segments), key=lambda record: record.index)
     gaps = find_gaps(records, tolerance_ms=tolerance_ms)
     media_cursor = 0
-    entries: list[dict] = []
+    entries: list[dict[str, Any]] = []
     for record in records:
-        entry: dict = {
+        entry: dict[str, Any] = {
             "index": record.index,
             "capture_started_at": record.capture_started_at.isoformat(),
             "duration_ms": record.duration_ms,
@@ -143,9 +145,9 @@ def build_timeline(
 
 
 def locate_wall_clock(
-    timeline: dict,
+    timeline: Mapping[str, Any],
     moment: datetime,
-) -> dict:
+) -> dict[str, Any]:
     """Return the media offset for a real timestamp, or the gap covering it.
 
     Used when a reviewer clicks an event: both tracks resolve the same moment,
@@ -155,7 +157,7 @@ def locate_wall_clock(
     for gap in timeline.get("gaps", []):
         if datetime.fromisoformat(gap["from"]) <= moment < datetime.fromisoformat(gap["to"]):
             return {"state": "gap", "gap": gap, "media_ms": None}
-    best: dict | None = None
+    best: Mapping[str, Any] | None = None
     for entry in timeline.get("segments", []):
         if entry.get("media_start_ms") is None:
             continue

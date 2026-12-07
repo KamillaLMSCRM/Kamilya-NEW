@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
@@ -10,8 +11,9 @@ import pytest
 from fastapi import FastAPI, HTTPException
 
 from app.modules.media import service
-from app.modules.media.router import put_quiz_policy, router
-from app.modules.media.schemas import PolicyIn
+from app.modules.media.authorization import load_review_session, require_review_scope
+from app.modules.media.router import put_quiz_policy, review_session, router
+from app.modules.media.schemas import PolicyIn, ReviewIn
 
 
 def test_confirmed_and_rejected_finish_the_recording() -> None:
@@ -76,3 +78,100 @@ async def test_policy_cannot_be_saved_without_an_owned_quiz(role, status) -> Non
         )
     assert failure.value.status_code == status
     db.add.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_review_scope_only_activates_explicit_grants() -> None:
+    db = AsyncMock()
+    reviewer = SimpleNamespace(id=uuid4(), tenant_id=uuid4(), role="methodologist")
+    assignment = uuid4()
+    db.scalar.return_value = SimpleNamespace(
+        proctoring_review_grants={str(reviewer.id): {"assignment_ids": [str(assignment)]}}
+    )
+
+    grant = await require_review_scope(db, reviewer)
+    assert grant.assignment_ids == [assignment]
+    _, context = db.execute.await_args.args
+    assert context == {"assignments": str(assignment), "enrollments": "", "view_media": "false"}
+
+    db.execute.reset_mock()
+    with pytest.raises(HTTPException) as failure:
+        await require_review_scope(db, reviewer, view_media=True)
+    assert failure.value.detail == "proctoring_media_access_denied"
+    db.execute.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_review_session_query_hides_out_of_scope_record() -> None:
+    db = AsyncMock()
+    reviewer = SimpleNamespace(id=uuid4(), tenant_id=uuid4(), role="admin")
+    enrollment = uuid4()
+    db.scalar.side_effect = [
+        SimpleNamespace(proctoring_review_grants={str(reviewer.id): {"enrollment_ids": [str(enrollment)]}}),
+        None,
+    ]
+    with pytest.raises(HTTPException) as failure:
+        await load_review_session(db, reviewer, uuid4())
+    assert failure.value.status_code == 404
+    query = db.scalar.await_args.args[0]
+    assert [enrollment] in query.compile().params.values()
+    assert reviewer.tenant_id in query.compile().params.values()
+
+
+@pytest.mark.asyncio
+async def test_repeat_review_returns_saved_decision_without_second_credit(monkeypatch) -> None:
+    db = AsyncMock()
+    db.add = MagicMock()
+    reviewer = SimpleNamespace(id=uuid4(), tenant_id=uuid4(), role="methodologist")
+    session = SimpleNamespace(id=uuid4(), quiz_attempt_id=uuid4(), state="completed")
+    created_at = datetime.now(UTC)
+    db.scalar.return_value = SimpleNamespace(
+        reviewer_id=reviewer.id, decision="confirmed", reason="Reviewed", created_at=created_at
+    )
+    lock = AsyncMock(return_value=session)
+    credit = AsyncMock()
+    monkeypatch.setattr("app.modules.media.router.load_review_session", lock)
+    monkeypatch.setattr("app.modules.media.router._apply_accreditation", credit)
+
+    result = await review_session(session.id, ReviewIn(decision="confirmed", reason="Reviewed"), db, reviewer)
+    assert result.created_at == created_at
+    lock.assert_awaited_once_with(db, reviewer, session.id, lock=True)
+    credit.assert_not_awaited()
+    db.add.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_recording_is_required_before_an_attempt_is_created(monkeypatch) -> None:
+    from app.modules.quizzes.router import _recording_for_submission
+
+    db = AsyncMock()
+    db.execute.return_value.scalar_one_or_none = MagicMock(return_value=None)
+    user = SimpleNamespace(id=uuid4(), tenant_id=uuid4())
+    policy = AsyncMock(return_value=SimpleNamespace(mode="camera"))
+    monkeypatch.setattr(service, "current_recording_policy", policy)
+    with pytest.raises(HTTPException) as failure:
+        await _recording_for_submission(db, user=user, quiz_id=uuid4())
+    assert failure.value.detail == "proctoring_recording_required"
+    policy.return_value = None
+    assert await _recording_for_submission(db, user=user, quiz_id=uuid4()) is None
+
+
+@pytest.mark.asyncio
+async def test_browser_finalized_recording_is_bound_without_second_finalization(monkeypatch) -> None:
+    from app.modules.media.tasks import assemble_track_task
+    from app.modules.quizzes.router import _finalize_proctoring_for_submit
+
+    db = AsyncMock()
+    session = SimpleNamespace(
+        id=uuid4(), tenant_id=uuid4(), enrollment_id=uuid4(), quiz_attempt_id=None, state="finalizing"
+    )
+    attempt = SimpleNamespace(id=uuid4(), enrollment_id=session.enrollment_id)
+    stop = AsyncMock()
+    monkeypatch.setattr(service, "finalize_session", stop)
+    monkeypatch.setattr(assemble_track_task, "delay", MagicMock())
+
+    await _finalize_proctoring_for_submit(db, session=session, attempt=attempt)
+
+    assert session.quiz_attempt_id == attempt.id
+    db.flush.assert_awaited_once()
+    stop.assert_not_awaited()

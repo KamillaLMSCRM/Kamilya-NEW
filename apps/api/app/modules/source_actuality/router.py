@@ -32,7 +32,7 @@ from app.modules.source_actuality.tasks import analyze_review_task
 router = APIRouter(
     prefix="/admin/source-actuality",
     tags=["source-actuality"],
-    dependencies=[Depends(require_tenant_user())],  # type: ignore[no-untyped-call]
+    dependencies=[Depends(require_tenant_user())],
 )
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 Methodologist = Annotated[User, Depends(require_role("methodologist"))]

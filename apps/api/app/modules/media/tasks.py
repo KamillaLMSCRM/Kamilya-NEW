@@ -8,6 +8,7 @@ tenant context per row so RLS stays in force for every write.
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -26,7 +27,7 @@ def _session_factory() -> tuple[AsyncEngine, async_sessionmaker[AsyncSession]]:
     return engine, async_sessionmaker(engine, expire_on_commit=False)
 
 
-async def _assemble(session_id: str, tenant_id: str, role: str) -> dict:
+async def _assemble(session_id: str, tenant_id: str, role: str) -> dict[str, Any]:
     from app.modules.media.assembly_runner import assemble_track, load_segments
     from app.modules.media.service import load_session
 
@@ -51,12 +52,12 @@ async def _assemble(session_id: str, tenant_id: str, role: str) -> dict:
         await engine.dispose()
 
 
-@celery_app.task(name="media.assemble_track")
-def assemble_track_task(session_id: str, tenant_id: str, role: str = "front") -> dict:
+@celery_app.task(name="media.assemble_track")  # type: ignore[untyped-decorator]
+def assemble_track_task(session_id: str, tenant_id: str, role: str = "front") -> dict[str, Any]:
     return asyncio.run(_assemble(session_id, tenant_id, role))
 
 
-async def _purge_due(limit: int) -> dict:
+async def _purge_due(limit: int) -> dict[str, int]:
     from app.modules.media.service import delete_session_media, load_session
 
     bounded = max(1, min(int(limit), MAX_RETENTION_BATCH))
@@ -99,6 +100,6 @@ async def _purge_due(limit: int) -> dict:
     return {"processed": processed, "failed": failed}
 
 
-@celery_app.task(name="media.purge_due_retention")
-def purge_due_retention_task(limit: int = 50) -> dict:
+@celery_app.task(name="media.purge_due_retention")  # type: ignore[untyped-decorator]
+def purge_due_retention_task(limit: int = 50) -> dict[str, int]:
     return asyncio.run(_purge_due(limit))

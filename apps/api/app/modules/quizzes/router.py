@@ -21,7 +21,10 @@ from app.modules.courses.release_service import touch_course_by_lesson
 from app.modules.editor_assistant.router import router as editor_assistant_router
 from app.modules.enrollments.context import current_enrollment, scoped_enrollment_id
 from app.modules.enrollments.occurrences import is_current_occurrence
+from app.modules.proctoring.models import ProctoringPolicy, ProctoringSession
+from app.modules.proctoring.states import SessionState
 from app.modules.quizzes.ai import generate_quiz_draft as build_quiz_draft
+from app.modules.quizzes.assignment_models import QuizAssignment
 from app.modules.quizzes.matching import MATCHING_PAIRS, validate_pair_labels
 from app.modules.quizzes.models import Question, Quiz, QuizAttempt, QuizChoice, QuizVariantAttempt
 from app.modules.quizzes.schemas import (
@@ -609,19 +612,12 @@ async def _attempts_pending_review(
     return {row for row in rows if row is not None}
 
 
-async def _finalize_proctoring_for_submit(
-    db: AsyncSession, *, user: User, quiz_id: UUID, attempt_id: UUID
-) -> bool:
-    """End the recording from the submission, not from the browser.
-
-    A closed tab or a lost finalize call must not leave a session active: the
-    server closes it here and binds it to the attempt that was just graded. The
-    score stays behind the review until a reviewer releases it.
-    """
+async def _recording_for_submission(
+    db: AsyncSession, *, user: User, quiz_id: UUID
+) -> ProctoringSession | None:
+    """Lock the learner's unused recording before creating an attempt."""
 
     from app.modules.media import service as media_service
-    from app.modules.proctoring.models import ProctoringSession
-
     session = (
         await db.execute(
             select(ProctoringSession)
@@ -629,21 +625,53 @@ async def _finalize_proctoring_for_submit(
                 ProctoringSession.tenant_id == user.tenant_id,
                 ProctoringSession.user_id == user.id,
                 ProctoringSession.quiz_id == quiz_id,
-                ProctoringSession.state == "active",
+                ProctoringSession.state.in_((SessionState.ACTIVE.value, SessionState.FINALIZING.value)),
+                ProctoringSession.quiz_attempt_id.is_(None),
             )
             .order_by(ProctoringSession.started_at.desc())
             .limit(1)
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if session is None:
-        return False
+        if await media_service.current_recording_policy(db, tenant_id=cast(UUID, user.tenant_id), quiz_id=quiz_id):
+            raise HTTPException(status_code=409, detail="proctoring_recording_required")
+        return None
 
-    session.quiz_attempt_id = attempt_id
-    try:
+    policy = await db.get(ProctoringPolicy, session.policy_id)
+    if (
+        policy is None or policy.tenant_id != session.tenant_id or policy.quiz_id != quiz_id
+        or policy.mode not in ("camera", "dual")
+    ):
+        raise HTTPException(status_code=409, detail="proctoring_recording_policy_mismatch")
+    if session.assignment_id is not None:
+        assignment = await db.scalar(
+            select(QuizAssignment.id).where(
+                QuizAssignment.id == session.assignment_id,
+                QuizAssignment.tenant_id == session.tenant_id,
+                QuizAssignment.user_id == session.user_id,
+                QuizAssignment.quiz_id == quiz_id,
+            )
+        )
+        if assignment is None:
+            raise HTTPException(status_code=409, detail="proctoring_recording_assignment_mismatch")
+    return session
+
+
+async def _finalize_proctoring_for_submit(
+    db: AsyncSession, *, session: ProctoringSession, attempt: QuizAttempt
+) -> None:
+    """Bind the saved attempt even if the browser already finalized the camera."""
+
+    from app.modules.media import service as media_service
+
+    if session.enrollment_id is not None and session.enrollment_id != attempt.enrollment_id:
+        raise HTTPException(status_code=409, detail="proctoring_recording_enrollment_mismatch")
+    session.quiz_attempt_id = cast(UUID, attempt.id)
+    if session.state == SessionState.FINALIZING.value:
+        await db.flush()
+    else:
         await media_service.finalize_session(db, session=session)
-    except Exception:  # noqa: BLE001 - the answers must survive a bad recording
-        logger.warning("proctoring finalize failed for session %s", session.id)
-        return True
     try:
         from app.modules.media.tasks import assemble_track_task
 
@@ -651,7 +679,6 @@ async def _finalize_proctoring_for_submit(
             assemble_track_task.delay(str(session.id), str(session.tenant_id), camera)
     except Exception:  # noqa: BLE001 - assembly waits for the queue to recover
         logger.warning("media assembly was not enqueued for %s", session.id)
-    return True
 
 
 @router.post("/{quiz_id}/submit", response_model=QuizResultResponse)
@@ -667,6 +694,7 @@ async def submit_quiz(
     variant = await _learner_variant(db, quiz, user)
     if req.variant_attempt_id is not None and variant is None:
         raise variant_conflict('variant_attempt_changed')
+    recording = await _recording_for_submission(db, user=user, quiz_id=quiz_id)
     try:
         answers_dicts = [a.model_dump() for a in req.answers]
         result = await grade_quiz(
@@ -679,32 +707,39 @@ async def submit_quiz(
             variant=variant,
             variant_attempt_id=req.variant_attempt_id,
         )
-        if result["passed"]:
-            from app.modules.progress.service import update_lesson_progress
+        # The recording decides whether this attempt counts at all. With
+        # proctoring the score is stored now, but the lesson and the assignment
+        # move only after a reviewer confirms the recording.
+        review_pending = recording is not None
+        if recording is not None:
+            await _finalize_proctoring_for_submit(db, session=recording, attempt=result["attempt"])
+        if not review_pending:
+            if result["passed"]:
+                from app.modules.progress.service import update_lesson_progress
 
-            progress = await update_lesson_progress(
-                db,
-                user.id,
-                cast(UUID, quiz.lesson_id),
-                user.tenant_id,
-                completed=True,
-            )
-            if progress is None:
-                raise ValueError("Course enrollment is required before lesson completion")
-        # Update quiz assignment status if exists
-        try:
-            from app.modules.quizzes.assignment_service import update_assignment_status
+                progress = await update_lesson_progress(
+                    db,
+                    user.id,
+                    cast(UUID, quiz.lesson_id),
+                    user.tenant_id,
+                    completed=True,
+                )
+                if progress is None:
+                    raise ValueError("Course enrollment is required before lesson completion")
+            # Update quiz assignment status if exists
+            try:
+                from app.modules.quizzes.assignment_service import update_assignment_status
 
-            await update_assignment_status(
-                db,
-                quiz_id,
-                user.id,
-                user.tenant_id,
-                result["attempt"].score_percent,
-                result["passed"],
-            )
-        except Exception:
-            pass
+                await update_assignment_status(
+                    db,
+                    quiz_id,
+                    user.id,
+                    user.tenant_id,
+                    result["attempt"].score_percent,
+                    result["passed"],
+                )
+            except Exception:
+                pass
         from app.modules.training_evidence.workflow import record_quiz_submission
 
         evidence_event = await record_quiz_submission(
@@ -732,9 +767,6 @@ async def submit_quiz(
             },
             ip_address=request.client.host if request.client else None,
             user_agent=request.headers.get("user-agent"),
-        )
-        review_pending = await _finalize_proctoring_for_submit(
-            db, user=user, quiz_id=quiz_id, attempt_id=result["attempt"].id
         )
         return QuizResultResponse(
             **result,
@@ -784,7 +816,7 @@ async def list_attempts(
     await _require_quiz_access(db, quiz_id, user)
     attempts = await get_user_attempts(db, quiz_id, user.id, user.tenant_id)
     pending = await _attempts_pending_review(
-        db, user=user, quiz_id=quiz_id, attempt_ids=[attempt.id for attempt in attempts]
+        db, user=user, quiz_id=quiz_id, attempt_ids=[cast(UUID, attempt.id) for attempt in attempts]
     )
     return [
         QuizAttemptResponse.model_validate(attempt).model_copy(

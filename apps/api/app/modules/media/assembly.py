@@ -7,7 +7,9 @@ CPU profile is a result rather than an assumption.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -15,11 +17,11 @@ class AssemblyPlan:
     role: str
     mode: str
     segment_indexes: list[int] = field(default_factory=list)
-    gaps: list[dict] = field(default_factory=list)
+    gaps: list[dict[str, Any]] = field(default_factory=list)
     reason: str | None = None
 
 
-def plan_assembly(timeline: dict) -> AssemblyPlan:
+def plan_assembly(timeline: Mapping[str, Any]) -> AssemblyPlan:
     """Decide how to produce a playable file from a timeline."""
 
     segments = list(timeline.get("segments", []))

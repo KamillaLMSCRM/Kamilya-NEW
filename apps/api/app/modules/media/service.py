@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.storage import StorageBackend, StorageUnavailableError
 from app.core.storage.s3 import S3StorageBackend
+from app.models.tenant_settings import TenantSettings
 from app.modules.media import keys as media_keys
 from app.modules.media.timeline import SegmentRecord, build_timeline
 from app.modules.media.validation import verify_uploaded_segment
@@ -54,7 +55,7 @@ class MediaError(Exception):
 
 
 @lru_cache(maxsize=1)
-def get_media_storage() -> StorageBackend:
+def get_media_storage() -> S3StorageBackend:
     """Use the dedicated video store without changing other LMS storage."""
     settings = get_settings()
     if not all((
@@ -84,6 +85,25 @@ def _now() -> datetime:
 
 def _token_digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+async def current_recording_policy(
+    db: AsyncSession, *, tenant_id: uuid.UUID, quiz_id: uuid.UUID
+) -> ProctoringPolicy | None:
+    settings = await db.scalar(select(TenantSettings).where(TenantSettings.tenant_id == tenant_id))
+    if settings is None or not settings.proctoring_camera_enabled:
+        return None
+    policy = await db.scalar(
+        select(ProctoringPolicy)
+        .where(ProctoringPolicy.tenant_id == tenant_id, ProctoringPolicy.quiz_id == quiz_id)
+        .order_by(ProctoringPolicy.version.desc())
+        .limit(1)
+    )
+    if policy is None or policy.mode == "none":
+        return None
+    if policy.mode == "dual" and not settings.proctoring_dual_camera_enabled:
+        return None
+    return policy
 
 
 async def load_preparation(
@@ -268,11 +288,11 @@ def presign_upload_batch(
         raise MediaError("proctoring_target_ambiguous", status_code=400)
     items: list[dict[str, Any]] = []
     for index in indexes:
-        key = (
-            media_keys.segment_key(tenant_id, session_id, role, generation, index)
-            if session_id is not None
-            else media_keys.preparation_key(tenant_id, preparation_id, role, index)
-        )
+        if session_id is not None:
+            key = media_keys.segment_key(tenant_id, session_id, role, generation, index)
+        else:
+            assert preparation_id is not None  # Exactly one target was checked above.
+            key = media_keys.preparation_key(tenant_id, preparation_id, role, index)
         try:
             url = storage.put_url(key, expires_in)
         except NotImplementedError as exc:
@@ -283,7 +303,7 @@ def presign_upload_batch(
 
 async def confirm_segment(
     db: AsyncSession,
-    storage: StorageBackend,
+    storage: S3StorageBackend,
     *,
     tenant_id: uuid.UUID,
     role: str,
@@ -309,16 +329,20 @@ async def confirm_segment(
         head = storage.head(key)
     except StorageUnavailableError as exc:
         raise MediaError("proctoring_storage_unavailable", status_code=503) from exc
+    reported_size = (head or {}).get("size")
+    reported_checksum = (head or {}).get("checksum_sha256")
+    if not isinstance(reported_checksum, str):
+        reported_checksum = None
     downloaded: bytes | None = None
-    if head is not None and not head.get("checksum_sha256"):
+    if head is not None and not reported_checksum:
         try:
             downloaded = storage.get_bytes(key)
         except StorageUnavailableError as exc:
             raise MediaError("proctoring_storage_unavailable", status_code=503) from exc
     accepted, code = verify_uploaded_segment(
-        reported_size=(head or {}).get("size"),
+        reported_size=reported_size if isinstance(reported_size, int) else None,
         expected_size=size,
-        reported_checksum=(head or {}).get("checksum_sha256"),
+        reported_checksum=reported_checksum,
         expected_checksum=sha256,
         downloaded=downloaded,
     )
@@ -441,7 +465,7 @@ async def record_media_event(
     started_at: datetime,
     ended_at: datetime | None,
     detector_version: str | None,
-    payload: dict,
+    payload: dict[str, Any],
 ) -> None:
     # Events belong to the attempt; preparation events are informational only.
     if session is None:
@@ -593,8 +617,6 @@ def review_target_state(decision: str) -> str:
         raise MediaError("proctoring_review_decision_unknown", status_code=400) from exc
 
 
-def require_session_owner_or_reviewer(session: ProctoringSession, *, user_id: uuid.UUID, role: str) -> None:
-    if session.user_id == user_id:
-        return
-    if not can_view(role, is_owner=False):
-        raise MediaError("proctoring_not_reviewer", status_code=403)
+def require_session_owner(session: ProctoringSession, *, user_id: uuid.UUID) -> None:
+    if session.user_id != user_id:
+        raise MediaError("proctoring_session_not_found", status_code=404)

@@ -12,6 +12,7 @@ import json
 import logging
 import uuid
 from datetime import UTC, datetime
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, text
@@ -20,10 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import require_tenant_user
 from app.core.config import get_settings
 from app.core.db import get_db
-from app.models.tenant_settings import TenantSettings
 from app.models.users import User
 from app.modules.media import keys as media_keys
 from app.modules.media import service
+from app.modules.media.authorization import MediaPrincipal, load_review_session, require_review_scope
 from app.modules.media.schemas import (
     ConfirmRequest,
     ConfirmResponse,
@@ -72,6 +73,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/media", tags=["proctoring-media"])
 
 
+DbSession = Annotated[AsyncSession, Depends(get_db)]
+TenantUser = Annotated[MediaPrincipal, Depends(require_tenant_user())]
+
+
 def _fail(error: service.MediaError) -> HTTPException:
     return HTTPException(status_code=error.status_code, detail=error.code)
 
@@ -80,6 +85,42 @@ async def _set_ticket_context(db: AsyncSession, ticket: MediaTicket) -> None:
     await db.execute(text("SELECT set_current_tenant(:tid)"), {"tid": str(ticket.tenant_id)})
     await db.execute(
         text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(ticket.user_id)}
+    )
+
+
+async def _apply_accreditation(db: AsyncSession, *, session: ProctoringSession) -> None:
+    """Release the attempt after the recording is confirmed.
+
+    The submission stored the score but deliberately left the lesson, the
+    assignment and the certificate gate untouched, because the recording had
+    not been watched yet.
+    """
+
+    from app.modules.progress.service import update_lesson_progress
+    from app.modules.quizzes.assignment_service import update_assignment_status
+    from app.modules.quizzes.models import Quiz, QuizAttempt
+
+    if session.quiz_attempt_id is None:
+        return
+    attempt = await db.get(QuizAttempt, session.quiz_attempt_id)
+    quiz = await db.get(Quiz, session.quiz_id)
+    if attempt is None or quiz is None or quiz.lesson_id is None:
+        return
+    if attempt.passed:
+        await update_lesson_progress(
+            db,
+            session.user_id,
+            cast(uuid.UUID, quiz.lesson_id),
+            session.tenant_id,
+            completed=True,
+        )
+    await update_assignment_status(
+        db,
+        session.quiz_id,
+        session.user_id,
+        session.tenant_id,
+        cast(int, attempt.score_percent),
+        cast(bool, attempt.passed),
     )
 
 
@@ -118,9 +159,9 @@ async def _ticket(
 @router.post("/preparations", response_model=PreparationOut)
 async def create_preparation(
     payload: PreparationCreate,
-    db: AsyncSession = Depends(get_db),
-    user=Depends(require_tenant_user()),
-):
+    db: DbSession,
+    user: TenantUser,
+) -> PreparationOut:
     """Equipment check context. Consumes no quota and creates no session."""
 
     try:
@@ -150,9 +191,9 @@ async def create_preparation(
 @router.get("/preparations/{preparation_id}", response_model=PreparationStatusOut)
 async def preparation_status(
     preparation_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),  # noqa: B008
-    user=Depends(require_tenant_user()),  # noqa: B008
-):
+    db: DbSession,
+    user: TenantUser,
+) -> PreparationStatusOut:
     """Tell the computer whether the phone has already delivered a trial segment."""
 
     try:
@@ -188,10 +229,10 @@ async def preparation_status(
 @router.post("/preparations/{preparation_id}/tickets", response_model=TicketOut)
 async def issue_preparation_ticket(
     preparation_id: uuid.UUID,
+    db: DbSession,
+    user: TenantUser,
     role: str = "side",
-    db: AsyncSession = Depends(get_db),  # noqa: B008
-    user=Depends(require_tenant_user()),  # noqa: B008
-):
+) -> TicketOut:
     """Ticket for the phone during the equipment check, before any session.
 
     It lives only as long as the preparation: the phone records its trial
@@ -226,7 +267,7 @@ async def issue_preparation_ticket(
 
 
 @router.get("/t/{ticket}/status")
-async def phone_status(ticket: str, db: AsyncSession = Depends(get_db)):  # noqa: B008
+async def phone_status(ticket: str, db: DbSession) -> dict[str, str | None]:
     """Tells the phone whether the attempt has started and where to record.
 
     Before the start the phone writes to the preparation. As soon as a session
@@ -276,30 +317,10 @@ async def phone_status(ticket: str, db: AsyncSession = Depends(get_db)):  # noqa
 @router.get("/quizzes/{quiz_id}/status", response_model=QuizProctoringOut)
 async def quiz_proctoring_status(
     quiz_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),  # noqa: B008
-    user=Depends(require_tenant_user()),  # noqa: B008
-):
-    """Whether this quiz is recorded for this user and what to do next.
-
-    The tenant switch is checked first: with it off nothing else matters and the
-    quiz page renders exactly as before proctoring existed.
-    """
-
-    settings_row = await db.get(TenantSettings, user.tenant_id)
-    if settings_row is None or not settings_row.proctoring_camera_enabled:
-        return QuizProctoringOut(enabled=False, reason="tenant_switch_off")
-
-    policy = (
-        await db.execute(
-            select(ProctoringPolicy)
-            .where(
-                ProctoringPolicy.tenant_id == user.tenant_id,
-                ProctoringPolicy.quiz_id == quiz_id,
-            )
-            .order_by(ProctoringPolicy.version.desc())
-            .limit(1)
-        )
-    ).scalar_one_or_none()
+    db: DbSession,
+    user: TenantUser,
+) -> QuizProctoringOut:
+    """Report the active attempt's snapshot or the current policy for a new attempt."""
     session = (
         await db.execute(
             select(ProctoringSession)
@@ -318,16 +339,12 @@ async def quiz_proctoring_status(
 
     if session is not None:
         policy = await db.get(ProctoringPolicy, session.policy_id)
+    else:
+        policy = await service.current_recording_policy(db, tenant_id=user.tenant_id, quiz_id=quiz_id)
     if policy is None:
         return QuizProctoringOut(enabled=False, reason="no_policy")
     if policy.mode == "none":
         return QuizProctoringOut(enabled=False, reason="recording_off")
-    if (
-        session is None
-        and policy.mode == "dual"
-        and not settings_row.proctoring_dual_camera_enabled
-    ):
-        return QuizProctoringOut(enabled=False, reason="dual_camera_switch_off")
 
     preparation = (
         await db.execute(
@@ -363,9 +380,9 @@ async def quiz_proctoring_status(
 @router.post("/sessions", response_model=SessionOut)
 async def start_session(
     payload: SessionCreate,
-    db: AsyncSession = Depends(get_db),
-    user=Depends(require_tenant_user()),
-):
+    db: DbSession,
+    user: TenantUser,
+) -> SessionOut:
     """Start the attempt from a ready preparation.
 
     Quota debit and tenant flags belong to the proctoring service; this endpoint
@@ -396,12 +413,12 @@ async def start_session(
 async def issue_ticket(
     session_id: uuid.UUID,
     role: str,
-    db: AsyncSession = Depends(get_db),
-    user=Depends(require_tenant_user()),
-):
+    db: DbSession,
+    user: TenantUser,
+) -> TicketOut:
     try:
         session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id)
-        service.require_session_owner_or_reviewer(session, user_id=user.id, role=user.role)
+        service.require_session_owner(session, user_id=user.id)
         generation = await service.next_generation(db, session_id=session.id, role=role)
         token = create_media_ticket(
             secret=get_settings().JWT_SECRET,
@@ -428,9 +445,9 @@ async def issue_ticket(
 @router.post("/segments/presign", response_model=PresignResponse)
 async def presign_segments(
     payload: PresignRequest,
-    db: AsyncSession = Depends(get_db),
-    user=Depends(require_tenant_user()),
-):
+    db: DbSession,
+    user: TenantUser,
+) -> PresignResponse:
     try:
         session = None
         preparation = None
@@ -438,14 +455,16 @@ async def presign_segments(
             session = await service.load_session(
                 db, tenant_id=user.tenant_id, session_id=payload.session_id
             )
-            service.require_session_owner_or_reviewer(session, user_id=user.id, role=user.role)
+            service.require_session_owner(session, user_id=user.id)
             await service.require_active_binding(
                 db, session_id=session.id, role=payload.role, generation=payload.generation
             )
-        else:
+        elif payload.preparation_id is not None:
             preparation = await service.load_preparation(
                 db, tenant_id=user.tenant_id, preparation_id=payload.preparation_id
             )
+        else:
+            raise service.MediaError("proctoring_target_ambiguous", status_code=400)
         items, ttl = service.presign_upload_batch(
             service.get_media_storage(),
             tenant_id=user.tenant_id,
@@ -463,9 +482,9 @@ async def presign_segments(
 @router.post("/segments/confirm", response_model=ConfirmResponse)
 async def confirm_segment(
     payload: ConfirmRequest,
-    db: AsyncSession = Depends(get_db),
-    user=Depends(require_tenant_user()),
-):
+    db: DbSession,
+    user: TenantUser,
+) -> ConfirmResponse:
     try:
         session = None
         preparation = None
@@ -473,11 +492,13 @@ async def confirm_segment(
             session = await service.load_session(
                 db, tenant_id=user.tenant_id, session_id=payload.session_id
             )
-            service.require_session_owner_or_reviewer(session, user_id=user.id, role=user.role)
-        else:
+            service.require_session_owner(session, user_id=user.id)
+        elif payload.preparation_id is not None:
             preparation = await service.load_preparation(
                 db, tenant_id=user.tenant_id, preparation_id=payload.preparation_id
             )
+        else:
+            raise service.MediaError("proctoring_target_ambiguous", status_code=400)
         result = await service.confirm_segment(
             db,
             service.get_media_storage(),
@@ -500,9 +521,9 @@ async def confirm_segment(
 @router.post("/events", response_model=EventOut)
 async def record_event(
     payload: EventIn,
-    db: AsyncSession = Depends(get_db),
-    user=Depends(require_tenant_user()),
-):
+    db: DbSession,
+    user: TenantUser,
+) -> EventOut:
     try:
         session = None
         preparation = None
@@ -510,11 +531,13 @@ async def record_event(
             session = await service.load_session(
                 db, tenant_id=user.tenant_id, session_id=payload.session_id
             )
-            service.require_session_owner_or_reviewer(session, user_id=user.id, role=user.role)
-        else:
+            service.require_session_owner(session, user_id=user.id)
+        elif payload.preparation_id is not None:
             preparation = await service.load_preparation(
                 db, tenant_id=user.tenant_id, preparation_id=payload.preparation_id
             )
+        else:
+            raise service.MediaError("proctoring_target_ambiguous", status_code=400)
         await service.record_media_event(
             db,
             tenant_id=user.tenant_id,
@@ -536,12 +559,12 @@ async def record_event(
 @router.post("/sessions/{session_id}/finalize", response_model=FinalizeResponse)
 async def finalize(
     session_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    user=Depends(require_tenant_user()),
-):
+    db: DbSession,
+    user: TenantUser,
+) -> FinalizeResponse:
     try:
         session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id)
-        service.require_session_owner_or_reviewer(session, user_id=user.id, role=user.role)
+        service.require_session_owner(session, user_id=user.id)
         result = await service.finalize_session(db, session=session)
         try:
             from app.modules.media.tasks import assemble_track_task
@@ -558,26 +581,22 @@ async def finalize(
 @router.get("/sessions/{session_id}/playback", response_model=PlaybackResponse)
 async def playback(
     session_id: uuid.UUID,
+    db: DbSession,
+    user: TenantUser,
     role: str = "front",
-    db: AsyncSession = Depends(get_db),
-    user=Depends(require_tenant_user()),
-):
+) -> PlaybackResponse:
     try:
-        session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id)
-        service.require_session_owner_or_reviewer(session, user_id=user.id, role=user.role)
-        if session.user_id != user.id:
-            # A reviewer opening the recording is an auditable event: the
-            # decision must rest on a view that was actually recorded.
-            db.add(
-                ProctoringReviewView(
-                    tenant_id=user.tenant_id,
-                    session_id=session.id,
-                    reviewer_id=user.id,
-                    media_role=role,
-                    viewed_at=datetime.now(UTC),
-                )
+        session = await load_review_session(db, user, session_id, view_media=True)
+        db.add(
+            ProctoringReviewView(
+                tenant_id=user.tenant_id,
+                session_id=session.id,
+                reviewer_id=user.id,
+                media_role=role,
+                viewed_at=datetime.now(UTC),
             )
-            await db.flush()
+        )
+        await db.flush()
         result = await service.playback(
             db, service.get_media_storage(), tenant_id=user.tenant_id, session=session, role=role
         )
@@ -589,12 +608,12 @@ async def playback(
 @router.get("/sessions/{session_id}/health", response_model=HealthOut)
 async def health(
     session_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    user=Depends(require_tenant_user()),
-):
+    db: DbSession,
+    user: TenantUser,
+) -> HealthOut:
     try:
         session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id)
-        service.require_session_owner_or_reviewer(session, user_id=user.id, role=user.role)
+        service.require_session_owner(session, user_id=user.id)
         rows = list(
             (
                 await db.execute(
@@ -624,7 +643,7 @@ async def health(
 
 
 async def _require_quiz_policy_editor(
-    db: AsyncSession, user: User, quiz_id: uuid.UUID, *, lock: bool = False
+    db: AsyncSession, user: MediaPrincipal, quiz_id: uuid.UUID, *, lock: bool = False
 ) -> None:
     if not service.can_view(user.role, is_owner=False):
         raise HTTPException(status_code=403, detail="proctoring_not_reviewer")
@@ -638,9 +657,9 @@ async def _require_quiz_policy_editor(
 @router.get("/quizzes/{quiz_id}/policy", response_model=PolicyOut | None)
 async def get_quiz_policy(
     quiz_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),  # noqa: B008
-    user=Depends(require_tenant_user()),  # noqa: B008
-):
+    db: DbSession,
+    user: TenantUser,
+) -> PolicyOut | None:
     """Latest recording policy of a quiz, or nothing when it has none."""
 
     await _require_quiz_policy_editor(db, user, quiz_id)
@@ -671,9 +690,9 @@ async def get_quiz_policy(
 async def put_quiz_policy(
     quiz_id: uuid.UUID,
     payload: PolicyIn,
-    db: AsyncSession = Depends(get_db),  # noqa: B008
-    user=Depends(require_tenant_user()),  # noqa: B008
-):
+    db: DbSession,
+    user: TenantUser,
+) -> PolicyOut:
     """Policies are immutable snapshots: a change inserts a new version.
 
     Existing attempts keep the conditions they started under; only attempts that
@@ -729,14 +748,13 @@ async def put_quiz_policy(
 
 @router.get("/review/queue", response_model=list[ReviewQueueItem])
 async def review_queue(
-    db: AsyncSession = Depends(get_db),  # noqa: B008
-    user=Depends(require_tenant_user()),  # noqa: B008
+    db: DbSession,
+    user: TenantUser,
     limit: int = 50,
-):
+) -> list[ReviewQueueItem]:
     """Recordings that are finished but have no reviewer decision yet."""
 
-    if not service.can_view(user.role, is_owner=False):
-        raise HTTPException(status_code=403, detail="proctoring_not_reviewer")
+    grant = await require_review_scope(db, user)
     bounded = max(1, min(int(limit), 100))
     rows = (
         await db.execute(
@@ -753,6 +771,8 @@ async def review_queue(
             )
             .where(
                 ProctoringSession.tenant_id == user.tenant_id,
+                grant.session_filter(),
+                ProctoringSession.quiz_attempt_id.is_not(None),
                 ProctoringSession.state.in_(
                     [SessionState.FINALIZING.value, SessionState.COMPLETED.value]
                 ),
@@ -781,17 +801,30 @@ async def review_queue(
 async def review_session(
     session_id: uuid.UUID,
     payload: ReviewIn,
-    db: AsyncSession = Depends(get_db),  # noqa: B008
-    user=Depends(require_tenant_user()),  # noqa: B008
-):
+    db: DbSession,
+    user: TenantUser,
+) -> ReviewOut:
     """Append a reviewer decision and move the recording to its final state."""
 
-    if not service.can_view(user.role, is_owner=False):
-        raise HTTPException(status_code=403, detail="proctoring_not_reviewer")
     try:
-        session = await service.load_session(
-            db, tenant_id=user.tenant_id, session_id=session_id
+        session = await load_review_session(db, user, session_id, lock=True)
+        if session.quiz_attempt_id is None:
+            raise service.MediaError("proctoring_attempt_not_submitted", status_code=409)
+        prior = await db.scalar(
+            select(ProctoringReview)
+            .where(
+                ProctoringReview.tenant_id == user.tenant_id,
+                ProctoringReview.session_id == session.id,
+            )
+            .order_by(ProctoringReview.created_at.desc(), ProctoringReview.id.desc())
+            .limit(1)
         )
+        if prior is not None:
+            if (prior.reviewer_id, prior.decision, prior.reason) != (user.id, payload.decision, payload.reason):
+                raise service.MediaError("proctoring_review_already_recorded", status_code=409)
+            return ReviewOut(
+                session_id=session.id, decision=prior.decision, state=session.state, created_at=prior.created_at
+            )
         if session.state not in (
             SessionState.FINALIZING.value,
             SessionState.COMPLETED.value,
@@ -800,7 +833,8 @@ async def review_session(
                 "proctoring_session_not_reviewable", status_code=409
             )
         target = service.review_target_state(payload.decision)
-        session.state = transition_session(session.state, target).value
+        if session.state == SessionState.FINALIZING.value:
+            session.state = transition_session(session.state, target).value
         review = ProctoringReview(
             tenant_id=user.tenant_id,
             session_id=session.id,
@@ -811,6 +845,8 @@ async def review_session(
         )
         db.add(review)
         await db.flush()
+        if payload.decision == "confirmed":
+            await _apply_accreditation(db, session=session)
         return ReviewOut(
             session_id=session.id,
             decision=review.decision,
@@ -828,12 +864,13 @@ async def review_session(
 @router.delete("/sessions/{session_id}")
 async def delete_media(
     session_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    user=Depends(require_tenant_user()),
-):
+    db: DbSession,
+    user: TenantUser,
+) -> dict[str, bool | int]:
+    if user.role != "superadmin":
+        raise HTTPException(status_code=403, detail="proctoring_media_delete_forbidden")
     try:
         session = await service.load_session(db, tenant_id=user.tenant_id, session_id=session_id)
-        service.require_session_owner_or_reviewer(session, user_id=user.id, role=user.role)
         deleted = await service.delete_session_media(
             db, service.get_media_storage(), tenant_id=user.tenant_id, session=session
         )
@@ -851,8 +888,8 @@ async def delete_media(
 async def phone_presign(
     ticket: str,
     payload: PresignRequest,
-    db: AsyncSession = Depends(get_db),
-):
+    db: DbSession,
+) -> PresignResponse:
     actor = await _ticket(db, ticket, role=payload.role, session_id=payload.session_id)
     try:
         if actor.session_id is not None:
@@ -880,8 +917,8 @@ async def phone_presign(
 async def phone_confirm(
     ticket: str,
     payload: ConfirmRequest,
-    db: AsyncSession = Depends(get_db),
-):
+    db: DbSession,
+) -> ConfirmResponse:
     actor = await _ticket(db, ticket, role=payload.role, session_id=payload.session_id)
     try:
         session = (
@@ -919,8 +956,8 @@ async def phone_confirm(
 async def phone_event(
     ticket: str,
     payload: EventIn,
-    db: AsyncSession = Depends(get_db),
-):
+    db: DbSession,
+) -> EventOut:
     actor = await _ticket(db, ticket, role=payload.role, session_id=payload.session_id)
     try:
         session = (

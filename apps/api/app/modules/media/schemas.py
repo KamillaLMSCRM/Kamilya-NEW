@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -160,7 +161,7 @@ class PlaybackSegment(BaseModel):
 class PlaybackResponse(BaseModel):
     role: str
     state: str
-    timeline: dict
+    timeline: dict[str, Any]
     segments: list[PlaybackSegment]
     assembled_url: str | None = None
 
@@ -174,7 +175,7 @@ class EventIn(BaseModel):
     started_at: datetime
     ended_at: datetime | None = None
     detector_version: str | None = Field(default=None, max_length=32)
-    payload: dict = Field(default_factory=dict)
+    payload: dict[str, Any] = Field(default_factory=dict)
 
 
 class EventOut(BaseModel):
