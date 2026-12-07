@@ -208,25 +208,27 @@ def patched_redis(fake_redis):
 
 
 class TestTelegramWebhook:
-    def test_capabilities_expose_only_safe_enabled_flag(self, client, monkeypatch):
+    def test_capabilities_expose_only_safe_enabled_flags(self, client, monkeypatch):
         _set_telegram_integration(monkeypatch, True)
+        monkeypatch.setattr("app.modules.auth.router.configured_provider", lambda: None)
 
         response = client.get("/api/v1/auth/capabilities")
 
         assert response.status_code == 200
-        assert response.json() == {"telegram_login_enabled": True}
+        assert response.json() == {"telegram_login_enabled": True, "corporate_login_enabled": False}
         assert "test-bot-token" not in response.text
         assert "test-telegram-webhook-secret" not in response.text
 
     def test_capabilities_hide_telegram_when_incomplete(self, client, monkeypatch):
         _set_telegram_integration(monkeypatch, False)
+        monkeypatch.setattr("app.modules.auth.router.configured_provider", lambda: None)
         from app.modules.auth.telegram import settings
         monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "test-bot-token")
 
         response = client.get("/api/v1/auth/capabilities")
 
         assert response.status_code == 200
-        assert response.json() == {"telegram_login_enabled": False}
+        assert response.json() == {"telegram_login_enabled": False, "corporate_login_enabled": False}
 
     def test_generate_code_never_logs_one_time_code(self, client, caplog, monkeypatch):
         _set_telegram_integration(monkeypatch, True)
