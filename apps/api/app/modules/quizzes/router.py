@@ -1,5 +1,6 @@
 """Quiz API router"""
 
+import logging
 from datetime import UTC, datetime
 from typing import Annotated, Any, cast
 from uuid import UUID
@@ -61,6 +62,8 @@ from app.modules.quizzes.variant_attempts import (
     start_variant_selection,
     variant_conflict,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/quizzes", tags=["quizzes"])
 router.include_router(editor_assistant_router)
@@ -580,6 +583,50 @@ async def start_quiz_variant(
     return await _variant_view(db, quiz, user, variant, language, selection)
 
 
+async def _finalize_proctoring_for_submit(
+    db: AsyncSession, *, user: User, quiz_id: UUID, attempt_id: UUID
+) -> bool:
+    """End the recording from the submission, not from the browser.
+
+    A closed tab or a lost finalize call must not leave a session active: the
+    server closes it here and binds it to the attempt that was just graded. The
+    score stays behind the review until a reviewer releases it.
+    """
+
+    from app.modules.media import service as media_service
+    from app.modules.proctoring.models import ProctoringSession
+
+    session = (
+        await db.execute(
+            select(ProctoringSession)
+            .where(
+                ProctoringSession.tenant_id == user.tenant_id,
+                ProctoringSession.user_id == user.id,
+                ProctoringSession.quiz_id == quiz_id,
+                ProctoringSession.state == "active",
+            )
+            .order_by(ProctoringSession.started_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if session is None:
+        return False
+
+    session.quiz_attempt_id = attempt_id
+    try:
+        await media_service.finalize_session(db, session=session)
+    except Exception:  # noqa: BLE001 - the answers must survive a bad recording
+        logger.warning("proctoring finalize failed for session %s", session.id)
+        return True
+    try:
+        from app.modules.media.tasks import assemble_track_task
+
+        assemble_track_task.delay(str(session.id), str(session.tenant_id), "front")
+    except Exception:  # noqa: BLE001 - assembly waits for the queue to recover
+        logger.warning("media assembly was not enqueued for %s", session.id)
+    return True
+
+
 @router.post("/{quiz_id}/submit", response_model=QuizResultResponse)
 async def submit_quiz(
     quiz_id: UUID,
@@ -659,7 +706,14 @@ async def submit_quiz(
             ip_address=request.client.host if request.client else None,
             user_agent=request.headers.get("user-agent"),
         )
-        return QuizResultResponse(**result, training_evidence_event_id=evidence_event.id)
+        review_pending = await _finalize_proctoring_for_submit(
+            db, user=user, quiz_id=quiz_id, attempt_id=result["attempt"].id
+        )
+        return QuizResultResponse(
+            **result,
+            training_evidence_event_id=evidence_event.id,
+            review_pending=review_pending,
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 

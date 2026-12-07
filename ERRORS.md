@@ -11988,3 +11988,12 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: provision Garage 2.6 instead (AGPL-3.0, S3 API, presigned URLs, CORS, prefix expiration) with `scripts/ops/provision_media_storage.sh`. Application code did not change: only `S3_*` settings, with the bucket region set to `us-east-1`, which S3 clients assume.
 - Verification: `scripts/dev/check_media_storage_live.py` passes on CT141 - presigned PUT 200, HEAD size match, byte-identical GET, CORS preflight 200, delete, and 404 on a link issued before the delete.
 - Prevention: before adopting an infrastructure dependency, check that its licence still covers the intended environment, not only that the binary runs. Keep media behind the `StorageBackend` abstraction so the engine stays a configuration change. Garage has no conditional write (`If-None-Match` is ignored), so immutability is enforced by the database and by re-hashing each segment during assembly.
+
+## I18N-001 - A locale block was inserted into every nested object
+
+- Date: 2026-12-07.
+- Symptom: the proctoring labels rendered as raw keys, and the locale files carried the same block hundreds of times.
+- Cause: the block was added with a whole-string replace of `{` followed by a newline. That substring also matches every nested object opening, so one edit copied the block into all of them; a follow-up fix only removed one copy.
+- Fix: remove every copy of the block and insert a single one at the root, then verify against the last good commit that no top-level key disappeared (63 before, 64 after, none missing).
+- Verification: `JSON.parse` of ru/kk/en, key-count comparison with the previous commit, `tsc`, eslint and the web tests.
+- Prevention: edit locale files with the exact-key edit tool, not a global replace. When a global replace is unavoidable, anchor it on the file start (`^{\n`) or use a JSON round-trip; count occurrences before and after.
