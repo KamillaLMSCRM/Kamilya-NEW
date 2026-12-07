@@ -2863,6 +2863,7 @@
     "noActiveRequests": "Активных запросов на согласование нет.", "request": "Запрос", "revision": "Ревизия", "changesRequested": "Нужны изменения", "approved": "Согласован", "pending": "Ожидает решения", "reviewerCount": "Рецензенты", "notSet": "Не задано", "reviewerStatus": "Статус рецензентов", "reviewer": "Рецензент", "access": "Доступ", "activity": "Активность", "progress": "Прогресс", "outcome": "Результат", "cancelRequest": "Отменить запрос", "retryDelivery": "Повторить доставку", "rotateCredentials": "Сменить доступ", "rotateConfirm": "Сменить ссылку и PIN? Новый секрет будет показан один раз.", "credentialsRotated": "Доступ сменён. Скопируйте новый секрет сейчас.", "deliveryRetried": "Повторная доставка поставлена в очередь.", "revoked": "Доступ отозван", "cancelled": "Запрос отменён", "reviewInboxHint": "Вы видите только назначенные вам версии. Проверка проходит отдельно и не меняет историю обучения.", "noPendingReviews": "Нет ожидающих проверок.", "openReview": "Открыть проверку", "allRequiredApproved": "Все обязательные рецензенты согласовали", "allRequiredPending": "Ожидаются обязательные рецензенты"
   },
   "proctoringReview": {
+    "recordingSettings": "Настройки записи",
     "title": "Проверка записей",
     "empty": "Очередь пуста",
     "select": "Выберите запись слева",

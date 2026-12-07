@@ -3,6 +3,7 @@ import { courseEditorHref } from '@/lib/courseJourneyLinks';
 
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
+import { buttonVariants } from '@/components/ui/button';
 import axios from 'axios';
 import { Card, CardContent, Button, Badge, Input, Modal } from '@/components/ui';
 import { useAuthStore } from '@/store/authStore';
@@ -1355,14 +1356,20 @@ export default function QuizzesAdminPage() {
                       {t('authenticatedUi.quizUi.settings')}
                     </h4>
                     {!editingSettings && (
-                      <Button
-                        size="sm"
-                        className="h-9"
-                        onClick={() => startEditSettings(selectedQuiz)}
-                      >
-                        <Pencil className="mr-1.5 h-4 w-4" />
-                        {t('authenticatedUi.quizUi.editSettings')}
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        {actor && ['methodologist', 'admin', 'superadmin'].includes(actor.role) && (
+                          <Link
+                            className={buttonVariants({ size: 'sm', variant: 'outline', className: 'h-9' })}
+                            href={`/proctoring/settings/${encodeURIComponent(selectedQuiz.id)}`}
+                          >
+                            {t('proctoringReview.recordingSettings')}
+                          </Link>
+                        )}
+                        <Button size="sm" className="h-9" onClick={() => startEditSettings(selectedQuiz)}>
+                          <Pencil className="mr-1.5 h-4 w-4" />
+                          {t('authenticatedUi.quizUi.editSettings')}
+                        </Button>
+                      </div>
                     )}
                   </div>
                   <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">

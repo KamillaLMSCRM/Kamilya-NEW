@@ -63,6 +63,29 @@ def upgrade() -> None:
     schema = schema_name()
 
     op.create_table(
+        "proctoring_attempt_outcomes",
+        sa.Column(
+            "quiz_attempt_id",
+            UUID(as_uuid=True),
+            sa.ForeignKey(f"{schema}.quiz_attempts.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
+        sa.Column(
+            "tenant_id",
+            UUID(as_uuid=True),
+            sa.ForeignKey(f"{schema}.tenants.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column("status", sa.String(20), nullable=False),
+        sa.CheckConstraint(
+            "status IN ('pending', 'confirmed', 'rejected', 'technical_failure')",
+            name="ck_proctoring_attempt_outcome_status",
+        ),
+        schema=schema,
+    )
+    apply_rls(schema, "proctoring_attempt_outcomes", mutable=True)
+
+    op.create_table(
         "proctoring_reviews",
         sa.Column(
             "id",
@@ -358,6 +381,7 @@ def downgrade() -> None:
         op.drop_column("tenant_settings", column, schema=schema)
 
     for table in (
+        "proctoring_attempt_outcomes",
         "proctoring_retention_jobs",
         "proctoring_quota_ledger",
         "proctoring_review_views",

@@ -51,6 +51,7 @@ from app.modules.media.schemas import (
 )
 from app.modules.media.tickets import MediaTicket, create_media_ticket, verify_media_ticket
 from app.modules.proctoring.models import (
+    ProctoringAttemptOutcome,
     ProctoringCameraBinding,
     ProctoringMediaSegment,
     ProctoringPolicy,
@@ -99,14 +100,20 @@ async def _apply_accreditation(db: AsyncSession, *, session: ProctoringSession) 
     from app.modules.progress.service import update_lesson_progress
     from app.modules.quizzes.assignment_service import update_assignment_status
     from app.modules.quizzes.models import Quiz, QuizAttempt
+    from app.modules.training_evidence.workflow import record_quiz_submission
 
-    if session.quiz_attempt_id is None:
-        return
-    attempt = await db.get(QuizAttempt, session.quiz_attempt_id)
+    attempt = await db.scalar(select(QuizAttempt).where(
+        QuizAttempt.id == session.quiz_attempt_id,
+        QuizAttempt.tenant_id == session.tenant_id,
+        QuizAttempt.user_id == session.user_id,
+        QuizAttempt.quiz_id == session.quiz_id,
+    ))
     quiz = await db.get(Quiz, session.quiz_id)
-    if attempt is None or quiz is None or quiz.lesson_id is None:
-        return
-    if attempt.passed:
+    student = await db.get(User, session.user_id)
+    if attempt is None or quiz is None or student is None:
+        raise service.MediaError("proctoring_attempt_not_submitted", status_code=409)
+    await record_quiz_submission(db, user=student, attempt=attempt)
+    if attempt.passed and quiz.lesson_id is not None:
         await update_lesson_progress(
             db,
             session.user_id,
@@ -832,6 +839,10 @@ async def review_session(
             raise service.MediaError(
                 "proctoring_session_not_reviewable", status_code=409
             )
+        outcome = await db.get(ProctoringAttemptOutcome, session.quiz_attempt_id)
+        if outcome is None or outcome.tenant_id != session.tenant_id or outcome.status != "pending":
+            raise service.MediaError("proctoring_attempt_not_pending", status_code=409)
+        outcome.status = payload.decision
         target = service.review_target_state(payload.decision)
         if session.state == SessionState.FINALIZING.value:
             session.state = transition_session(session.state, target).value

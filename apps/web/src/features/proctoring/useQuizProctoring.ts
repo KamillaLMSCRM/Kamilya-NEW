@@ -43,7 +43,7 @@ export interface ProctoringController {
   missingRoles: CameraRole[];
   phoneUrl: string | null;
   startCheck: () => Promise<void>;
-  finish: () => Promise<void>;
+  finish: () => Promise<void> | undefined;
 }
 
 interface Options {
@@ -73,6 +73,9 @@ async function sha256Of(blob: Blob): Promise<string> {
 
 export function useQuizProctoring(options: Options): ProctoringController {
   const { quizId, enrollmentId, apiBase, token, durationMinutes } = options;
+  const hasToken = Boolean(token);
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
   const [phase, setPhase] = useState<ProctoringPhase>('loading');
   const [status, setStatus] = useState<QuizProctoringStatus | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
@@ -92,10 +95,10 @@ export function useQuizProctoring(options: Options): ProctoringController {
         ...init,
         headers: {
           ...(init?.headers ?? {}),
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(tokenRef.current ? { Authorization: `Bearer ${tokenRef.current}` } : {}),
         },
       }),
-    [token],
+    [],
   );
 
   const depsFor = useCallback(
@@ -121,7 +124,7 @@ export function useQuizProctoring(options: Options): ProctoringController {
   );
 
   useEffect(() => {
-    if (!token) {
+    if (!hasToken) {
       setPhase('off');
       return;
     }
@@ -144,7 +147,7 @@ export function useQuizProctoring(options: Options): ProctoringController {
     return () => {
       cancelled = true;
     };
-  }, [apiBase, fetcher, quizId, token]);
+  }, [apiBase, fetcher, hasToken, quizId]);
 
   const startCheck = useCallback(async () => {
     if (busyRef.current) return;
@@ -256,7 +259,7 @@ export function useQuizProctoring(options: Options): ProctoringController {
     }
   }, [apiBase, depsFor, enrollmentId, fetcher, quizId, durationMinutes]);
 
-  const finish = useCallback(async () => {
+  const finishRecording = useCallback(async () => {
     const capture = captureRef.current;
     captureRef.current = null;
     if (capture) {
@@ -281,6 +284,12 @@ export function useQuizProctoring(options: Options): ProctoringController {
     wakeLockRef.current = null;
     setPhase('off');
   }, [apiBase, fetcher]);
+
+  const finish = useCallback(() => {
+    if (captureRef.current || sessionRef.current || streamRef.current || wakeLockRef.current) {
+      return finishRecording();
+    }
+  }, [finishRecording]);
 
   useEffect(
     () => () => {

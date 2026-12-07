@@ -165,7 +165,7 @@ class QuizResultResponse(BaseModel):
     attempt: QuizAttemptResponse
     passed: bool
     message: str
-    training_evidence_event_id: UUID
+    training_evidence_event_id: UUID | None = None
     # True when proctoring recorded this attempt: the score exists but is shown
     # to the learner only after the recording is reviewed.
     review_pending: bool = False

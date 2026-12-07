@@ -52,6 +52,7 @@ from app.modules.courses.release_models import ContentRelease
 from app.modules.enrollments.occurrences import is_current_occurrence
 from app.modules.learning_cycles.read_model import join_cycle_read_model as _join_cycle_read_model
 from app.modules.organization_scope import resolve_ancestor_paths, resolve_descendants
+from app.modules.proctoring.models import ProctoringAttemptOutcome
 from app.modules.training_evidence.models import (
     TrainingEvidenceEvent,
     TrainingEvidenceLegalHold,
@@ -85,6 +86,31 @@ _quiz_attempts = Table(
 
 
 
+def _journal_attempts(tenant_id: UUID) -> Subquery:
+    """Use the review outcome without granting the journal access to recordings."""
+    review = ProctoringAttemptOutcome.__table__
+    accepted = or_(review.c.status.is_(None), review.c.status == "confirmed")
+    attempts = _quiz_attempts
+    return (
+        select(
+            attempts.c.id,
+            attempts.c.enrollment_id,
+            attempts.c.quiz_id,
+            attempts.c.user_id,
+            case((accepted, attempts.c.score_percent)).label("score_percent"),
+            and_(accepted, attempts.c.passed).label("passed"),
+        )
+        .outerjoin(review, and_(
+            review.c.quiz_attempt_id == attempts.c.id,
+            review.c.tenant_id == attempts.c.tenant_id,
+        ))
+        .where(
+            attempts.c.tenant_id == tenant_id,
+            or_(review.c.status.is_(None), review.c.status.in_(("confirmed", "rejected"))),
+        )
+        .subquery("recognized_quiz_attempts")
+    )
+
 
 def _assessment_outcomes(tenant_id: UUID) -> Subquery:
     """One outcome per quiz/occurrence, reused by metric counts and drill-down.
@@ -92,12 +118,7 @@ def _assessment_outcomes(tenant_id: UUID) -> Subquery:
     A passing attempt resolves that quiz's failures. Attempt limits are never
     summed across quizzes. Tenant and learner identity are checked explicitly.
     """
-    attempts = Table(
-        "quiz_attempts", MetaData(),
-        Column("id", PG_UUID), Column("tenant_id", PG_UUID),
-        Column("user_id", PG_UUID), Column("enrollment_id", PG_UUID),
-        Column("quiz_id", PG_UUID), Column("passed", Boolean),
-    )
+    attempts = _journal_attempts(tenant_id)
     quizzes = Table(
         "quizzes", MetaData(), Column("id", PG_UUID),
         Column("tenant_id", PG_UUID), Column("attempt_limit", Integer),
@@ -117,7 +138,6 @@ def _assessment_outcomes(tenant_id: UUID) -> Subquery:
             occurrence.c.user_id == attempts.c.user_id,
         ))
         .join(quizzes, and_(quizzes.c.id == attempts.c.quiz_id, quizzes.c.tenant_id == tenant_id))
-        .where(attempts.c.tenant_id == tenant_id)
         .group_by(attempts.c.enrollment_id, attempts.c.quiz_id, quizzes.c.attempt_limit)
         .subquery()
     )
@@ -863,18 +883,18 @@ async def _list_training_log_rows(
     course_ids = {r["course_id"] for r in rows}
 
     # Quiz best score: max(score_percent) and count(*) per (user, course).
+    attempts = _journal_attempts(tenant_id)
     quiz_stats_stmt = (
         select(
-            _quiz_attempts.c.user_id.label("user_id"),
-            _quiz_attempts.c.quiz_id.label("quiz_id"),
-            _quiz_attempts.c.enrollment_id.label("enrollment_id"),
-            func.max(_quiz_attempts.c.score_percent).label("best_score"),
-            func.count(_quiz_attempts.c.id).label("attempts_count"),
-            func.bool_or(_quiz_attempts.c.passed).label("has_passed"),
+            attempts.c.user_id,
+            attempts.c.quiz_id,
+            attempts.c.enrollment_id,
+            func.max(attempts.c.score_percent).label("best_score"),
+            func.count(attempts.c.id).label("attempts_count"),
+            func.bool_or(attempts.c.passed).label("has_passed"),
         )
-        .where(_quiz_attempts.c.tenant_id == tenant_id)
-        .where(_quiz_attempts.c.user_id.in_(user_ids))
-        .group_by(_quiz_attempts.c.user_id, _quiz_attempts.c.quiz_id, _quiz_attempts.c.enrollment_id)
+        .where(attempts.c.user_id.in_(user_ids))
+        .group_by(attempts.c.user_id, attempts.c.quiz_id, attempts.c.enrollment_id)
         .subquery()
     )
 

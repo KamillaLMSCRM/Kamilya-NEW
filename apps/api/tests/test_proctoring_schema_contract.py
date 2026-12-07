@@ -22,6 +22,7 @@ PROCTORING_TABLES = {
     "proctoring_media_segments",
     "proctoring_events",
     "proctoring_answer_drafts",
+    "proctoring_attempt_outcomes",
     "proctoring_reviews",
     "proctoring_review_views",
     "proctoring_quota_ledger",

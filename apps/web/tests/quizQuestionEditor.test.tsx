@@ -172,6 +172,15 @@ async function selectQuiz() {
 }
 
 describe('quiz question editor', () => {
+  it('opens recording settings from a saved test without any recorded attempts', async () => {
+    authMock.user = { user_id: 'author-1', tenant_id: 'tenant-1', role: 'methodologist' };
+    setupApi();
+    render(<QuizzesAdminPage />);
+    await selectQuiz();
+    expect(screen.getByRole('link', { name: 'proctoringReview.recordingSettings' }))
+      .toHaveAttribute('href', `/proctoring/settings/${ids.quiz}`);
+  });
+
   it('opens only the exact question in the specified correction draft', async () => {
     setupApi();
     window.history.replaceState({}, '', `/quizzes?courseId=${ids.course}&quizId=${ids.quiz}&questionId=${ids.question}`);

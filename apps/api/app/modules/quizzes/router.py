@@ -21,7 +21,7 @@ from app.modules.courses.release_service import touch_course_by_lesson
 from app.modules.editor_assistant.router import router as editor_assistant_router
 from app.modules.enrollments.context import current_enrollment, scoped_enrollment_id
 from app.modules.enrollments.occurrences import is_current_occurrence
-from app.modules.proctoring.models import ProctoringPolicy, ProctoringSession
+from app.modules.proctoring.models import ProctoringAttemptOutcome, ProctoringPolicy, ProctoringSession
 from app.modules.proctoring.states import SessionState
 from app.modules.quizzes.ai import generate_quiz_draft as build_quiz_draft
 from app.modules.quizzes.assignment_models import QuizAssignment
@@ -713,6 +713,10 @@ async def submit_quiz(
         review_pending = recording is not None
         if recording is not None:
             await _finalize_proctoring_for_submit(db, session=recording, attempt=result["attempt"])
+            db.add(ProctoringAttemptOutcome(
+                quiz_attempt_id=result["attempt"].id, tenant_id=user.tenant_id, status="pending"
+            ))
+        evidence_event_id = None
         if not review_pending:
             if result["passed"]:
                 from app.modules.progress.service import update_lesson_progress
@@ -740,13 +744,10 @@ async def submit_quiz(
                 )
             except Exception:
                 pass
-        from app.modules.training_evidence.workflow import record_quiz_submission
+            from app.modules.training_evidence.workflow import record_quiz_submission
 
-        evidence_event = await record_quiz_submission(
-            db,
-            user=user,
-            attempt=result["attempt"],
-        )
+            evidence_event = await record_quiz_submission(db, user=user, attempt=result["attempt"])
+            evidence_event_id = evidence_event.id
         from app.modules.audit.service import log_action
 
         await log_action(
@@ -770,7 +771,7 @@ async def submit_quiz(
         )
         return QuizResultResponse(
             **result,
-            training_evidence_event_id=evidence_event.id,
+            training_evidence_event_id=evidence_event_id,
             review_pending=review_pending,
         )
     except ValueError as e:

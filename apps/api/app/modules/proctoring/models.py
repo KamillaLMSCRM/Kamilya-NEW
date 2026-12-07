@@ -405,6 +405,27 @@ class ProctoringAnswerDraft(Base):
     )
 
 
+class ProctoringAttemptOutcome(Base):
+    """Recognition status for an immutable quiz attempt, independent of video access."""
+
+    __tablename__ = "proctoring_attempt_outcomes"
+
+    quiz_attempt_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("quiz_attempts.id", ondelete="CASCADE"), primary_key=True
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'confirmed', 'rejected', 'technical_failure')",
+            name="ck_proctoring_attempt_outcome_status",
+        ),
+    )
+
+
 class ProctoringReview(Base):
     """Reviewer decision. Append-only: revisions add a row."""
 

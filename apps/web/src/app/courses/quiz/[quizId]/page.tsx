@@ -414,10 +414,12 @@ function ScopedQuizPlayer() {
           ? (quiz.time_limit * 60 - (timeLeft || 0))
           : Math.max(0, Math.round((Date.now() - attemptStartedAtRef.current) / 1000)),
       };
-      await proctoring.finish();
+      const finishingRecording = proctoring.finish();
+      if (finishingRecording) await finishingRecording;
+      if (!isCurrentAction()) return;
       const res = await fetch(`${API_URL}/v1/quizzes/${quizId}/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenRef.current}` },
         body: JSON.stringify(submission),
       });
       if (!isCurrentAction()) return;
