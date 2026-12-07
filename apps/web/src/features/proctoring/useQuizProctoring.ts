@@ -82,6 +82,7 @@ export function useQuizProctoring(options: Options): ProctoringController {
   const statusRef = useRef<QuizProctoringStatus | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const captureRef = useRef<MediaCapture | null>(null);
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const sessionRef = useRef<string | null>(null);
   const busyRef = useRef(false);
 
@@ -175,8 +176,12 @@ export function useQuizProctoring(options: Options): ProctoringController {
         setStatus(next);
       }
 
-      const phoneTicket = await issuePreparationTicket(fetcher, apiBase, preparationId);
-      setPhoneUrl(window.location.origin + '/m/' + encodeURIComponent(phoneTicket.ticket));
+      // Only a dual-camera policy needs the phone; a single-camera attempt on
+      // the same device must not be sent a link to itself.
+      if (loaded.camera_roles.includes('side')) {
+        const phoneTicket = await issuePreparationTicket(fetcher, apiBase, preparationId);
+        setPhoneUrl(window.location.origin + '/m/' + encodeURIComponent(phoneTicket.ticket));
+      }
 
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user' },
@@ -227,6 +232,14 @@ export function useQuizProctoring(options: Options): ProctoringController {
       capture.start(stream);
       captureRef.current = capture;
       sessionRef.current = session.id;
+      if ('wakeLock' in navigator) {
+        try {
+          const manager = (navigator as unknown as { wakeLock: { request: (type: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock;
+          wakeLockRef.current = await manager.request('screen');
+        } catch {
+          // The screen lock is best effort; recording must not depend on it.
+        }
+      }
       setMissingRoles([]);
       setPhase('recording');
     } catch (error) {
@@ -264,6 +277,8 @@ export function useQuizProctoring(options: Options): ProctoringController {
     }
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    await wakeLockRef.current?.release().catch(() => undefined);
+    wakeLockRef.current = null;
     setPhase('off');
   }, [apiBase, fetcher]);
 
