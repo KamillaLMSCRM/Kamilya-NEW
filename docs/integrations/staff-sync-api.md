@@ -125,8 +125,9 @@ before resuming. Transport errors return stable codes without logging tokens,
 raw response bodies or employee data. Use the approved HTTPS host and allow
 network access from the 1C server to that host.
 
-The server checks exact replay before checking the current sequence. A gap
-returns HTTP 409 `source_sequence_gap` with the expected number. A new event
+The server checks exact replay before checking the current sequence. An HTTP 409
+includes the reason in `details.code`. A gap returns `source_sequence_gap`
+and the expected number in `details.expected_source_sequence`. A new event
 with an old number returns `source_sequence_stale`. After the first successful
 numbered event for the employee, new events without a number return
 `source_sequence_required`. Rejected business changes are recorded with the

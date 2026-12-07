@@ -9,9 +9,11 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from app.core.errors import register_error_handlers
 from app.models.users import User
 from app.modules.staff_sync import router as staff_sync_router
 from app.modules.staff_sync.auth import StaffSyncContext, hash_staff_sync_token
@@ -107,6 +109,24 @@ def test_sequence_conflicts_explain_expected_number(value, expected):
         require_next_sequence(value, 1)
     assert caught.value.status_code == 409
     assert caught.value.detail == {"code": expected, "expected_source_sequence": 2}
+
+
+def test_ordered_event_error_preserves_machine_reason_in_http_response():
+    app = FastAPI()
+    register_error_handlers(app)
+
+    @app.get("/sequence")
+    def reject_missing_predecessor():
+        require_next_sequence(3, 1)
+
+    with TestClient(app) as client:
+        response = client.get("/sequence")
+
+    assert response.status_code == 409
+    assert response.json()["details"] == {
+        "code": "source_sequence_gap",
+        "expected_source_sequence": 2,
+    }
 
 
 def test_first_and_next_sequences_and_legacy_events_are_valid():
