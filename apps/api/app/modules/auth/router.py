@@ -475,7 +475,7 @@ async def start_corporate_login(
     req: CorporateOIDCStart,
     response: Response,
     policy: Annotated[BrowserSessionPolicy, Depends(_enforce_browser_session_request)],
-):
+) -> dict[str, str]:
     config = configured_provider()
     if config is None:
         raise HTTPException(status_code=404, detail={"code": "corporate_login_disabled"})
@@ -490,7 +490,7 @@ async def finish_corporate_login(
     response: Response,
     policy: Annotated[BrowserSessionPolicy, Depends(_enforce_browser_session_request)],
     db: Annotated[AsyncSession, Depends(get_db)],
-):
+) -> dict[str, Any]:
     config = configured_provider()
     if config is None:
         raise HTTPException(status_code=404, detail={"code": "corporate_login_disabled"})
@@ -512,10 +512,10 @@ async def finish_corporate_login(
         raise HTTPException(status_code=401, detail={"code": "corporate_login_denied"})
 
     now = datetime.now(UTC)
-    user.last_login = now
+    cast(Any, user).last_login = now
     user_payload = await build_user_payload(db, user)
     claims = {
-        "sub": str(user.id),
+        "sub": str(user_id),
         "tenant_id": config.tenant_id,
         "active_role": "student",
         "auth_time": int(now.timestamp()),
@@ -523,7 +523,7 @@ async def finish_corporate_login(
     access_token = create_access_token({**claims, "roles": ["student"]})
     refresh_token = create_refresh_token(claims)
     await issue_refresh_session(db, user, refresh_token)
-    await log_action(db, config.tenant_id, "login.corporate_oidc", "user", resource_id=str(user.id), user_id=user.id)
+    await log_action(db, config.tenant_id, "login.corporate_oidc", "user", resource_id=str(user_id), user_id=user_id)
     await db.commit()
     policy.set_refresh_cookie(response, refresh_token)
     response.headers["Cache-Control"] = "no-store"

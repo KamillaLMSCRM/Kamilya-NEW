@@ -268,31 +268,31 @@ async def _upsert_employee(
         employee.position_external_key,
         required=was_created,
     )
-    if identity is None:
-        if user is None:
-            await _assert_employee_keys_available(
-                db,
-                context.tenant_id,
-                employee,
-                current_user_id=None,
-            )
-            await assert_can_create_learners(db, context.tenant_id, requested=1)
-            user = User(
-                tenant_id=context.tenant_id,
-                personnel_number=employee.personnel_number.strip(),
-                first_name=employee.first_name.strip(),
-                last_name=employee.last_name.strip(),
-                email=str(employee.email).strip().lower() if employee.email else None,
-                phone=(employee.phone or "").strip() or None,
-                hire_date=employee.hire_date,
-                role="student",
-                is_active=True,
-                status="active",
-                position_id=position.id if position else None,
-            )
-            db.add(user)
-            await db.flush()
+    if user is None:
+        await _assert_employee_keys_available(
+            db,
+            context.tenant_id,
+            employee,
+            current_user_id=None,
+        )
+        await assert_can_create_learners(db, context.tenant_id, requested=1)
+        user = User(
+            tenant_id=context.tenant_id,
+            personnel_number=employee.personnel_number.strip(),
+            first_name=employee.first_name.strip(),
+            last_name=employee.last_name.strip(),
+            email=str(employee.email).strip().lower() if employee.email else None,
+            phone=(employee.phone or "").strip() or None,
+            hire_date=employee.hire_date,
+            role="student",
+            is_active=True,
+            status="active",
+            position_id=position.id if position else None,
+        )
+        db.add(user)
+        await db.flush()
 
+    if identity is None:
         identity = StaffSyncIdentity(
             tenant_id=context.tenant_id,
             source=payload.source,

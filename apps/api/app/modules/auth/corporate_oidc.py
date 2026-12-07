@@ -7,7 +7,7 @@ import hashlib
 import json
 import secrets
 from dataclasses import asdict, dataclass
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
@@ -167,7 +167,7 @@ async def consume_login(
 
 
 def resolve_linked_user(
-    id_token: str, jwks: dict, config: CorporateOIDCConfig, nonce: str,
+    id_token: str, jwks: dict[str, Any], config: CorporateOIDCConfig, nonce: str,
 ) -> UUID:
     try:
         header = jwt.get_unverified_header(id_token)
