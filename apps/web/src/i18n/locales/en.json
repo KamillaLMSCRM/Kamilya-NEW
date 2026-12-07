@@ -618,8 +618,8 @@
     "passedOn": "Passed on"
   },
   "quiz": {
-    "reviewPending": "Submitted — the recording is waiting for review",
-    "reviewPendingHint": "The score appears after a reviewer watches the recording.",
+    "proctoringPending": "Submitted — the recording is waiting for review",
+    "proctoringPendingHint": "The score appears after a reviewer watches the recording.",
     "answerAllBeforeFinish": "Answer every question before finishing the quiz.",
     "title": "Quiz",
     "create": "Create test",

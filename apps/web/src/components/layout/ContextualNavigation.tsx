@@ -9,7 +9,7 @@ import { useAuthStore } from '@/store/authStore';
 const sections = {
   courses: ['documents', 'quizzes', 'learning-paths-manage'],
   staff: ['positions', 'cohorts', 'candidate-assessments'],
-  assignments: ['learning-cycles', 'methodologist-workbench'],
+  assignments: ['learning-cycles', 'methodologist-workbench', 'proctoring-review'],
   trainingLog: ['mandatory-training', 'training-procedures', 'training-retention'],
 } as const;
 

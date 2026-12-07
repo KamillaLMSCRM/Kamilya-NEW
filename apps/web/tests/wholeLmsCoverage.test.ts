@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  *
  * Every canonical page must be classified once: redesigned with a real page
  * composition (directly or through one canonical owner), a redirect/alias, an
- * explicitly deferred administrator screen, or a retained non-product example.
+ * explicitly deferred administrator screen, a pilot, or a retained non-product example.
  * A marker alone is not proof, but an unclassified page can no longer disappear
  * from the acceptance claim.
  */
@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 const appRoot = resolve(process.cwd(), 'src/app');
 const NON_PRODUCT = new Set(['login/example']);
 
-type Entry = { status: 'redesigned' | 'alias' | 'deferred' | 'example'; owner?: string };
+type Entry = { status: 'redesigned' | 'alias' | 'deferred' | 'pilot' | 'example'; owner?: string };
 
 const coverage: Record<string, Entry> = {
   '': { status: 'alias', owner: 'app/login/page.tsx' },
@@ -47,6 +47,7 @@ const coverage: Record<string, Entry> = {
   'learning-cycles': { status: 'redesigned' },
   'learning-paths': { status: 'redesigned' },
   'login': { status: 'redesigned' },
+  'login/corporate': { status: 'pilot' },
   'login/demo': { status: 'redesigned' },
   'login/example': { status: 'example' },
   'mandatory-training': { status: 'redesigned' },
@@ -58,6 +59,9 @@ const coverage: Record<string, Entry> = {
   'positions': { status: 'redesigned' },
   'positions/[positionId]': { status: 'alias', owner: 'features/positions/PositionQualificationCard.tsx' },
   'profile': { status: 'redesigned' },
+  'proctoring/review': { status: 'pilot' },
+  'proctoring/settings/[quizId]': { status: 'pilot' },
+  'm/[ticket]': { status: 'pilot' },
   'quizzes': { status: 'redesigned' },
   'staff': { status: 'alias', owner: 'app/admin/staff/page.tsx' },
   'student': { status: 'redesigned' },
@@ -84,6 +88,7 @@ const coverage: Record<string, Entry> = {
   'assignments': { status: 'alias', owner: 'features/course-assignments/CourseAssignmentsPage.tsx' },
   'ai/generate': { status: 'redesigned' },
   'ai/jobs': { status: 'redesigned' },
+  'ai/jobs/[jobId]/materials': { status: 'redesigned' },
   'admin/super': { status: 'deferred' },
   'admin/super/operations': { status: 'deferred' },
   'admin/super/tenants': { status: 'deferred' },

@@ -450,7 +450,7 @@ function ScopedQuizPlayer() {
         toast.dismiss();
         const scorePercent = data.attempt.score_percent;
         if (data.review_pending) {
-          toast.success(t('quiz.reviewPending'));
+          toast.success(t('quiz.proctoringPending'));
         } else {
           toast.success(`${data.passed ? t('quiz.passed') : t('quiz.failed')} ${t('quiz.result', { score: scorePercent })}`);
         }
@@ -605,10 +605,10 @@ function ScopedQuizPlayer() {
                 )}
               </div>
               <p className="text-lg font-semibold" role="status">
-                {result.review_pending ? t('quiz.reviewPending') : result.message}
+                {result.review_pending ? t('quiz.proctoringPending') : result.message}
               </p>
               {result.review_pending ? (
-                <p className="text-sm text-muted-foreground">{t('quiz.reviewPendingHint')}</p>
+                <p className="text-sm text-muted-foreground">{t('quiz.proctoringPendingHint')}</p>
               ) : (
                 <>
                   <p className="text-sm text-muted-foreground">{result.passed ? copy.passHint : copy.failHint}</p>

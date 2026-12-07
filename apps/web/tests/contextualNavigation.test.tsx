@@ -52,7 +52,7 @@ describe('contextual methodologist navigation', () => {
   it.each([
     ['courses', ['/documents', '/quizzes', '/learning-paths']],
     ['staff', ['/positions', '/cohorts', '/candidate-assessments']],
-    ['assignments', ['/learning-cycles']],
+    ['assignments', ['/learning-cycles', '/proctoring/review']],
     ['trainingLog', ['/mandatory-training', '/training-procedures', '/training-retention']],
   ] as const)('provides the %s destinations within its own menu', (section, hrefs) => {
     const { container } = render(<ContextualNavigation section={section} />);

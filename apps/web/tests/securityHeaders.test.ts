@@ -48,7 +48,11 @@ describe('frontend security header policy', () => {
     const rules = await nextConfig.headers();
 
     expect(rules[0]).toEqual({ source: '/:path*', headers: buildSecurityHeaders({}) });
-    expect(rules).toHaveLength(1);
+    expect(rules).toHaveLength(2);
+    expect(rules[1]).toEqual({
+      source: '/login/corporate',
+      headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+    });
   });
 
   it('does not grant blob frame access for the canvas PDF preview', () => {

@@ -118,6 +118,7 @@ describe('route and capability registry', () => {
       'quizzes',
       'learning-paths-manage',
       'course-assignments',
+      'proctoring-review',
       'learning-cycles',
       'staff',
       'positions',

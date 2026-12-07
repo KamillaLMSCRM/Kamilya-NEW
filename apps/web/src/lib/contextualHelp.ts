@@ -44,6 +44,15 @@ const topic = (
 ): HelpTopicDefinition => ({ id, paths, roles, title, purpose, steps, example, result, important });
 
 const TOPICS: readonly HelpTopicDefinition[] = [
+  topic('proctoring-review', ['/proctoring/review'], ['methodologist', 'admin', 'superadmin'],
+    text('Проверка записей', 'Жазбаларды тексеру', 'Review recordings'),
+    text('Решение по записи влияет на зачёт теста.', 'Жазба бойынша шешім тест нәтижесінің есептелуіне әсер етеді.', 'The recording review determines whether the test result counts.'),
+    [text('Выберите запись из очереди.', 'Кезектен жазбаны таңдаңыз.', 'Select a recording from the queue.'),
+      text('Просмотрите доступные дорожки записи.', 'Жазбаның қолжетімді бейне жолдарын қараңыз.', 'Watch the available video tracks.'),
+      text('Сохраните решение. При отклонении или техническом сбое укажите причину.', 'Шешімді сақтаңыз. Қабылданбаса немесе техникалық ақау болса, себебін жазыңыз.', 'Save the decision. Give a reason for a rejection or technical failure.')],
+    text('Если запись повреждена, выберите «Технический сбой».', 'Жазба зақымдалса, «Техникалық ақау» тармағын таңдаңыз.', 'For a damaged recording, choose Technical failure.'),
+    text('Решение сохраняется у попытки.', 'Шешім тест тапсыру әрекетінде сақталады.', 'The decision is recorded against the attempt.'),
+    text('Просмотр видео требует отдельного разрешения.', 'Бейнені көру үшін бөлек рұқсат қажет.', 'Playing video requires separate permission.')),
   topic('ai-generation-jobs', ['/ai/jobs'], ['methodologist'],
     text('Задания генерации', 'Генерация тапсырмалары', 'Generation jobs'),
     text('Последние задания создания курсов и их статусы.', 'Курс жасау бойынша соңғы тапсырмалар және олардың күйлері.', 'See recent course generation jobs and their statuses.'),
