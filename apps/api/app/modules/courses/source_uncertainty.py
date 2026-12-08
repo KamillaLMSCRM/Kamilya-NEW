@@ -16,7 +16,7 @@ SOURCE_UNCERTAINTY_KEY = "unresolved_source_uncertainty"
 
 def qa_source_holds_enabled(tenant_id: object) -> bool:
     """Apply experimental source holds only to the opted-in DEV QA tenant."""
-    from app.core.config import get_settings
+    from app.core.config import QA_DEV_API_ENVIRONMENTS, QA_DEV_WORKER_ENVIRONMENTS, get_settings
     from app.modules.ai.qa_luna_dev_route import QA_TENANT
 
     if str(tenant_id) != str(QA_TENANT):
@@ -24,7 +24,7 @@ def qa_source_holds_enabled(tenant_id: object) -> bool:
     settings = get_settings()
     if settings.AI_QA_LUNA_DEV_ENABLED is not True:
         return False
-    if (settings.DEPLOYMENT_ENVIRONMENT not in {"render-development", "render-development-worker", "vm-development-worker"}
+    if (settings.DEPLOYMENT_ENVIRONMENT not in QA_DEV_API_ENVIRONMENTS | QA_DEV_WORKER_ENVIRONMENTS
             or settings.AI_LESSON_CYCLE_DEV_ENABLED is not True
             or str(QA_TENANT) not in settings.AI_LESSON_CYCLE_DEV_TENANTS):
         raise HTTPException(status_code=503, detail={"code": "dev_qa_source_hold_misconfigured"})
@@ -348,7 +348,7 @@ def resolve_source_uncertainty(
 
 
 def is_qa_source_tenant(tenant_id: object) -> bool:
-    from app.core.config import get_settings
+    from app.core.config import QA_DEV_API_ENVIRONMENTS, get_settings
     from app.modules.ai.qa_luna_dev_route import QA_TENANT
-    return (get_settings().DEPLOYMENT_ENVIRONMENT == "render-development"
+    return (get_settings().DEPLOYMENT_ENVIRONMENT in QA_DEV_API_ENVIRONMENTS
             and str(tenant_id) == str(QA_TENANT))

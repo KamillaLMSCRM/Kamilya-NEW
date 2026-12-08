@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from app.core.config import QA_DEV_API_ENVIRONMENTS, QA_DEV_WORKER_ENVIRONMENTS
 from app.modules.ai.qa_luna_dev_route import QA_TENANT
 
 KEY = "qa_luna_pending_journal_policy"
@@ -28,7 +29,7 @@ def admission_marker(*, settings: Any, tenant_id: UUID, user_id: UUID, course_id
         if direct or managed:
             raise ValueError("qa_luna_pending_admission_unavailable")
         return None
-    if (enabled is not True or getattr(settings, "DEPLOYMENT_ENVIRONMENT", None) != "render-development"
+    if (enabled is not True or getattr(settings, "DEPLOYMENT_ENVIRONMENT", None) not in QA_DEV_API_ENVIRONMENTS
             or getattr(settings, "AI_QA_LUNA_DEV_ENABLED", False) is not True
             or source_first or course_id is not None or not isinstance(user_id, UUID)):
         raise ValueError("qa_luna_pending_admission_unavailable")
@@ -43,7 +44,7 @@ def check_worker_marker(*, settings: Any, tenant_id: UUID, user_id: UUID | None,
             or course_id is not None or getattr(settings, "AI_QA_LUNA_PENDING_JOURNAL_DEV_ENABLED", False) is not True
             or getattr(settings, "AI_QA_LUNA_DEV_ENABLED", False) is not True
             or getattr(settings, "DEPLOYMENT_ENVIRONMENT", None)
-            not in {"render-development-worker", "vm-development-worker"}):
+            not in QA_DEV_WORKER_ENVIRONMENTS):
         raise ValueError("qa_luna_pending_worker_unavailable")
     if stored in (DIRECT_POLICY, DIRECT_POLICY_V2) and (getattr(settings, "AI_DIRECT_LUNA_QA_DEV_ENABLED", False) is not True
             or getattr(settings, "AI_MANAGED_LUNA_QA_DEV_ENABLED", False) is not False):

@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
-from app.core.config import LUNA6_MODEL
+from app.core.config import LUNA6_MODEL, QA_DEV_WORKER_ENVIRONMENTS
 
 QA_TENANT = UUID("a7a2c055-fb0b-4f38-b17c-3ee47dd6cfb0")
 
@@ -20,7 +20,7 @@ async def qa_luna_dev_client(*, settings: Any, tenant_id: UUID, temperature: flo
     if getattr(settings, "AI_QA_LUNA_DEV_ENABLED", False) is not True or tenant_id != QA_TENANT:
         return None
     if not (
-        getattr(settings, "DEPLOYMENT_ENVIRONMENT", None) in {"render-development-worker", "vm-development-worker"}
+        getattr(settings, "DEPLOYMENT_ENVIRONMENT", None) in QA_DEV_WORKER_ENVIRONMENTS
         and getattr(settings, "AI_LESSON_CYCLE_DEV_ENABLED", False) is True
         and str(QA_TENANT) in getattr(settings, "AI_LESSON_CYCLE_DEV_TENANTS", ())
     ):

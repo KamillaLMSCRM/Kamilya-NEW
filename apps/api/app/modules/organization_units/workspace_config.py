@@ -4,7 +4,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
+from app.core.config import QA_DEV_API_ENVIRONMENTS, get_settings
 
 
 def staff_workspace_enabled() -> bool:
@@ -13,7 +13,7 @@ def staff_workspace_enabled() -> bool:
     # behavior. DEPLOYMENT_ENVIRONMENT identifies the actual delivery contour.
     contour = settings.DEPLOYMENT_ENVIRONMENT.strip().lower()
     return settings.STAFF_STRUCTURE_V3_ENABLED and (
-        contour == "render-development"
+        contour in QA_DEV_API_ENVIRONMENTS
         or contour == "kz-production"
         or (contour == "local" and settings.APP_ENV.lower() in {"development", "dev", "test"})
     )

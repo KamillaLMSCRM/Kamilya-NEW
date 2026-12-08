@@ -11,6 +11,10 @@ DEFAULT_DEEPSEEK_MODEL = "deepseek-v4-flash"
 LUNA6_MODEL = "gpt-6-luna"
 LEGACY_LUNA_MODEL = "gpt-5.6-luna"
 LUNA_CONNECTOR_MODELS = (LEGACY_LUNA_MODEL, LUNA6_MODEL)
+VPS_DEV_API = 'vps-dev'
+VPS_DEV_WORKER = 'vps-dev-worker'
+QA_DEV_API_ENVIRONMENTS = frozenset({'render-development', VPS_DEV_API})
+QA_DEV_WORKER_ENVIRONMENTS = frozenset({'render-development-worker', 'vm-development-worker', VPS_DEV_WORKER})
 
 
 class Settings(BaseSettings):

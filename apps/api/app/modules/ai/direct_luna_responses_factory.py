@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import SecretStr
 
+from app.core.config import QA_DEV_WORKER_ENVIRONMENTS
 from app.modules.ai.direct_luna_responses_client import DirectLunaResponsesClient
 from app.modules.ai.qa_luna_dev_route import QA_TENANT
 
@@ -19,7 +20,7 @@ def create_direct_qa_responses_client(*, settings: Any, tenant_id: UUID, user_id
             or getattr(settings, 'AI_DIRECT_LUNA_QA_DEV_ENABLED', False) is not True
             or getattr(settings, 'AI_MANAGED_LUNA_QA_DEV_ENABLED', False) is not False
             or getattr(settings, 'AI_QA_LUNA_PENDING_JOURNAL_DEV_ENABLED', False) is not True
-            or getattr(settings, 'DEPLOYMENT_ENVIRONMENT', None) not in {'render-development-worker', 'vm-development-worker'}
+            or getattr(settings, 'DEPLOYMENT_ENVIRONMENT', None) not in QA_DEV_WORKER_ENVIRONMENTS
             or not isinstance(key, SecretStr) or not key.get_secret_value().strip()
             or not isinstance(revision, str) or not revision.strip()):
         raise ValueError('direct_qa_responses_unavailable')
@@ -56,7 +57,7 @@ async def create_managed_qa_client(*, settings: Any, tenant_id: UUID, user_id: U
             or getattr(settings, "AI_MANAGED_LUNA_QA_DEV_ENABLED", False) is not True
             or getattr(settings, "AI_DIRECT_LUNA_QA_DEV_ENABLED", False) is not False
             or getattr(settings, "AI_QA_LUNA_PENDING_JOURNAL_DEV_ENABLED", False) is not True
-            or getattr(settings, "DEPLOYMENT_ENVIRONMENT", None) not in {"render-development-worker", "vm-development-worker"}
+            or getattr(settings, "DEPLOYMENT_ENVIRONMENT", None) not in QA_DEV_WORKER_ENVIRONMENTS
             or not isinstance(revision, str) or not revision.strip()
             # Both readiness functions consume only the four reserve fields in this view.
             or configuration_blocker(cast(Any, readiness_settings)) is not None):
