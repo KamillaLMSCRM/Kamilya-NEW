@@ -18,6 +18,7 @@ import {
   decideReview,
   fetchPlayback,
   fetchReviewQueue,
+  MediaApiError,
   type PlaybackItem,
   type ReviewQueueItem,
 } from '@/features/proctoring/api';
@@ -25,6 +26,13 @@ import { useT } from '@/i18n/useT';
 import { useAuthStore } from '@/store/authStore';
 
 const REVIEWER_ROLES = new Set(['methodologist', 'admin', 'superadmin']);
+
+type PlaybackResult = {
+  sessionId: string;
+  check: number;
+  status: 'ready' | 'preparing' | 'unavailable' | 'failed';
+  tracks: PlaybackTrack[];
+};
 
 function toTrack(item: PlaybackItem): PlaybackTrack {
   const timeline = item.timeline as {
@@ -55,10 +63,15 @@ export default function ProctoringReviewPage() {
 
   const [queue, setQueue] = useState<ReviewQueueItem[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [tracks, setTracks] = useState<PlaybackTrack[]>([]);
+  const [playback, setPlayback] = useState<PlaybackResult | null>(null);
+  const [playbackCheck, setPlaybackCheck] = useState(0);
+  const [queueFailed, setQueueFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const selectedPlayback = playback?.sessionId === selected && playback.check === playbackCheck
+    ? playback
+    : null;
   const currentQuizId = queue.find((item) => item.session_id === selected)?.quiz_id ?? null;
 
   const fetcher = useCallback<typeof fetch>(
@@ -77,6 +90,7 @@ export default function ProctoringReviewPage() {
     if (!token) return;
     try {
       const items = await fetchReviewQueue(fetcher, base);
+      setQueueFailed(false);
       setQueue(items);
       setSelected((current) =>
         current && items.some((item) => item.session_id === current)
@@ -84,7 +98,7 @@ export default function ProctoringReviewPage() {
           : items[0]?.session_id ?? null,
       );
     } catch {
-      setError('queue');
+      setQueueFailed(true);
     }
   }, [base, fetcher, token]);
 
@@ -93,34 +107,36 @@ export default function ProctoringReviewPage() {
   }, [loadQueue]);
 
   useEffect(() => {
-    if (!token || !selected) {
-      setTracks([]);
-      return;
-    }
+    if (!token || !selected) return;
+
     let cancelled = false;
     void (async () => {
-      try {
-        const front = await fetchPlayback(fetcher, base, selected, 'front');
-        let side: PlaybackItem | null = null;
-        try {
-          side = await fetchPlayback(fetcher, base, selected, 'side');
-        } catch {
-          side = null;
-        }
-        if (cancelled) return;
-        setTracks(
-          [front, side]
-            .filter((item): item is PlaybackItem => item !== null)
-            .map(toTrack),
-        );
-      } catch {
-        if (!cancelled) setTracks([]);
+      const [front, side] = await Promise.allSettled([
+        fetchPlayback(fetcher, base, selected, 'front'),
+        fetchPlayback(fetcher, base, selected, 'side'),
+      ]);
+      if (cancelled) return;
+
+      const tracks = [front, side].flatMap((result) =>
+        result.status === 'fulfilled' ? [toTrack(result.value)] : [],
+      );
+      const unavailable = (error: unknown) =>
+        error instanceof MediaApiError && error.code === 'proctoring_media_unavailable';
+
+      let status: PlaybackResult['status'] = 'ready';
+      if (front.status === 'rejected') {
+        status = unavailable(front.reason) ? 'unavailable' : 'failed';
+      } else if (side.status === 'rejected' && !unavailable(side.reason)) {
+        status = 'failed';
+      } else if (tracks.some((track) => !track.assembled_url)) {
+        status = 'preparing';
       }
+      setPlayback({ sessionId: selected, check: playbackCheck, status, tracks });
     })();
     return () => {
       cancelled = true;
     };
-  }, [base, fetcher, selected, token]);
+  }, [base, fetcher, playbackCheck, selected, token]);
 
   const decide = async (decision: 'confirmed' | 'rejected' | 'technical_failure') => {
     const comment = reason.trim();
@@ -130,7 +146,7 @@ export default function ProctoringReviewPage() {
     try {
       await decideReview(fetcher, base, selected, decision, comment || undefined);
       setReason('');
-      setTracks([]);
+      setPlayback(null);
       setSelected(null);
       await loadQueue();
     } catch {
@@ -149,8 +165,16 @@ export default function ProctoringReviewPage() {
     <main className="mx-auto grid max-w-6xl gap-4 p-4 lg:grid-cols-[300px_1fr]">
       <aside className="grid gap-2 self-start rounded-2xl border border-border bg-card p-3">
         <h1 className="text-sm font-semibold">{t('proctoringReview.title')}</h1>
+        {queueFailed ? (
+          <div className="grid justify-items-start gap-2">
+            <p role="status" className="text-sm text-destructive">{t('proctoringReview.queueFailed')}</p>
+            <Button size="sm" variant="outline" onClick={() => void loadQueue()}>
+              {t('proctoringReview.refreshPlayback')}
+            </Button>
+          </div>
+        ) : null}
         {queue.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('proctoringReview.empty')}</p>
+          queueFailed ? null : <p className="text-sm text-muted-foreground">{t('proctoringReview.empty')}</p>
         ) : (
           <ul className="grid gap-1">
             {queue.map((item) => (
@@ -181,14 +205,28 @@ export default function ProctoringReviewPage() {
         {selected ? (
           <>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Запись попытки</h2>
+              <h2 className="text-sm font-semibold">{t('proctoringReview.recording')}</h2>
               {currentQuizId ? (
                 <Link className="text-sm underline" href={`/proctoring/settings/${currentQuizId}`}>
-                  Настройки записи
+                  {t('proctoringReview.recordingSettings')}
                 </Link>
               ) : null}
             </div>
-            <ReviewPlayer tracks={tracks} />
+            {selectedPlayback?.status !== 'ready' ? (
+              <div className="grid justify-items-start gap-2 rounded-2xl border border-border bg-card p-4">
+                <p role="status" className="text-sm">
+                  {t(`proctoringReview.playback.${selectedPlayback?.status ?? 'loading'}`)}
+                </p>
+                {selectedPlayback ? (
+                  <Button size="sm" variant="outline" onClick={() => setPlaybackCheck((check) => check + 1)}>
+                    {t('proctoringReview.refreshPlayback')}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {selectedPlayback?.tracks.some((track) => track.assembled_url) ? (
+              <ReviewPlayer key={selected} tracks={selectedPlayback.tracks} />
+            ) : null}
             <label className="grid gap-1 text-sm">
               <span>{t('proctoringReview.reason')}</span>
               <textarea

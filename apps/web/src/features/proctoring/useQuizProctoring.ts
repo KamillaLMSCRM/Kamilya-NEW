@@ -155,6 +155,7 @@ export function useQuizProctoring(options: Options): ProctoringController {
     if (busyRef.current) return;
     busyRef.current = true;
     setDetail(null);
+    setPhoneUrl(null);
     setPhase('checking');
     try {
       let loaded = statusRef.current;
@@ -271,6 +272,7 @@ export function useQuizProctoring(options: Options): ProctoringController {
             : error.message
           : 'proctoring_failed';
       setDetail(message);
+      setPhoneUrl(null);
       setPhase('failed');
     } finally {
       busyRef.current = false;
@@ -300,6 +302,7 @@ export function useQuizProctoring(options: Options): ProctoringController {
     streamRef.current = null;
     await wakeLockRef.current?.release().catch(() => undefined);
     wakeLockRef.current = null;
+    setPhoneUrl(null);
     setPhase('off');
   }, [apiBase, fetcher]);
 

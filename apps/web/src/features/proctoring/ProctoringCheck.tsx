@@ -8,19 +8,51 @@
  * what is missing, instead of a generic spinner.
  */
 
-import { CheckCircle2, Loader2, Smartphone, Video } from 'lucide-react';
+import { CheckCircle2, Loader2, Video } from 'lucide-react';
+import Image from 'next/image';
+import QRCode from 'qrcode';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui';
 import { useT } from '@/i18n/useT';
 import type { ProctoringController } from './useQuizProctoring';
 
+function PhonePairing({ url }: { url: string }) {
+  const { t } = useT();
+  const [image, setImage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void QRCode.toDataURL(url, { width: 256, margin: 4 })
+      .then((dataUrl) => {
+        if (!cancelled) setImage(dataUrl);
+      })
+      .catch(() => {
+        // The link remains available even if the browser cannot render the QR code.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+
+  return (
+    <div className="mt-3 grid justify-items-start gap-2 rounded-xl border border-border p-3">
+      <p className="text-sm">{t('proctoringCheck.phone')}</p>
+      {image ? (
+        <Image src={image} alt={t('proctoringCheck.phoneQr')} width={192} height={192} unoptimized />
+      ) : null}
+      <a className="text-sm underline" href={url} target="_blank" rel="noreferrer">
+        {t('proctoringCheck.phoneLink')}
+      </a>
+    </div>
+  );
+}
+
 export function ProctoringCheck({ controller }: { controller: ProctoringController }) {
   const { t } = useT();
-  const { phase, detail, missingRoles, phoneUrl, startCheck, replacePhone, status } = controller;
+  const { phase, detail, phoneUrl, startCheck, replacePhone, status } = controller;
 
   if (phase === 'off' || phase === 'loading') return null;
-
-  const missingPhone = missingRoles.includes('side');
 
   return (
     <section
@@ -52,20 +84,7 @@ export function ProctoringCheck({ controller }: { controller: ProctoringControll
         ) : null}
       </div>
 
-      {phase === 'waiting-phone' && missingPhone ? (
-        <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-          <Smartphone className="h-4 w-4" aria-hidden />
-          {t('proctoringCheck.phone')}
-        </p>
-      ) : null}
-
-      {phoneUrl ? (
-        <p className="mt-2 text-sm">
-          <a className="break-all underline" href={phoneUrl}>
-            {phoneUrl}
-          </a>
-        </p>
-      ) : null}
+      {phoneUrl ? <PhonePairing key={phoneUrl} url={phoneUrl} /> : null}
 
       {phase === 'failed' && detail ? (
         <p className="mt-2 text-sm text-destructive">{t('proctoringCheck.failed')}</p>
