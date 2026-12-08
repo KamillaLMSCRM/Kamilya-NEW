@@ -5,9 +5,9 @@ const { buildSecurityHeaders } = require('./security-headers');
 const isLegacyDevCabinet = process.env.VERCEL_PROJECT_PRODUCTION_URL === DEV_VERCEL_PROJECT_URL;
 const isVpsDevCabinet = process.env.KAMILYA_WEB_TARGET === 'vps-dev';
 const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL;
-const vpsDevApiUrl = 'http://127.0.0.1:13159/api';
-if (isVpsDevCabinet && (isLegacyDevCabinet || configuredApiUrl !== vpsDevApiUrl)) {
-  throw new Error('VPS DEV requires the verified loopback API origin');
+const vpsDevApiUrls = ['https://dev.kml.kz/api', 'http://127.0.0.1:13159/api'];
+if (isVpsDevCabinet && (isLegacyDevCabinet || !vpsDevApiUrls.includes(configuredApiUrl))) {
+  throw new Error('VPS DEV requires a configured DEV API origin');
 }
 const apiUrl = isLegacyDevCabinet ? DEV_API_URL : configuredApiUrl;
 
