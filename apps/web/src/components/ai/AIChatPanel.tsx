@@ -91,6 +91,8 @@ export function AIChatPanel({
   const { t, lang } = useT();
   const token = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
+  const impersonatingLesson = Boolean(focusLessonId && user?.role === 'methodologist' && user.impersonated_by);
+  const durableEnabled = Boolean(focusLessonId && user?.role === 'methodologist' && !impersonatingLesson);
   const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -117,7 +119,7 @@ export function AIChatPanel({
   // Each committed context owns its requests. Closing/reopening also starts a
   // new session: an abort-resistant late response must not cross that boundary.
   useLayoutEffect(() => {
-    const session: ChatSession = { active: open, sending: false, applying: false, requests: new Set(), history: [], durableHistoryBlocked: Boolean(open && focusLessonId && user?.role === 'methodologist'), durablePending: false, durableLoading: false };
+    const session: ChatSession = { active: open, sending: false, applying: false, requests: new Set(), history: [], durableHistoryBlocked: open && durableEnabled, durablePending: false, durableLoading: false };
     sessionRef.current = session;
     setInput(open ? initialInstruction : '');
     setSending(false);
@@ -150,9 +152,8 @@ export function AIChatPanel({
       session.requests.forEach((request) => request.abort());
       session.requests.clear();
     };
-  }, [open, courseId, initialInstruction, focusLessonId, focusLessonTitle, focusModuleId, focusModuleTitle, token, user?.user_id, user?.tenant_id, user?.role, lang, t]);
+  }, [open, courseId, initialInstruction, focusLessonId, focusLessonTitle, focusModuleId, focusModuleTitle, token, user?.user_id, user?.tenant_id, user?.role, durableEnabled, lang, t]);
 
-  const durableEnabled = Boolean(focusLessonId && user?.role === 'methodologist');
   const durableArchiveMessages = (exchanges: DurableHistoryExchange[]): ChatMessage[] => exchanges.flatMap((exchange) => {
     const reply = typeof exchange.response?.reply === 'string' ? exchange.response.reply : '';
     if (!exchange.message || !reply) return [];
@@ -546,6 +547,7 @@ export function AIChatPanel({
             {({ ru: 'Проверить весь курс', kk: 'Курсты толық тексеру', en: 'Review entire course' }[lang])}
           </Button></div>}
           {durableEnabled && durableInterrupted && <p className="text-sm text-muted-foreground" role="status">{{ ru: 'Предыдущий запрос прерван или не завершён. Сохранённая история ниже; повтор автоматически не выполнялся. Можно задать новый вопрос.', kk: 'Алдыңғы сұрау үзілді немесе аяқталмады. Сақталған тарих төменде; автоматты қайталау болған жоқ. Жаңа сұрақ қоюға болады.', en: 'The previous request was interrupted or did not complete. Saved history is below; it was not retried automatically. You may enter a new question.' }[lang]}</p>}
+          {impersonatingLesson && <p className="text-sm text-muted-foreground">{{ ru: 'В режиме просмотра диалог доступен до закрытия панели.', kk: 'Қарап шығу режимінде диалог панель жабылғанша қолжетімді.', en: 'In view-as mode, the conversation is available until you close this panel.' }[lang]}</p>}
           {durableEnabled && historyLoading && <p className="text-sm text-muted-foreground" role="status">{{ ru: 'Загружаем историю урока…', kk: 'Сабақ тарихы жүктелуде…', en: 'Loading lesson history…' }[lang]}</p>}
           {durableEnabled && historyError && (
             <div className="rounded-md border border-destructive/40 p-3 space-y-2" role="alert">

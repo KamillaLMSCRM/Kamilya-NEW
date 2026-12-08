@@ -39,6 +39,8 @@ async def _context(db: AsyncSession, user: User) -> None:
 
 
 async def authorize_lesson(db: AsyncSession, user: User, course_id: UUID, lesson_id: UUID | None, *, lock: bool = False) -> None:
+    if getattr(user, "is_impersonating", False):
+        raise HTTPException(403, {"code": "lesson_dialogue_requires_direct_session"})
     if user.role != "methodologist" or not isinstance(user.tenant_id, UUID):
         raise HTTPException(403, "Methodologist tenant context required")
     # A caller may reuse its session after a committed exchange. Never assume
