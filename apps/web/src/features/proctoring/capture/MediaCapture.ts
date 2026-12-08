@@ -73,6 +73,7 @@ export class MediaCapture {
   private lastChunkAt = 0;
   private drainPromise: Promise<void> | null = null;
   private stopped = false;
+  private recorderStopped: Promise<void> | null = null;
   private gap = false;
   private state: CaptureState = 'idle';
 
@@ -99,6 +100,8 @@ export class MediaCapture {
       });
     const recorder = factory(stream);
     this.recorder = recorder;
+    this.recorderStopped = null;
+    this.stopped = false;
     this.lastChunkAt = this.options.deps.now();
     recorder.ondataavailable = (event: BlobEvent) => {
       if (event.data && event.data.size > 0) this.enqueue(event.data);
@@ -205,15 +208,30 @@ export class MediaCapture {
     return false;
   }
 
-  async stop(): Promise<void> {
+  stopRecording(): Promise<void> {
     this.stopped = true;
+    if (this.recorderStopped) return this.recorderStopped;
     const recorder = this.recorder;
-    if (recorder && recorder.state !== 'inactive') {
-      await new Promise<void>((resolve) => {
-        recorder.addEventListener('stop', () => resolve(), { once: true });
+    if (!recorder || recorder.state === 'inactive') return Promise.resolve();
+
+    this.recorderStopped = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, 1500);
+      recorder.addEventListener('stop', () => {
+        clearTimeout(timer);
+        resolve();
+      }, { once: true });
+      try {
         recorder.stop();
-      });
-    }
+      } catch (error) {
+        clearTimeout(timer);
+        reject(error);
+      }
+    });
+    return this.recorderStopped;
+  }
+
+  async stop(): Promise<void> {
+    await this.stopRecording();
     await this.drain();
     this.setState('stopped');
   }

@@ -18,7 +18,6 @@ import {
   issueSessionTicket,
   fetchPreparationStatus,
   fetchQuizProctoring,
-  finalizeSession,
   presignSegments,
   startSession,
   type CameraRole,
@@ -283,28 +282,19 @@ export function useQuizProctoring(options: Options): ProctoringController {
     const capture = captureRef.current;
     captureRef.current = null;
     if (capture) {
-      try {
-        await capture.stop();
-      } catch {
-        // Stop is best effort: the server still has every confirmed segment.
-      }
+      await capture.stopRecording().catch(() => undefined);
+      // The quiz submission finalizes the session on the server. The last
+      // fragments may continue uploading during its upload window.
+      void capture.stop().catch(() => undefined);
     }
-    const sessionId = sessionRef.current;
     sessionRef.current = null;
-    if (sessionId) {
-      try {
-        await finalizeSession(fetcher, apiBase, sessionId);
-      } catch {
-        // The deadline closes the session even if this call is lost.
-      }
-    }
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
-    await wakeLockRef.current?.release().catch(() => undefined);
+    void wakeLockRef.current?.release().catch(() => undefined);
     wakeLockRef.current = null;
     setPhoneUrl(null);
     setPhase('off');
-  }, [apiBase, fetcher]);
+  }, []);
 
   const finish = useCallback(() => {
     if (captureRef.current || sessionRef.current || streamRef.current || wakeLockRef.current) {

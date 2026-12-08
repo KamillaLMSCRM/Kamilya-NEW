@@ -60,7 +60,7 @@ describe('proctoring equipment and review', () => {
 
     const { rerender } = render(<ProctoringCheck controller={controller} />);
     expect(await screen.findByRole('img', { name: 'proctoringCheck.phoneQr' })).toBeInTheDocument();
-    expect(renderQr).toHaveBeenCalledWith(first, { width: 256, margin: 4 });
+    expect(renderQr).toHaveBeenCalledWith(first, { width: 640, margin: 4 });
     rerender(<ProctoringCheck controller={{ ...controller, phoneUrl: replacement }} />);
     expect(screen.queryByRole('img', { name: 'proctoringCheck.phoneQr' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'proctoringCheck.phoneLink' })).toHaveAttribute('href', replacement);

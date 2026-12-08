@@ -23,7 +23,7 @@ function PhonePairing({ url }: { url: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void QRCode.toDataURL(url, { width: 256, margin: 4 })
+    void QRCode.toDataURL(url, { width: 640, margin: 4 })
       .then((dataUrl) => {
         if (!cancelled) setImage(dataUrl);
       })
@@ -39,7 +39,14 @@ function PhonePairing({ url }: { url: string }) {
     <div className="mt-3 grid justify-items-start gap-2 rounded-xl border border-border p-3">
       <p className="text-sm">{t('proctoringCheck.phone')}</p>
       {image ? (
-        <Image src={image} alt={t('proctoringCheck.phoneQr')} width={192} height={192} unoptimized />
+        <Image
+          src={image}
+          alt={t('proctoringCheck.phoneQr')}
+          width={448}
+          height={448}
+          className="h-auto w-full max-w-[28rem]"
+          unoptimized
+        />
       ) : null}
       <a className="text-sm underline" href={url} target="_blank" rel="noreferrer">
         {t('proctoringCheck.phoneLink')}

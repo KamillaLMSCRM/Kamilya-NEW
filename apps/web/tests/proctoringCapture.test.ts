@@ -132,6 +132,30 @@ describe('MediaCapture', () => {
     expect(capture.status.pending).toBe(0);
   });
 
+  it('stops the recorder before a pending upload completes and preserves the index on resume', async () => {
+    let releaseUpload!: () => void;
+    const blocked = new Promise<void>((resolve) => { releaseUpload = resolve; });
+    const deps = buildDeps({ upload: vi.fn().mockReturnValueOnce(blocked).mockResolvedValue(undefined) });
+    const first = fakeRecorder(new Blob(['first']));
+    const second = fakeRecorder(new Blob(['second']));
+    const recorderFactory = vi.fn()
+      .mockReturnValueOnce(first as unknown as MediaRecorder)
+      .mockReturnValueOnce(second as unknown as MediaRecorder);
+    const capture = new MediaCapture({ role: 'side', generation: 1, target: {}, deps: { ...deps, recorderFactory } });
+
+    capture.start(fakeStream());
+    await capture.stopRecording();
+    expect(first.state).toBe('inactive');
+    expect(capture.status.pending).toBe(1);
+    capture.start(fakeStream());
+    const ended = capture.stop();
+    releaseUpload();
+    await ended;
+    expect(deps.presign).toHaveBeenNthCalledWith(1, [0]);
+    expect(deps.presign).toHaveBeenNthCalledWith(2, [1]);
+    expect(capture.status.pending).toBe(0);
+  });
+
   it('retries a failed upload before giving up', async () => {
     const upload = vi
       .fn<(url: string, blob: Blob) => Promise<void>>()
