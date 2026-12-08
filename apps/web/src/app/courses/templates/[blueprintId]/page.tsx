@@ -93,9 +93,6 @@ function BlueprintPageContent() {
     setLoading(true);
     setLoadError('');
     try {
-      const blueprintResponse = await api.get<CourseBlueprint>(
-        `/v1/course-blueprints/${encodeURIComponent(blueprintId)}?locale=${requestedLocale}`,
-      );
       const [documentsResult, adaptationResult, courseResult] = await Promise.allSettled([
         api.get<DocumentCatalogResponse>('/v1/documents/catalog?limit=100&lifecycle_status=active'),
         courseId
@@ -103,6 +100,11 @@ function BlueprintPageContent() {
           : Promise.resolve(null),
         courseId ? api.get<{ title: string }>(`/v1/courses/${courseId}`) : Promise.resolve(null),
       ]);
+
+      const adaptation = adaptationResult.status === 'fulfilled' ? adaptationResult.value?.data : undefined;
+      const blueprintResponse = await api.get<CourseBlueprint>(
+        `/v1/course-blueprints/${encodeURIComponent(blueprintId)}?locale=${adaptation?.locale ?? requestedLocale}`,
+      );
 
       setBlueprint(blueprintResponse.data);
       setTitle(
@@ -113,12 +115,12 @@ function BlueprintPageContent() {
       if (documentsResult.status === 'fulfilled') {
         setDocuments(documentsResult.value.data.items.filter(isDocumentSelectable));
       }
-      if (adaptationResult.status === 'fulfilled' && adaptationResult.value) {
-        const restoredAnswers = adaptationResult.value.data.answers || {};
+      if (adaptation) {
+        const restoredAnswers = adaptation.answers || {};
         setAnswers(restoredAnswers);
         setCurrentStep(adaptationResumeStep(blueprintResponse.data.checklist, restoredAnswers));
-        setSelectedDocumentIds(adaptationResult.value.data.source_document_ids || []);
-        setInternalRulesSection(adaptationResult.value.data.internal_rules_section || '');
+        setSelectedDocumentIds(adaptation.source_document_ids || []);
+        setInternalRulesSection(adaptation.internal_rules_section || '');
       } else {
         setAnswers({});
         setCurrentStep(0);
