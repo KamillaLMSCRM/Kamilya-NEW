@@ -24,6 +24,7 @@ const nextConfig = {
   // even if its dashboard environment variable drifts to api.kml.kz.
   env: {
     NEXT_PUBLIC_API_URL: apiUrl,
+    NEXT_PUBLIC_VPS_DEV: isVpsDevCabinet ? 'true' : 'false',
   },
   async headers() {
     return [

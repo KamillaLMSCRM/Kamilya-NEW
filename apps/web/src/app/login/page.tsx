@@ -495,17 +495,21 @@ export default function LoginPage() {
               {t('auth.corporateLogin')}
             </Button>
           )}
-          <Link href="/register-tenant" className="text-primary hover:underline">
-            {t('publicUi.login.registerCompany')}
-          </Link>
-          <div>
-            <Link
-              href="/login/demo"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-muted px-4 py-2 text-sm font-medium text-foreground hover:bg-muted md:min-h-9"
-            >
-              {t('publicUi.login.tryDemo')}
-            </Link>
-          </div>
+          {process.env.NEXT_PUBLIC_VPS_DEV !== 'true' && (
+            <>
+              <Link href="/register-tenant" className="text-primary hover:underline">
+                {t('publicUi.login.registerCompany')}
+              </Link>
+              <div>
+                <Link
+                  href="/login/demo"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-muted px-4 py-2 text-sm font-medium text-foreground hover:bg-muted md:min-h-9"
+                >
+                  {t('publicUi.login.tryDemo')}
+                </Link>
+              </div>
+            </>
+          )}
         </div>
         </WorkspacePanel>
       </div>
