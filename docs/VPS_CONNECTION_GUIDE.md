@@ -86,7 +86,7 @@ credentials.
 | ASUS connector 10.77.77.4 | Отдельный WireGuard peer; передаёт private embedding traffic к трём Qwen3-Embedding-8B узлам и Qwen 3.8 generation fallback к 10.66.66.30:8888 |
 | CT125 | Native PostgreSQL 17 + pgvector и encrypted backup |
 | Vercel project `web` | Frontend rollback artifact, не текущий `app.kml.kz` runtime |
-| VPS DEV на VM126 | Кабинет, API, worker, Valkey и отдельный PostgreSQL. [Порядок подключения и выпуска](runbooks/vps-dev.md) |
+| VPS DEV на VM126 | `https://dev.kml.kz` через отдельный TLS virtual host на входном VPS и приватный WireGuard до VM126. [Порядок подключения и выпуска](runbooks/vps-dev.md) |
 | Vercel `kamilya-lms-dev`, Render/Supabase | Прежний облачный стенд, сохранён отдельно для исторических данных и явного выбора старого контура |
 | Docling | Conversion of supported office/PDF sources when enabled |
 | Resend | Transactional email |

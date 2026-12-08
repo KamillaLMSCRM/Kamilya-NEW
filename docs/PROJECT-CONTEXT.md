@@ -1699,7 +1699,7 @@ not current runtime evidence. No voice/LLM/STT or new paid resources enabled.
 | Monorepo | `KamillaLMSCRM/Kamilya-NEW`, branch `master` |
 | Production frontend | Native Next.js на CT137 `webkml` (текущее размещение: Proxmox node `pve3`); `https://app.kml.kz` через KZ proxy/WireGuard; exact release проверяется отдельно |
 | Public marketing landing | Native Next.js на CT137, service `kamilya-landing`, internal Nginx `10.77.77.3:8080`; `https://kml.kz` и `https://www.kml.kz` через KZ proxy; exact source SHA проверяется отдельно |
-| DEV кабинет и API | VM126, loopback `127.0.0.1:13159` через [SSH-туннель](runbooks/vps-dev.md) |
+| DEV кабинет и API | [https://dev.kml.kz](https://dev.kml.kz/login) через входной VPS и WireGuard до VM126. [Инструкция](runbooks/vps-dev.md) |
 | Production API | FastAPI на VM126; публичный вход `https://api.kml.kz/api` через KZ proxy/WireGuard |
 | Production PostgreSQL/pgvector | Native PostgreSQL 17 + pgvector на CT125, private-only path |
 | Production files | Общий файловый runtime API/worker на VM126; backup отдельно |
@@ -1987,7 +1987,7 @@ Production browser
   -> proxy/WireGuard -> VM126 FastAPI/workers/Valkey/file runtime
   -> private DB path -> CT125 PostgreSQL/pgvector
 
-DEV browser -> SSH tunnel -> VM126 Nginx at 127.0.0.1:13159
+DEV browser -> https://dev.kml.kz -> public proxy -> WireGuard -> VM126 Nginx at 10.77.77.2:13159
   -> Next.js cabinet and DEV FastAPI under /api/
   -> kamilya-vps-dev-pg / kamilya_dev and DEV-local files
   -> kamilya-vps-dev-valkey -> isolated Celery worker / media queue

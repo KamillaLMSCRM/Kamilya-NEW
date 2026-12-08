@@ -1,34 +1,35 @@
 # Рабочий DEV на VPS
 
 Кабинет, FastAPI, Celery, PostgreSQL и Valkey работают на VM126 в изолированном
-контуре. Вход в браузере проходит через SSH-туннель. Сертификаты и другие файлы
+контуре. Кабинет открывается по постоянному адресу `https://dev.kml.kz`. Сертификаты и другие файлы
 LMS хранятся на VM126. Записи прокторинга идут по подписанным ссылкам в Garage
 на CT141. Supabase отсутствует в этом маршруте.
 
 ## Вход и проверка окружения
 
-Из PowerShell на рабочей станции запустите штатный SSH-туннель и держите его
-открытым, пока работаете в браузере:
+Откройте [кабинет DEV](https://dev.kml.kz/login) и войдите под синтетической
+учётной записью VPS DEV. Кабинет и API доступны по одному HTTPS-адресу.
+TLS завершает входной VPS, а до VM126 запросы идут по WireGuard. Публичный
+вход использует обычную авторизацию Камили. Демовход и служебные API-страницы
+закрыты на шлюзе. Для камеры браузер использует HTTPS, для обновления сессии
+используется cookie с `Secure`, `HttpOnly` и `SameSite=Lax`.
 
-```powershell
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:13159:127.0.0.1:13159 kamilya-vm126
-```
-
-Откройте [кабинет DEV](http://127.0.0.1:13159/login). Адрес `127.0.0.1`
-нужен в том числе для защищённого контекста камеры в Chromium, cookies и CORS
-хранилища. Используйте утверждённые синтетические учётные записи этого
-стенда. Данные старого облачного QA-тенанта относятся к другому окружению.
+Cloudflare хранит отдельную DNS-only запись `dev.kml.kz`. Сертификат Let's
+Encrypt обновляет действующий `certbot.timer`. Шаблоны конфигурации хранятся в
+[`infra/vps-dev`](../../infra/vps-dev). WireGuard-слушатель VM126 принимает
+соединения только с входного VPS. Оставленный SSH-туннель применяется для
+диагностики и аварийного возврата к предыдущему локальному стенду.
 
 | Проверка | Источник |
 | --- | --- |
-| Версия и SHA API | `GET /api/v1/health` через туннель |
-| SHA веб-сборки | `GET /__dev_identity` через туннель |
-| Маршруты кабинета | `kamilya-vps-dev-browser.service`, `/opt/kamilya-vps-dev/dev-browser-nginx.conf` |
+| Версия и SHA API | `GET https://dev.kml.kz/api/v1/health`, `deployment_environment=vps-dev` |
+| SHA веб-сборки | `GET https://dev.kml.kz/__dev_identity` |
+| Маршруты кабинета | входной VPS `/etc/nginx/sites-available/kamilya-dev-https.conf`; VM126 `kamilya-vps-dev-browser.service`, `/opt/kamilya-vps-dev/dev-browser-nginx.conf` |
 | API, кабинет и worker | VM126, метка `com.kamilya.environment=dev-isolated`; сверить маршруты, активный Celery consumer и SHA |
 | PostgreSQL | `kamilya-vps-dev-pg`, сеть `kamilya-vps-dev-data`, база `kamilya_dev` |
 | Очереди | `kamilya-vps-dev-valkey`, DEV-очереди `ai`, `documents`, `maintenance`, `media` при включённом прокторинге |
 | Файлы | `STORAGE_BACKEND=local`; общий bind mount `/opt/kamilya-vps-dev/blob` у API и worker |
-| Медиа | `https://media-dev.kml.kz`, бакет `proctoring-dev`; CORS для `http://127.0.0.1:13159` |
+| Медиа | `https://media-dev.kml.kz`, бакет `proctoring-dev`; CORS для `https://dev.kml.kz` |
 
 Проверяйте наличие секретов и идентичность точки подключения без вывода
 значений. PostgreSQL и внутренние порты DEV доступны только внутри контура.
@@ -44,9 +45,15 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:13159:127.0.0.1:13159 kamilya-vm
    Ветку незаконченной разработки используйте как источник изменений.
 2. Соберите точный чистый коммит. Для Next.js на VPS задайте при сборке и
    запуске `KAMILYA_WEB_TARGET=vps-dev` и
-   `NEXT_PUBLIC_API_URL=http://127.0.0.1:13159/api`. Тот же Nginx отдаёт
-   кабинет и направляет `/api/` в DEV FastAPI. Для смены маршрута сохраните
-   предыдущую конфигурацию, проверьте новый конфиг через `nginx -t`.
+   `NEXT_PUBLIC_API_URL=https://dev.kml.kz/api`. Для HTTPS API задайте
+   `PUBLIC_URL=https://dev.kml.kz`, `AUTH_BROWSER_ORIGINS` и `CORS_ORIGINS`
+   только с этим origin, защищённый `AUTH_COOKIE_PROFILE=same_site` и
+   `AUTH_COOKIE_SECURE=true`. Используйте `APP_ENV=production` для строгих
+   настроек публичного входа и `DEPLOYMENT_ENVIRONMENT=vps-dev` для явной
+   идентификации роли контура. Для смены маршрута сохраните предыдущую
+   конфигурацию на входном VPS и VM126 и выполните `nginx -t`. Проверьте
+   настоящий HTTPS с валидацией имени, Secure cookie, CORS медиа и вход после
+   перезагрузки страницы.
 3. Если схема меняется, сохраните резервную копию только БД `kamilya_dev`.
    Восстановите её в отдельную временную базу на DEV PostgreSQL, примените
    ровно цепочку кандидата и проверьте ранее сохранённые назначения и
@@ -68,7 +75,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:13159:127.0.0.1:13159 kamilya-vm
    Восстановление БД из копии выбирайте отдельно, поскольку после снимка
    могли появиться данные.
 
-## Перенос от 8 декабря 2026 года
+## Первый перенос на VPS от 8 декабря 2026 года
 
 - Кабинет `0.11.197` собран из `7ba364bea`; API и worker `0.11.197` запущены
   из `2bf9ce06b`. У второго коммита нет изменений фронтенда.
@@ -84,6 +91,21 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:13159:127.0.0.1:13159 kamilya-vm
 - Для первой резервной копии и конфигурации использован каталог
   `/opt/kamilya-vps-dev/proctoring-197-20261208`. Непосредственная точка
   отката API и worker сохранена отдельно в `proctoring-197-r2-20261208`.
+
+## Постоянный HTTPS-вход от 8 декабря 2026 года
+
+- Кабинет `0.11.197` собран из `0b56f7edc`. HTTPS API `0.11.197` использует
+  принятый код `2bf9ce06b` и этот же worker. Схема `kamilya_dev` — `0202`.
+- Chrome по `dev.kml.kz` прошёл запись, решение о техсбое, пересдачу,
+  подтверждение, одну зачтённую попытку и скачивание сертификата. Сессия
+  сохранилась после перезагрузки. Временный доступ методиста снят.
+- Для отката только публичного адреса сначала верните на входном VPS
+  `/root/kamilya-dev-https.acme-before-activation-20261208.conf`, затем
+  при необходимости восстановите конфигурацию `dev-browser.before.conf`
+  из `/opt/kamilya-vps-dev/https-20261208` на VM126. Проверяйте каждую
+  замену `nginx -t` и HTTP-проверкой. Для временного входа через туннель
+  используйте сервисы предыдущего loopback-релиза. Данные и схема при
+  таком откате остаются общими для обоих DEV-входов.
 
 ## Исторический облачный стенд
 
