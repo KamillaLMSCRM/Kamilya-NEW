@@ -96,12 +96,10 @@ npx next build
 Значения находятся только в локальном `.env` и provider secrets. Не печатайте
 их в документацию, chat или CI output.
 
-## Production
+## Контуры запуска
 
-- Frontend: Vercel, `https://app.kml.kz`.
-- API: Render, `https://kamilya-lms-api.onrender.com`.
-- PostgreSQL/storage: Supabase.
-- Valkey and Celery worker: VPS.
+- DEV — [кабинет, API, worker и отдельный PostgreSQL на VPS](docs/runbooks/vps-dev.md).
+- Production — [нативный казахстанский контур](DEPLOY.md).
 
 Health endpoints не доказывают готовность release. Проверяйте CI, frontend
 commit, API commit, worker commit, Alembic revision и business smoke отдельно.

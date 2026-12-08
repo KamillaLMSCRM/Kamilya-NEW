@@ -177,7 +177,9 @@ negative test. Tenant write без установленного tenant context �
   в действующем защищённом контуре. Структурные и защитные инварианты протокола
   сохраняются в коде и не становятся произвольно ослабляемыми настройками.
 - На этой машине не использовать локальный Docker PostgreSQL для Kamilya DB,
-  migration или RLS-проверок. Использовать канонический Supabase DEV/test-контур.
+  migration или RLS-проверок. Рабочий [DEV на VPS](docs/runbooks/vps-dev.md)
+  использует отдельный PostgreSQL и синтетические данные. Старый
+  Supabase-контур не участвует в новых DEV-выпусках.
   Docker без базы допустим для build/runtime-hardening; CI service containers не
   затрагиваются.
 - Локальные API pytest на этой машине запускать только через

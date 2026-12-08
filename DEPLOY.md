@@ -4,7 +4,8 @@ This entrypoint describes the current KZ production contour. Exact release
 identity, open gates and accepted evidence live in
 [`docs/PRODUCTION_READINESS.md`](docs/PRODUCTION_READINESS.md); environment and
 access ownership live in
-[`docs/PROJECT-CONTEXT.md`](docs/PROJECT-CONTEXT.md).
+[`docs/PROJECT-CONTEXT.md`](docs/PROJECT-CONTEXT.md). For DEV use the
+[isolated VPS runbook](docs/runbooks/vps-dev.md).
 
 ## Current topology
 
@@ -21,8 +22,8 @@ access ownership live in
 
 The public proxy is ingress and SSH transport only. Do not build, install or run
 application services there. Vercel project `web` is a rollback artifact, not the
-current production frontend. Render/Supabase are dev/demo or explicitly chosen
-rollback contours and do not prove KZ production state.
+current production frontend. The historical Render/Supabase stand is retained separately. New DEV releases
+use VM126 and its isolated databases and storage.
 
 ## Required release boundary
 

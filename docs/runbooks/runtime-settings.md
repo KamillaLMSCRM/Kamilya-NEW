@@ -49,7 +49,13 @@ Do not use embedding names here: a different embedding space requires reindexing
 
 ## Qualification / release
 
-Use canonical Supabase DEV, never workstation Docker PostgreSQL:
+For new qualification use [VPS DEV](vps-dev.md) with a restored isolated
+copy of `kamilya_dev` and its ordinary runtime role. Verify update, audit,
+revert, reload, SQL guards and preservation of the shared DEV schema before
+release. Workstation Docker PostgreSQL stays out of this flow.
+
+The command below is historical and applies only to the previous Supabase
+stand when that stand is explicitly selected:
 
 ```powershell
 & 'C:\Kamilya New\Kamilya-NEW\.venv\Scripts\python.exe' scripts/ops/runtime_settings_dev_gate.py --env-file 'C:\Kamilya New\Kamilya-NEW\.env' --execute --evidence .release-evidence/runtime0182-isolated.json
@@ -58,6 +64,6 @@ Use canonical Supabase DEV, never workstation Docker PostgreSQL:
 This creates and drops only its own validated random schema, checks real
 non-BYPASS/RLS/update/audit/revert/reload/SQL guards, and verifies public schema
 neutrality. It does not migrate public DEV or prove full public row equivalence.
-Run the explicit canonical public-schema gate only after isolated/CI acceptance,
-then deploy exact approved SHA to existing DEV targets and perform live readback.
+For new changes follow the migration, deployment and live readback steps
+in the VPS DEV runbook.
 No new resource, plan, spend-limit or production changes are authorized here.

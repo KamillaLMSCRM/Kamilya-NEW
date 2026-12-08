@@ -1,3 +1,9 @@
+## Рабочий DEV — 2026-12-08
+
+Канонический маршрут новых DEV-выпусков описан в [runbook VPS DEV](runbooks/vps-dev.md).
+Прежние облачные записи в этом файле описывают результаты прошлых выпусков.
+Идентичность новой ветки сверяется с текущими API, кабинетом, worker и БД на VM126.
+
 ## Current - 2026-11-18: learner dialogue122 LOCAL; production121 unchanged
 
 result: Owner second learner-assistant package implemented locally from accepted
@@ -1693,20 +1699,20 @@ not current runtime evidence. No voice/LLM/STT or new paid resources enabled.
 | Monorepo | `KamillaLMSCRM/Kamilya-NEW`, branch `master` |
 | Production frontend | Native Next.js на CT137 `webkml` (текущее размещение: Proxmox node `pve3`); `https://app.kml.kz` через KZ proxy/WireGuard; exact release проверяется отдельно |
 | Public marketing landing | Native Next.js на CT137, service `kamilya-landing`, internal Nginx `10.77.77.3:8080`; `https://kml.kz` и `https://www.kml.kz` через KZ proxy; exact source SHA проверяется отдельно |
-| Dev frontend | Vercel project `kamilya-lms-dev`, branch `dev`, `https://kamilya-lms-dev.vercel.app` |
+| DEV кабинет и API | VM126, loopback `127.0.0.1:13159` через [SSH-туннель](runbooks/vps-dev.md) |
 | Production API | FastAPI на VM126; публичный вход `https://api.kml.kz/api` через KZ proxy/WireGuard |
 | Production PostgreSQL/pgvector | Native PostgreSQL 17 + pgvector на CT125, private-only path |
 | Production files | Общий файловый runtime API/worker на VM126; backup отдельно |
-| Dev/demo data | Supabase DEV/test PostgreSQL и Storage; не является production |
+| DEV данные и файлы | `kamilya-vps-dev-pg` / `kamilya_dev`, локальный том DEV API и worker; видео в Garage CT141 |
 | Broker/cache | Valkey на VM126, наружу не опубликован |
 | Background jobs | VM126 current runtime last independently read on 2026-11-24: three Celery workers (AI, documents, operations/notifications); candidate branch `fix/production-worker-replicas-20261124` proposes five consumers (AI ×2, documents ×2, operations/notifications ×1), with only operations running beat. Candidate topology is not deployed; verify exact live release after any rollout |
-| Dev background jobs | `kamilya-lms-dev-worker` на Render Free Web Service; Supabase DEV и изолированный Redis DB `1`, очереди `ai,documents,maintenance`, concurrency 1, cold start; DB pool `2+0`, API pool `3+1`, общий максимум 6 из 15 session-mode подключений |
+| DEV очереди | `kamilya-vps-dev-valkey` и отдельный worker на VM126; `ai`, `documents`, `maintenance`, `media` |
 | Email | Resend, домен `notify.kml.kz` |
 | Telegram | Kamilya bot/auth flow |
 | Document conversion | Ограниченный локальный сервис: MarkItDown для Office/PDF с текстом, Docling для сканов/OCR, LibreOffice для старого `.doc` |
 
-Supabase и Render используются только для разработки, интеграционных тестов,
-контролируемой демонстрации или явно выбранного rollback. Production frontend,
+Vercel DEV, Render DEV и Supabase DEV относятся к прежнему стенду.
+Для новых проверок и выпусков используется изолированный VPS DEV. Production frontend,
 API, worker, файловый runtime и PostgreSQL размещены в казахстанском контуре;
 каждый из них сохраняет собственный release/backup/readback gate.
 
@@ -1733,7 +1739,10 @@ private-audio storage/TTL и новые платные ресурсы не вк�
 [ASUS pilot V2](product/contract-modules/methodologist-workbench/contracts/ASUS_STT_PILOT_ADDENDUM_V2.md),
 [текущий план](plans/2026-10-01_ai-driven-methodologist.md).
 
-Render DEV API также работает на Free Web Service. Этот тариф не выполняет
+### Исторический путь миграций на Render DEV
+
+Этот раздел описывает прежний стенд. Рабочие DEV-миграции выполняются
+по [VPS runbook](runbooks/vps-dev.md). Render DEV API работает на Free Web Service. Этот тариф не выполняет
 `preDeployCommand`, поэтому schema-affecting DEV release до API/worker rollout
 обязан пройти явный public-schema gate:
 `<canonical-api-python> scripts/ops/dev_public_schema_gate.py --apply`.
@@ -1805,7 +1814,7 @@ truth. Полные gates — `docs/PRODUCTION_READINESS.md`; access/tariffs н�
 «через какой узел идёт запрос». Значения токенов, паролей, private keys и DB URL
 здесь не хранятся.
 
-### Vercel: DEV и rollback
+### Vercel: прежний DEV и rollback
 
 Vercel account/team: user `kamillalmscrm`, team
 `kamillalmscrms-projects` (`team_EknCOCWEL771BUDea5UFM2Ba`).
@@ -1813,7 +1822,7 @@ Vercel account/team: user `kamillalmscrm`, team
 | Назначение | Project | Git branch | Domain/alias | Состояние |
 |---|---|---|---|---|
 | Production rollback artifact | `web` (`prj_hJMzgp9QNFCwUMrsDEBZINpJJzBp`) | `master` | authoritative DNS не направляет `app.kml.kz` в Vercel | Сохранён для быстрого CNAME rollback; не является текущим runtime |
-| Dev frontend | `kamilya-lms-dev` (`prj_JN1xM4BMmhoHzDt6joPaCBXvOSLk`) | `dev` | `kamilya-lms-dev.vercel.app` | Render DEV API `https://kamilya-lms-api.onrender.com/api` |
+| Исторический DEV | `kamilya-lms-dev` (`prj_JN1xM4BMmhoHzDt6joPaCBXvOSLk`) | `dev` | `kamilya-lms-dev.vercel.app` | Render DEV API `https://kamilya-lms-api.onrender.com/api` |
 
 Канонический источник API-токена — корневой `.env`, имя `vercel_token`.
 
@@ -1855,23 +1864,27 @@ repository, branch, local/remote SHA, account, имя credential path и timesta
 
 ### Database verification
 
-Общий Kamilya dev/test PostgreSQL-контур — Supabase DEV. На этой рабочей станции
-не запускать PostgreSQL в Docker и не подменять им Supabase для integration,
-migration или RLS evidence. Использовать только approved Supabase DEV isolation
-и cleanup path; production CT125 остаётся отдельной release boundary. Локальный
+Общий Kamilya DEV использует отдельный PostgreSQL на VM126 по
+[runbook VPS DEV](runbooks/vps-dev.md). На рабочей станции PostgreSQL в Docker
+для integration, migration и RLS evidence по-прежнему запрещён. Контур CT125
+зарезервирован для production. Локальный
 Docker допускается для database-free image build/runtime probes. GitHub CI
 service containers остаются частью отдельного CI-контракта.
 `scripts/ci/critical_journey_gate.py` по умолчанию работает в профиле `local`:
 он выдаёт только database-free pytest selectors, а DB-проверки оставляет
-Supabase DEV application gate. Профиль `ci` разрешён только workflow, который
+серверной проверке в DEV VPS. Профиль `ci` разрешён только workflow, который
 явно поднимает disposable PostgreSQL service и устанавливает его отдельный
 CI-only признак; общий `db_session` останавливает workstation localhost URL до
 попытки подключения. Bare `pytest`/`pytest -q` не является workstation release
 gate: он обнаруживает DB integration suites. Локально использовать
-`critical_journey_gate.py`, а DB-проверки выполнять отдельным approved Supabase
-DEV application gate.
+`critical_journey_gate.py`, а DB-проверки выполнять на изолированной
+базе VPS DEV под штатной ролью и с сохранением исходной схемы.
 
-### Постоянный QA-стенд DEV
+### QA-учётные записи прежнего облачного стенда
+
+Для рабочего VPS DEV используйте его синтетическую организацию `kamilya-qa-vps`.
+Ниже описана историческая процедура для Supabase/Render, включая его отдельную
+пару аккаунтов и инструменты.
 
 Владелец согласовал 2026-09-30 один постоянный synthetic tenant
 `kamilya-dev-qa`. Его точные tenant/user/course/quiz/enrollment/attempt IDs
@@ -1974,14 +1987,11 @@ Production browser
   -> proxy/WireGuard -> VM126 FastAPI/workers/Valkey/file runtime
   -> private DB path -> CT125 PostgreSQL/pgvector
 
-Dev browser
-  -> kamilya-lms-dev.vercel.app
-  -> Vercel project kamilya-lms-dev / dev
-  -> https://kamilya-lms-api.onrender.com/api
-  -> Render DEV FastAPI
-  -> https://kamilya-lms-dev-worker.onrender.com/
-     wakes the free DEV-only Celery consumer for queues ai,documents,maintenance
-     -> isolated DEV Redis DB 1 -> Supabase DEV
+DEV browser -> SSH tunnel -> VM126 Nginx at 127.0.0.1:13159
+  -> Next.js cabinet and DEV FastAPI under /api/
+  -> kamilya-vps-dev-pg / kamilya_dev and DEV-local files
+  -> kamilya-vps-dev-valkey -> isolated Celery worker / media queue
+  -> signed video uploads to media-dev.kml.kz / Garage CT141
 
 KZ production management/ingress path
   -> public proxy VPS (TLS/Nginx + WireGuard hub 10.77.77.1)
