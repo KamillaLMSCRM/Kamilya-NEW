@@ -2,12 +2,14 @@ const DEV_VERCEL_PROJECT_URL = 'kamilya-lms-dev.vercel.app';
 const DEV_API_URL = 'https://kamilya-lms-api.onrender.com/api';
 const { buildSecurityHeaders } = require('./security-headers');
 
-const isDevCabinet = process.env.VERCEL_PROJECT_PRODUCTION_URL === DEV_VERCEL_PROJECT_URL;
+const isLegacyDevCabinet = process.env.VERCEL_PROJECT_PRODUCTION_URL === DEV_VERCEL_PROJECT_URL;
+const isVpsDevCabinet = process.env.KAMILYA_WEB_TARGET === 'vps-dev';
 const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL;
-const apiUrl =
-  isDevCabinet
-    ? DEV_API_URL
-    : configuredApiUrl;
+const vpsDevApiUrl = 'http://127.0.0.1:13159/api';
+if (isVpsDevCabinet && (isLegacyDevCabinet || configuredApiUrl !== vpsDevApiUrl)) {
+  throw new Error('VPS DEV requires the verified loopback API origin');
+}
+const apiUrl = isLegacyDevCabinet ? DEV_API_URL : configuredApiUrl;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -33,7 +35,7 @@ const nextConfig = {
           source: '/login/corporate',
           headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
         },
-      ...(isDevCabinet ? [
+      ...(isVpsDevCabinet || isLegacyDevCabinet ? [
         ...['/courses/quiz/:quizId', '/m/:ticket'].map((source) => ({
           source,
           headers: buildSecurityHeaders({ apiUrl, proctoringMedia: true, allowCamera: true }),
