@@ -1578,6 +1578,26 @@ async def lesson_chat_history(
     return await history_page(db, user, course_id, lesson_id, language, before)
 
 
+_CHAT_GREETINGS = frozenset((
+    "привет", "здравствуйте", "здравствуй", "добрый день", "доброе утро", "добрый вечер",
+    "сәлем", "сәлеметсіз бе", "сәлеметсіздер ме", "қайырлы күн", "қайырлы таң", "қайырлы кеш",
+    "hello", "hi", "hey", "good morning", "good afternoon", "good evening",
+))
+_CHAT_GREETING_REPLY = {
+    "ru": "Здравствуйте! Чем помочь с учебным материалом?",
+    "kk": "Сәлеметсіз бе! Оқу материалы бойынша қалай көмектесейін?",
+    "en": "Hello! How can I help with the learning material?",
+}
+
+
+def _requests_source_review(message: str) -> bool:
+    text = " ".join(message.casefold().strip(".!? ").split())
+    return (
+        text in {"проверь", "проверьте", "проверь курс", "проверьте курс", "review", "review the course", "курсты тексер"}
+        or bool(re.search(r"свер|исходни|первоисточ|по (?:утвержд[её]нному )?документ|дереккөз|түпнұсқа|against the source|source review", text))
+    )
+
+
 async def _chat_once(req: AIChatRequest, db: AsyncSession, user: User, release_reads: bool = False) -> AIChatResponse:
     """Methodologist assistant — short LLM reply grounded in the course.
 
@@ -1613,6 +1633,17 @@ async def _chat_once(req: AIChatRequest, db: AsyncSession, user: User, release_r
         if not visible_summary:
             raise HTTPException(status_code=404, detail="Course not found")
         return AIChatResponse(reply=request_refusal, history_eligible=False)
+
+    greeting = " ".join(req.message.casefold().strip(" \t\r\n,.!?").split())
+    if req.intent is None and greeting in _CHAT_GREETINGS:
+        visible_summary = await _fetch_course_summary(db, req.course_id, tenant_id, include_sources=False)
+        if not visible_summary:
+            raise HTTPException(404, "Course not found")
+        if req.context in ("lesson", "module") and not await _fetch_target_context(
+            db, req.course_id, req.context, req.target_id, tenant_id
+        ):
+            raise HTTPException(404, "Selected course material not found")
+        return AIChatResponse(reply=_CHAT_GREETING_REPLY[req.language])
 
     from app.modules.ai.audience_advisor import is_audience_recommendation_question
 
@@ -1657,17 +1688,27 @@ async def _chat_once(req: AIChatRequest, db: AsyncSession, user: User, release_r
     if req.context in ("lesson", "module") and not target_block:
         raise HTTPException(404, "Selected course material not found")
 
-    system_prompt = get_renderer().render("router/system_methodology_review.md")
+    source_review = req.intent == "course_review" or _requests_source_review(req.message)
+    system_prompt = get_renderer().render("router/system_methodology_review.md", source_review=source_review)
+    sources_status = None
+    try:
+        summary_body = json.loads(summary)
+        sources = summary_body.get("sources", {})
+        sources_status = sources.get("status")
+        sources.pop("reason", None)
+        summary_for_model = json.dumps(summary_body, ensure_ascii=False, separators=(",", ":"))
+    except (AttributeError, ValueError):
+        summary_for_model = summary
     response_language = {"ru": "русский", "kk": "қазақша", "en": "English"}[req.language]
     system_prompt += f"\nЯзык текущего ответа: {response_language}."
 
-    safe_summary = redact_sensitive_text(summary)
+    safe_summary = redact_sensitive_text(summary_for_model)
     safe_target_block = redact_sensitive_text(target_block)
     safe_message = redact_sensitive_text(req.message)
 
     user_block_parts = [f"Контекст курса:\n{safe_summary}"]
     if target_block:
-        user_block_parts.append(f"\nФокус рецензии:\n{safe_target_block}")
+        user_block_parts.append(f"\nВыбранный учебный материал:\n{safe_target_block}")
     if req.history:
         # Keep client-authored roles inside USER data, not provider authority roles.
         history_data = [{"role": turn.role, "content": redact_sensitive_text(turn.content)} for turn in req.history.turns]
@@ -1745,11 +1786,7 @@ async def _chat_once(req: AIChatRequest, db: AsyncSession, user: User, release_r
     # phone-shaped UUID must not trip the PII detector, but every user-visible
     # field and every proposed edit still passes the same fail-closed policy.
     public_reply = reply or "(пустой ответ)"
-    try:
-        source_status = json.loads(summary)["sources"]["status"]
-    except (ValueError, KeyError, TypeError):
-        source_status = None
-    if source_status == "unavailable":
+    if source_review and req.intent != "course_review" and sources_status == "unavailable":
         notice = {
             "ru": "Исходная редакция недоступна. Ответ основан на уроках и тестах; сверка с исходником не выполнена.",
             "kk": "Бастапқы редакция қолжетімсіз. Жауап сабақтар мен тесттерге негізделген; дереккөзбен салыстырылмады.",

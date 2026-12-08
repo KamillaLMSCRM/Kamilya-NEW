@@ -213,3 +213,42 @@ async def test_unavailable_focus_is_404_not_an_unfocused_review(monkeypatch, foc
             db=object(), user=Row(tenant_id=r.tenant, role='methodologist'))
     assert caught.value.status_code == 404
     provider.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_greeting_checks_scope_and_skips_inference_and_source_lookup(monkeypatch):
+    r = rows()
+    summary = AsyncMock(return_value="Course")
+    focus = AsyncMock(return_value="Selected lesson")
+    provider = AsyncMock(side_effect=AssertionError("Greetings must not call the model"))
+    monkeypatch.setattr(router, "_fetch_course_summary", summary)
+    monkeypatch.setattr(router, "_fetch_target_context", focus)
+    monkeypatch.setattr(router.ResilientLLMClient, "from_settings_async", provider)
+    request = AIChatRequest(course_id=r.course.id, context="lesson", target_id=r.lesson.id, message="Привет!")
+    user = Row(tenant_id=r.tenant, role="methodologist")
+    db = object()
+    reply = await router.chat(request, db=db, user=user)
+    assert reply.reply == "Здравствуйте! Чем помочь с учебным материалом?"
+    summary.assert_awaited_once_with(db, r.course.id, r.tenant, include_sources=False)
+    focus.assert_awaited_once_with(db, r.course.id, "lesson", r.lesson.id, r.tenant)
+    focus.return_value = ""
+    with pytest.raises(HTTPException) as error:
+        await router.chat(request, db=db, user=user)
+    assert error.value.status_code == 404
+    provider.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_ordinary_question_does_not_trigger_source_review_or_expose_reason(monkeypatch):
+    r = rows()
+    monkeypatch.setattr(router, "_fetch_course_summary", AsyncMock(return_value=json.dumps(
+        {"sources": {"status": "unavailable", "reason": "no_linked_sources", "documents": []}},
+    )))
+    invoke = AsyncMock(return_value=Row(content="Сверьте полномочия представителя."))
+    monkeypatch.setattr(router.ResilientLLMClient, "from_settings_async", AsyncMock(return_value=Row(ainvoke=invoke)))
+    request = AIChatRequest(course_id=r.course.id, message="Привет, что делать при обращении представителя?")
+    reply = await router.chat(request, db=object(), user=Row(tenant_id=r.tenant, role="methodologist"))
+    assert reply.reply == "Сверьте полномочия представителя."
+    messages = invoke.await_args.args[0]
+    assert "Редакторская проверка:" not in messages[0]["content"]
+    assert "no_linked_sources" not in messages[1]["content"]

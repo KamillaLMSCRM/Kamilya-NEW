@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => '/documents' }));
 vi.mock('@/store/authStore', () => ({ useAuthStore: () => state }));
-vi.mock('@/lib/auth', () => ({ getAccessToken: () => state.accessToken }));
+vi.mock('@/lib/auth', () => ({ getAccessToken: () => state.accessToken, getCurrentUser: () => state.user }));
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn() } }));
 vi.mock('@/components/layout/Sidebar', () => ({ default: () => null }));
 vi.mock('@/components/layout/TopBar', () => ({ default: () => null }));
@@ -42,6 +42,14 @@ describe('layout session validation during tenant preview', () => {
     render(<Layout>Test cabinet</Layout>);
     act(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); });
     expect(api.get).not.toHaveBeenCalledWith('/v1/users/me');
+  });
+
+  it('does not use a previous render to fetch a newly impersonated profile', () => {
+    render(<Layout>Test cabinet</Layout>);
+    state.accessToken = 'new-preview-token';
+    state.user.impersonated_by = 'platform-operator';
+    act(() => window.dispatchEvent(new Event('focus')));
+    expect(api.get).not.toHaveBeenCalled();
   });
 
   it('retains normal profile revalidation outside preview', () => {
