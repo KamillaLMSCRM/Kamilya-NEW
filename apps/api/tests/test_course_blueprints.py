@@ -121,3 +121,51 @@ def test_blueprint_routes_are_registered_before_release() -> None:
     assert "/api/v1/course-blueprints" in paths
     assert "/api/v1/course-blueprints/{blueprint_id}/instantiate" in paths
     assert "/api/v1/courses/{course_id}/blueprint-adaptation" in paths
+
+@pytest.mark.asyncio
+async def test_aml_example_is_blocked_at_the_lesson():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from uuid import uuid4
+
+    from app.modules.courses.blueprint_service import BlueprintContentConflictError, check_aml_source
+
+    lesson = SimpleNamespace(id=uuid4(), title="Операция", content="**№ 4 ІБҚ, тиісінше тексеру бөлімі.**")
+    course = SimpleNamespace(id=uuid4(), tenant_id=uuid4(), source_analysis={
+        "blueprint": {"id": "kz-aml-microfinance", "version": "2026.1", "locale": "kk"},
+    })
+    db = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(all=lambda: [lesson])))
+    with pytest.raises(BlueprintContentConflictError) as error:
+        await check_aml_source(db, course, approving=False)
+    assert error.value.lesson_id == lesson.id
+
+
+@pytest.mark.asyncio
+async def test_aml_pin_is_saved_on_approval_and_must_still_be_current_on_publish(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from uuid import uuid4
+
+    from app.modules.courses.blueprint_service import BlueprintContentConflictError, check_aml_source
+    from app.modules.source_editorial_review import service
+    from app.modules.source_editorial_review.domain import SOURCE_PINS
+
+    document = SimpleNamespace(id=uuid4(), source_family_id=uuid4(), version=1)
+    course = SimpleNamespace(id=uuid4(), tenant_id=uuid4(), source_analysis={
+        "blueprint": {"id": "kz-aml-microfinance", "version": "2026.1", "locale": "ru"},
+        "adaptation": {"source_document_ids": [str(document.id)], "internal_rules_section": "Раздел 12"},
+    })
+    db = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(all=lambda: [])), scalar=AsyncMock(return_value=None))
+    pins = [{"document_id": str(document.id), "approval_id": str(uuid4())}]
+    pin_reviews = AsyncMock(return_value=pins)
+    resolve = AsyncMock(return_value={str(document.id): SimpleNamespace(working_text="Раздел 12. Проверка представителя.")})
+    monkeypatch.setattr(service, "owned_document", AsyncMock(return_value=document))
+    monkeypatch.setattr(service, "pin_reviews", pin_reviews)
+    monkeypatch.setattr(service, "resolve_pins", resolve)
+    await check_aml_source(db, course, approving=True)
+    assert course.source_analysis[SOURCE_PINS] == pins
+    await check_aml_source(db, course, approving=False)
+    resolve.assert_awaited_once()
+    pin_reviews.return_value = [{**pins[0], "approval_id": str(uuid4())}]
+    with pytest.raises(BlueprintContentConflictError, match="повторно одобрите"):
+        await check_aml_source(db, course, approving=False)

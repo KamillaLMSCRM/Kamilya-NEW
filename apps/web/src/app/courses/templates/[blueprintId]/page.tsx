@@ -58,6 +58,7 @@ interface AdaptationSnapshot {
   locale: BlueprintLocale;
   answers: Record<string, string>;
   source_document_ids: string[];
+  internal_rules_section?: string;
 }
 
 interface InstantiationResponse {
@@ -81,6 +82,7 @@ function BlueprintPageContent() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
   const [title, setTitle] = useState('');
+  const [internalRulesSection, setInternalRulesSection] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -91,9 +93,6 @@ function BlueprintPageContent() {
     setLoading(true);
     setLoadError('');
     try {
-      const blueprintResponse = await api.get<CourseBlueprint>(
-        `/v1/course-blueprints/${encodeURIComponent(blueprintId)}?locale=${requestedLocale}`,
-      );
       const [documentsResult, adaptationResult, courseResult] = await Promise.allSettled([
         api.get<DocumentCatalogResponse>('/v1/documents/catalog?limit=100&lifecycle_status=active'),
         courseId
@@ -101,6 +100,11 @@ function BlueprintPageContent() {
           : Promise.resolve(null),
         courseId ? api.get<{ title: string }>(`/v1/courses/${courseId}`) : Promise.resolve(null),
       ]);
+
+      const adaptation = adaptationResult.status === 'fulfilled' ? adaptationResult.value?.data : undefined;
+      const blueprintResponse = await api.get<CourseBlueprint>(
+        `/v1/course-blueprints/${encodeURIComponent(blueprintId)}?locale=${adaptation?.locale ?? requestedLocale}`,
+      );
 
       setBlueprint(blueprintResponse.data);
       setTitle(
@@ -111,15 +115,17 @@ function BlueprintPageContent() {
       if (documentsResult.status === 'fulfilled') {
         setDocuments(documentsResult.value.data.items.filter(isDocumentSelectable));
       }
-      if (adaptationResult.status === 'fulfilled' && adaptationResult.value) {
-        const restoredAnswers = adaptationResult.value.data.answers || {};
+      if (adaptation) {
+        const restoredAnswers = adaptation.answers || {};
         setAnswers(restoredAnswers);
         setCurrentStep(adaptationResumeStep(blueprintResponse.data.checklist, restoredAnswers));
-        setSelectedDocumentIds(adaptationResult.value.data.source_document_ids || []);
+        setSelectedDocumentIds(adaptation.source_document_ids || []);
+        setInternalRulesSection(adaptation.internal_rules_section || '');
       } else {
         setAnswers({});
         setCurrentStep(0);
         setSelectedDocumentIds([]);
+        setInternalRulesSection('');
       }
     } catch (error) {
       console.error('Course blueprint load failed', error);
@@ -149,6 +155,15 @@ function BlueprintPageContent() {
   const adaptationSteps = useMemo(() => buildAdaptationSteps(blueprint?.checklist || []), [blueprint]);
   const activeStep = adaptationSteps[currentStep] || adaptationSteps[0];
   const isFinanceBlueprint = blueprint?.id === 'kz-finance-information-security';
+  const isAmlBlueprint = blueprint?.id === 'kz-aml-microfinance';
+  const amlSourceCopy = {
+    ru: ['Внутренние правила контроля', 'До одобрения курса приложите одну согласованную редакцию ПВК.',
+      'Раздел или пункт ПВК как в документе', 'Опубликованные курсы ПОД/ФТ без подтверждённого источника'],
+    kk: ['Ішкі бақылау қағидалары', 'Курсты бекітпес бұрын ІБҚ-ның бір келісілген редакциясын тіркеңіз.',
+      'Құжаттағы ІБҚ бөлімі немесе тармағы', 'Дереккөзі расталмаған жарияланған КЖ/ТҚ курстары'],
+    en: ['Internal control rules', 'Attach one approved edition of the rules before approving the course.',
+      'Section or clause as written in the rules', 'Published AML courses without a confirmed source'],
+  }[lang];
   const activeItems = blueprint?.checklist.filter((item) => activeStep?.itemIds.includes(item.id)) || [];
 
   const firstMissingId = (stepIndex: number) => {
@@ -177,7 +192,7 @@ function BlueprintPageContent() {
     setSelectedDocumentIds((current) => (
       current.includes(documentId)
         ? current.filter((id) => id !== documentId)
-        : [...current, documentId]
+        : isAmlBlueprint ? [documentId] : [...current, documentId]
     ));
   };
 
@@ -197,6 +212,7 @@ function BlueprintPageContent() {
       title: title.trim() || blueprint.title,
       answers,
       source_document_ids: selectedDocumentIds,
+      ...(isAmlBlueprint ? { internal_rules_section: internalRulesSection.trim() } : {}),
     };
     try {
       const response = courseId
@@ -387,13 +403,24 @@ function BlueprintPageContent() {
 
       {currentStep === adaptationSteps.length - 1 && (
         <section className="rounded-2xl border border-dashed bg-muted/20 p-5 sm:p-6">
-          <h2 className="text-lg font-bold">{t('courses.blueprint.documentsOptional')}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t('courses.blueprint.documentsOptionalHint')}</p>
+          <h2 className="text-lg font-bold">{isAmlBlueprint ? amlSourceCopy[0] : t('courses.blueprint.documentsOptional')}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{isAmlBlueprint ? amlSourceCopy[1] : t('courses.blueprint.documentsOptionalHint')}</p>
+          {isAmlBlueprint && (
+            <div className="mt-4 space-y-2">
+              <label htmlFor="aml-source-section" className="text-sm font-medium">{amlSourceCopy[2]}</label>
+              <Input id="aml-source-section" value={internalRulesSection} maxLength={255}
+                onChange={(event) => setInternalRulesSection(event.target.value)} />
+              <Link className="inline-block text-sm text-primary underline" href="/courses?status=aml_source_review">
+                {amlSourceCopy[3]}
+              </Link>
+            </div>
+          )}
           {documents.length ? (
             <div className="mt-4 grid gap-3 md:grid-cols-2">
               {documents.map((document) => (
                 <label key={document.id} className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-3 hover:border-primary/50">
-                  <input type="checkbox" className="mt-1" checked={selectedDocumentIds.includes(document.id)} onChange={() => toggleDocument(document.id)} />
+                  <input type={isAmlBlueprint ? 'radio' : 'checkbox'} name={isAmlBlueprint ? 'aml-source-document' : undefined}
+                    className="mt-1" checked={selectedDocumentIds.includes(document.id)} onChange={() => toggleDocument(document.id)} />
                   <span className="min-w-0"><span className="block truncate text-sm font-medium">{document.title}</span><span className="block truncate text-xs text-muted-foreground">{document.filename} · v{document.version}</span></span>
                 </label>
               ))}

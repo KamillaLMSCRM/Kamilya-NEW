@@ -61,6 +61,9 @@ api.interceptors.request.use((config) => {
     if (!explicitAuthorization && config.headers) delete config.headers.Authorization;
     return config;
   }
+  if (config.method === 'get' && config.url === '/v1/users/me' && getCurrentUser()?.impersonated_by) {
+    throw new CanceledError('Profile request skipped during tenant preview');
+  }
   const token = getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

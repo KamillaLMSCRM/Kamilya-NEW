@@ -162,7 +162,19 @@ async def list_courses(
             query = query.where(Enrollment.id == assignment_enrollment_id)
     elif user.role not in AUTHORING_ROLES:
         raise HTTPException(status_code=403, detail="Course authoring role required")
-    if status:
+    if status == "aml_source_review" and user.role in AUTHORING_ROLES:
+        from app.modules.courses.blueprint_catalog import AML_MICROFINANCE_BLUEPRINT_ID
+        from app.modules.source_editorial_review.domain import SOURCE_PINS
+
+        query = query.where(
+            Course.status == "published",
+            Course.source_analysis["blueprint"]["id"].astext == AML_MICROFINANCE_BLUEPRINT_ID,
+            or_(
+                Course.source_analysis[SOURCE_PINS].astext.is_(None),
+                Course.source_analysis[SOURCE_PINS].astext == "[]",
+            ),
+        )
+    elif status:
         query = query.where(Course.status == status)
     elif user.role in AUTHORING_ROLES:
         query = query.where(Course.status != "archived")
@@ -531,10 +543,13 @@ async def review_course(
         from app.modules.courses.blueprint_service import (
             BlueprintContentConflictError,
             assert_blueprint_ready_for_approval,
+            check_aml_source,
         )
 
         try:
             assert_blueprint_ready_for_approval(course)
+            if course.status == "draft":
+                await check_aml_source(db, course, approving=True)
         except BlueprintContentConflictError as error:
             blueprint_marker = (course.source_analysis or {}).get("blueprint") or {}
             blueprint_id = str(blueprint_marker.get("id") or "")
@@ -543,6 +558,7 @@ async def review_course(
                 detail={
                     "code": "blueprint_adaptation_incomplete",
                     "message": error.message,
+                    "lesson_id": str(error.lesson_id) if error.lesson_id else None,
                     "adaptation_url": f"/courses/templates/{blueprint_id}?course_id={course.id}",
                 },
             ) from error
@@ -1112,10 +1128,12 @@ async def publish_course(
         from app.modules.courses.blueprint_service import (
             BlueprintContentConflictError,
             assert_blueprint_ready_for_approval,
+            check_aml_source,
         )
 
         try:
             assert_blueprint_ready_for_approval(course)
+            await check_aml_source(db, course, approving=False)
         except BlueprintContentConflictError as error:
             blueprint_id = str(blueprint_marker.get("id") or "")
             raise HTTPException(
@@ -1123,6 +1141,7 @@ async def publish_course(
                 detail={
                     "code": "blueprint_adaptation_incomplete",
                     "message": error.message,
+                    "lesson_id": str(error.lesson_id) if error.lesson_id else None,
                     "adaptation_url": f"/courses/templates/{blueprint_id}?course_id={course.id}",
                 },
             ) from error

@@ -52,6 +52,8 @@ class BlueprintInstantiationRequest(BaseModel):
     answers: dict[str, str] = Field(default_factory=dict)
     source_document_ids: list[UUID] = Field(default_factory=list, max_length=20)
 
+    internal_rules_section: str = Field(default="", max_length=255)
+
     @field_validator("answers")
     @classmethod
     def validate_answers(cls, value: dict[str, str]) -> dict[str, str]:
@@ -105,6 +107,7 @@ class BlueprintAdaptationSnapshot(BaseModel):
     readiness_percent: int
     answers: dict[str, str]
     source_document_ids: list[UUID]
+    internal_rules_section: str = ""
     completed_checklist_items: list[str]
     missing_checklist_items: list[str]
 

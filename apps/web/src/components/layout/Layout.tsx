@@ -14,7 +14,7 @@ import { DemoLimitProvider } from '@/components/demo/DemoLimitProvider';
 import { DemoBanner } from '@/components/demo/DemoBanner';
 import { getAuthRedirect } from '@/lib/rolePolicy';
 import { getSessionExpiryMs, startSessionDeadlineGuard } from '@/lib/sessionDeadline';
-import { getAccessToken } from '@/lib/auth';
+import { getAccessToken, getCurrentUser } from '@/lib/auth';
 import { isFocusedLearnerRoute } from '@/features/learner-workspace/copy';
 
 const SidebarContext = createContext({ collapsed: false });
@@ -64,7 +64,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     const revalidate = async () => {
       // A preview actor is not a persisted tenant user. Its profile is
       // intentionally forbidden; absolute expiry and API 401 checks still apply.
-      if (user?.impersonated_by) return;
+      if (getAccessToken() !== accessToken || getCurrentUser()?.impersonated_by) return;
       try {
         await api.get('/v1/users/me');
       } catch {

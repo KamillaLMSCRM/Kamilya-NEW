@@ -169,6 +169,7 @@ export default function CourseEditPage() {
   const [creationError, setCreationError] = useState<{ target: string; message: string } | null>(null);
   const [savingLesson, setSavingLesson] = useState(false);
   const [releaseAction, setReleaseAction] = useState<'approve' | 'publish' | null>(null);
+  const [blockedRelease, setBlockedRelease] = useState<{ courseId: string; message: string; lessonId?: string } | null>(null);
   const [origin, setOrigin] = useState<CourseJourney>({});
   const { programGenerationJob, generationJob } = origin;
   const [practiceDirty, setPracticeDirty] = useState(false);
@@ -754,6 +755,12 @@ export default function CourseEditPage() {
     });
     if (!response.ok) {
       const payload = await response.json().catch(() => null);
+      const details = payload?.details ?? payload?.detail;
+      if (details?.code === 'blueprint_adaptation_incomplete' && typeof details.message === 'string') {
+        throw Object.assign(new Error(details.message), {
+          blueprintBlock: { courseId, message: details.message, lessonId: details.lesson_id },
+        });
+      }
       throw new Error(
         coursePublicationError(payload, t)
         || payload?.message
@@ -770,6 +777,7 @@ export default function CourseEditPage() {
     const isCurrent = beginAction('release');
     if (!isCurrent()) return;
     setReleaseAction('approve');
+    setBlockedRelease(null);
     try {
       const updated = await releaseRequest('review', { review_status: 'approved' });
       if (!isCurrent()) return;
@@ -777,7 +785,11 @@ export default function CourseEditPage() {
       toast.success(t('authenticatedUi.editor.courseApproved'), { description: t('authenticatedUi.editor.courseApprovedHint') });
     } catch (error) {
       if (isCurrent()) {
-        toast.error(t('authenticatedUi.editor.approveFailed'), { description: (error as Error).message });
+        if (error instanceof Error && 'blueprintBlock' in error) {
+          setBlockedRelease(error.blueprintBlock as NonNullable<typeof blockedRelease>);
+        } else {
+          toast.error(t('authenticatedUi.editor.approveFailed'), { description: (error as Error).message });
+        }
         refreshReleaseChecks();
       }
     } finally {
@@ -789,6 +801,7 @@ export default function CourseEditPage() {
     const isCurrent = beginAction('release');
     if (!isCurrent() || workspaceDirty) return;
     setReleaseAction('publish');
+    setBlockedRelease(null);
     try {
       const updated = await releaseRequest('publish');
       if (!isCurrent()) return;
@@ -801,7 +814,11 @@ export default function CourseEditPage() {
       );
     } catch (error) {
       if (isCurrent()) {
-        toast.error(t('authenticatedUi.editor.publishFailed'), { description: (error as Error).message });
+        if (error instanceof Error && 'blueprintBlock' in error) {
+          setBlockedRelease(error.blueprintBlock as NonNullable<typeof blockedRelease>);
+        } else {
+          toast.error(t('authenticatedUi.editor.publishFailed'), { description: (error as Error).message });
+        }
         refreshReleaseChecks();
       }
     } finally {
@@ -812,6 +829,10 @@ export default function CourseEditPage() {
   if (loading || dataScopeRef.current !== workspaceScope) return <WorkspacePage id="course-editor"><div role="status" className="rounded-2xl border border-border bg-card p-6">{t('common.loading')}</div></WorkspacePage>;
   if (!course) return <WorkspacePage id="course-editor"><div role="alert" className="space-y-3 rounded-2xl border border-border bg-card p-6"><p>{copy.loadFailed}</p><Button onClick={() => void fetchData()}>{copy.retry}</Button></div></WorkspacePage>;
 
+  const blueprintId = course.source_analysis?.blueprint?.id;
+  const adaptationHref = typeof blueprintId === 'string'
+    ? `/courses/templates/${encodeURIComponent(blueprintId)}?course_id=${encodeURIComponent(courseId)}`
+    : null;
   const hasBlueprintMarker = Boolean(course.source_analysis?.blueprint && Object.keys(course.source_analysis.blueprint).length > 0);
   const approvedSources = sourceReviewPins(course.source_analysis?.source_editorial_snapshots);
   const missingAssets = course.source_analysis?.unplaced_source_assets;
@@ -919,6 +940,24 @@ export default function CourseEditPage() {
         </div>
       } />
       {loadError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 p-4 text-sm"><p>{copy.loadFailed}</p><Button variant="outline" size="sm" onClick={() => void fetchData()}>{copy.retry}</Button></div>}
+      {blockedRelease?.courseId === courseId && (
+        <div role="alert" className="space-y-2 rounded-md border border-destructive/40 p-4 text-sm">
+          <p>{blockedRelease.message}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            {blockedRelease.lessonId && (
+              <Button type="button" variant="outline" size="sm" onClick={() => void handleSelectLesson(blockedRelease.lessonId!)}>
+                {{ ru: 'Открыть урок', kk: 'Сабақты ашу', en: 'Open lesson' }[lang]}
+              </Button>
+            )}
+            {adaptationHref && (
+              <Link href={adaptationHref} onClick={(event) => void handleGuardedLink(event, adaptationHref)}
+                className="font-medium text-primary underline">
+                {{ ru: 'Открыть настройки шаблона', kk: 'Үлгі баптауларын ашу', en: 'Open template settings' }[lang]}
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
       {workspaceDirty && <p role="status" className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">{copy.unsaved}</p>}
       {!published && !course.ai_generated && course.source_analysis?.source_actuality && <RevisionPublicationImpact courseId={course.id} />}
       {course.ai_generated && !published && <section id="course-release" aria-labelledby="course-release-heading"

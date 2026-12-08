@@ -61,7 +61,7 @@ type CourseResult = {
   error?: string;
 };
 
-const COURSE_STATUS_FILTERS = new Set(['draft', 'published']);
+const COURSE_STATUS_FILTERS = new Set(['draft', 'published', 'aml_source_review']);
 
 function readCourseStatusFilter(value: string | null): string {
   return value && COURSE_STATUS_FILTERS.has(value) ? value : '';
@@ -476,6 +476,11 @@ function CourseCatalog({ canManage }: { canManage: boolean }) {
               <option value="">{t('common.all')}</option>
               <option value="draft">{t('courses.draft')}</option>
               <option value="published">{t('courses.published')}</option>
+              {(statusFilter === 'aml_source_review' || courses.some(course => course.source_analysis?.blueprint?.id === 'kz-aml-microfinance')) && (
+                <option value="aml_source_review">
+                  {{ ru: 'ПОД/ФТ без подтверждённого источника', kk: 'Дереккөзі расталмаған КЖ/ТҚ', en: 'AML without a confirmed source' }[lang]}
+                </option>
+              )}
             </select>
           </div>
           {hasFilters && <Button variant="ghost" className="min-h-11" onClick={() => { setSearch(''); setStatusFilter(''); replaceFilterQuery('', ''); }}>{copy.resetFilters}</Button>}
