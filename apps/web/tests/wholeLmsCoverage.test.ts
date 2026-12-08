@@ -84,6 +84,7 @@ const coverage: Record<string, Entry> = {
   'assignments': { status: 'alias', owner: 'features/course-assignments/CourseAssignmentsPage.tsx' },
   'ai/generate': { status: 'redesigned' },
   'ai/jobs': { status: 'redesigned' },
+  'ai/jobs/[jobId]/materials': { status: 'redesigned' },
   'admin/super': { status: 'deferred' },
   'admin/super/operations': { status: 'deferred' },
   'admin/super/tenants': { status: 'deferred' },

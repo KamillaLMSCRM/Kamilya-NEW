@@ -1064,7 +1064,7 @@
 
 # Error and Recurrence Prevention Log
 
-Current as of: 2026-12-04.
+Current as of: 2026-12-08.
 ## UX-DESIGN-001 - Workflow acceptance was mistaken for delivery of the requested production design
 
 - Date:2026-11-02; local visual follow-up, no deployment.
@@ -10109,7 +10109,7 @@ remain separate. Preserve the earlier false-positive run and original frames.
 ## AI-CHAT-009 - Lesson chat selected durable storage in superadmin view-as mode
 
 - Date: 2026-12-08. Production `0.11.193`, synthetic finance tenant.
-- Evidence: `GET /api/v1/ai/chat/lesson-history` returned 200 at 05:27:25 UTC.
+- Symptom: `GET /api/v1/ai/chat/lesson-history` returned 200 at 05:27:25 UTC.
   The `POST /api/v1/ai/chat` at 05:27:29 UTC returned 503 in 25 ms. The database
   logged an RLS refusal on `ai_lesson_dialogue_exchanges` at the same timestamp.
   No exchange was reserved for the synthetic tenant in that interval.
@@ -10118,8 +10118,9 @@ remain separate. Preserve the earlier false-positive run and original frames.
 - Fix: the panel uses the existing session-local chat in view-as mode. The
   server explicitly rejects durable history and reservations in that mode
   before database access. RLS and direct methodologist history retain their scope.
-- Regression: both new boundary tests fail on the previous source. The fixed
+- Verification: both new boundary tests fail on the previous source. The fixed
   source passes 21 API dialogue tests and 79 frontend chat/correction tests.
+- Prevention: cover the superadmin view-as and direct methodologist roles when changing lesson chat history.
 
 ## AI-CHAT-008 - Multi-source evidence slots were consumed by headings and one source
 
