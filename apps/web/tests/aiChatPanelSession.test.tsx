@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ token: 'test-token', lang: 'en', user: { user_id: 'user-1', tenant_id: 'tenant-1', role: 'methodologist' } }));
+const state = vi.hoisted(() => ({ token: 'test-token', lang: 'en', user: { user_id: 'user-1', tenant_id: 'tenant-1', role: 'methodologist', impersonated_by: undefined as string | undefined } }));
 const translate = (key: string) => ({
   'aiAssistant.chatPlaceholder': 'Ask AI', 'aiGeneration.chat.send': 'Send',
   'aiAssistant.intro': 'Ask about this course', 'aiAssistant.applyLesson': 'Apply',
@@ -35,9 +35,23 @@ async function send(text = 'Explain this lesson') {
 describe('AI chat context lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks(); state.token = 'test-token'; state.lang = 'en';
-    state.user = { user_id: 'user-1', tenant_id: 'tenant-1', role: 'methodologist' };
+    state.user = { user_id: 'user-1', tenant_id: 'tenant-1', role: 'methodologist', impersonated_by: undefined };
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('lets an impersonating admin use the lesson assistant without durable history', async () => {
+    state.user.impersonated_by = 'superadmin-1';
+    const fetchMock = vi.fn().mockResolvedValue(response({ reply: 'Check the example in this lesson' }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AIChatPanel open onClose={vi.fn()} courseId="course-1" focusLessonId="lesson-1" />);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    await send();
+    await screen.findByText('Check the example in this lesson');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ context: 'lesson', target_id: 'lesson-1' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty('durable_request_id');
+  });
 
   it('starts the explicit verified course review without a lesson mutation or automatic request', async () => {
     const fetchMock = vi.fn().mockResolvedValue(response({ reply: 'Review complete; no edits' }));

@@ -49,6 +49,18 @@ def test_fingerprint_covers_semantic_payload_not_key():
     assert owner.fingerprint(request()) == owner.fingerprint(request(durable_request_id=ACTOR))
 
 
+@pytest.mark.asyncio
+async def test_persistent_dialogue_rejects_impersonation_before_db():
+    db = AsyncMock()
+    user = SimpleNamespace(id=ACTOR, tenant_id=TENANT, role='methodologist', is_impersonating=True)
+    with pytest.raises(HTTPException) as error:
+        await owner.authorize_lesson(db, user, COURSE, LESSON)
+    assert error.value.status_code == 403
+    assert error.value.detail == {'code': 'lesson_dialogue_requires_direct_session'}
+    db.execute.assert_not_awaited()
+    db.scalar.assert_not_awaited()
+
+
 class FakeDB:
     def __init__(self, existing=None, rows=()):
         self.existing = existing
