@@ -64,7 +64,7 @@ async def test_complete_editor_context_keeps_long_text_and_quiz_keys_tenant_owne
     with patch("app.modules.ai.router.ResilientLLMClient.from_settings_async",
                new=AsyncMock(return_value=SimpleNamespace(ainvoke=invoke))):
         response = await client.post("/api/v1/ai/chat", headers=auth_headers(actor),
-            json={"course_id": str(course.id), "message": "Проверь уроки и вопросы"})
+            json={"course_id": str(course.id), "message": "Сверь уроки и вопросы с исходником"})
     assert response.status_code == 200, response.text
     prompt = invoke.await_args.args[0][1]["content"]
     assert all(value in prompt for value in ("OWN_LONG_TEXT_TAIL", "OWN_QUESTION", "OWN_EXPLANATION", "OWN_AUTHORED_KEY"))
