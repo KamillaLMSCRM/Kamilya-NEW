@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { sourceReviewHref } from '@/features/source-editorial-review/contract';
 import { sourceReviewCopy } from '@/features/source-editorial-review/copy';
 import { useRouter } from 'next/navigation';
+import { withWorkspaceReturn } from '@/lib/workspaceReturn';
 import {
   AlertCircle,
   ArrowRight,
@@ -147,11 +148,27 @@ function ScopedDocumentsPage() {
     url.searchParams.delete('document_id');
     window.history.replaceState(window.history.state, '', url);
   };
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => readDocumentFilter('q') ?? '');
   const debouncedSearch = useDebounce(search, 250);
-  const [categoryFilter, setCategoryFilter] = useState<'all' | DocumentCategory>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | DocumentIndexStatus>('all');
-  const [lifecycleFilter, setLifecycleFilter] = useState<DocumentLifecycleStatus>('active');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | DocumentCategory>(() => {
+    const value = readDocumentFilter('category');
+    return value === 'general' || value === 'job_instruction' ? value : 'all';
+  });
+  const [statusFilter, setStatusFilter] = useState<'all' | DocumentIndexStatus>(() => {
+    const value = readDocumentFilter('status');
+    return value === 'ready' || value === 'partial' || value === 'processing' || value === 'failed' ? value : 'all';
+  });
+  const [lifecycleFilter, setLifecycleFilter] = useState<DocumentLifecycleStatus>(() => {
+    const value = readDocumentFilter('lifecycle');
+    return value === 'deletion_pending' || value === 'delete_failed' ? value : 'active';
+  });
+  const catalogFilters = new URLSearchParams();
+  if (documentId) catalogFilters.set('document_id', documentId);
+  if (search.trim()) catalogFilters.set('q', search.trim());
+  if (categoryFilter !== 'all') catalogFilters.set('category', categoryFilter);
+  if (statusFilter !== 'all') catalogFilters.set('status', statusFilter);
+  if (lifecycleFilter !== 'active') catalogFilters.set('lifecycle', lifecycleFilter);
+  const catalogReturn = catalogFilters.size ? `/documents?${catalogFilters}` : null;
   const hasCatalogFilters = Boolean(documentId || search.trim()) || categoryFilter !== 'all' || statusFilter !== 'all';
   const emptyTitle = hasCatalogFilters ? t('documents.noMatches')
     : lifecycleFilter === 'delete_failed' ? t('documents.noAttention')
@@ -760,6 +777,7 @@ function ScopedDocumentsPage() {
           </div>
           {documents.map((document) => (
             <DocumentRow
+              catalogReturn={catalogReturn}
               key={document.id}
               document={document}
               deleting={deletingId === document.id}
@@ -1033,6 +1051,7 @@ function ScopedDocumentsPage() {
 
 function DocumentRow({
   document,
+  catalogReturn,
   deleting,
   reindexing,
   downloading,
@@ -1046,6 +1065,7 @@ function DocumentRow({
   t,
 }: {
   document: DocumentCatalogItem;
+  catalogReturn: string | null;
   deleting: boolean;
   reindexing: boolean;
   downloading: boolean;
@@ -1116,7 +1136,7 @@ function DocumentRow({
         </button>
         {isActive && (
           <>
-            <Link href={sourceReviewHref(document.id)} className="inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+            <Link href={withWorkspaceReturn(sourceReviewHref(document.id), catalogReturn)} className="inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-medium text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
               {sourceReviewCopy(lang).short}
             </Link>
             {document.index.error_code !== 'source_blob_missing' && (
@@ -1230,6 +1250,11 @@ function StatusBadge({ document, t }: { document: DocumentCatalogItem; t: (key: 
       {config[1]}
     </span>
   );
+}
+
+function readDocumentFilter(name: string): string | null {
+  if (typeof window === 'undefined') return null;
+  return new URLSearchParams(window.location.search).get(name);
 }
 
 function formatSize(bytes: number) {

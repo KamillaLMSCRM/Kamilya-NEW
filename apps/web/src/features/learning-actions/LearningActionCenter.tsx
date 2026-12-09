@@ -26,6 +26,7 @@ type Target =
   | { kind: 'question'; item: WeakQuestionItem };
 
 export function LearningActionCenter({
+  journalReturnTo,
   courseId,
   userId,
   enrollmentId,
@@ -55,6 +56,7 @@ export function LearningActionCenter({
   employeeCardHref?: (userId: string, enrollmentId: string) => string;
   onEmployeeCardOpen?: MouseEventHandler<HTMLAnchorElement>;
   actionRevision?: number;
+  journalReturnTo?: '/dashboard' | null;
 }) {
   const user = useAuthStore((state) => state.user);
   const router = useRouter();
@@ -251,7 +253,7 @@ export function LearningActionCenter({
                 {employeeCardHref ? m.employeeCard : m.journal}
               </Link>
               <Link className="inline-flex min-h-11 items-center text-primary hover:underline"
-                href={buildActionAssignmentHref(item.course_id, item.enrollment_id)}>
+                href={buildActionAssignmentHref(item.course_id, item.enrollment_id, journalReturnTo)}>
                 {m.assignmentOperations}
               </Link>
             </div>
@@ -279,7 +281,7 @@ export function LearningActionCenter({
               <p className="font-medium">{m[action.action_type]}</p>
               <p className="text-sm text-muted-foreground">{m[action.issue_type]}</p>
               {action.comment && <p className="text-sm">{action.comment}</p>}
-              {action.target_type === 'enrollment' && action.enrollment_id && (action.action_type === 'reminder' || action.action_type === 'reassignment') && <Link className="mt-2 inline-flex text-xs text-primary hover:underline" href={buildActionAssignmentHref(action.course_id, action.enrollment_id)}>{m.assignmentOperations}</Link>}
+              {action.target_type === 'enrollment' && action.enrollment_id && (action.action_type === 'reminder' || action.action_type === 'reassignment') && <Link className="mt-2 inline-flex text-xs text-primary hover:underline" href={buildActionAssignmentHref(action.course_id, action.enrollment_id, journalReturnTo)}>{m.assignmentOperations}</Link>}
               {(action.due_at || action.owner_id === user?.user_id || (action.target_type === 'enrollment' && (action.action_type === 'reminder' || action.action_type === 'reassignment'))) && <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                 {action.due_at && <span>{m.dueAt}: {formatDueDate(action.due_at, lang as MessageLanguage)}</span>}
                 {action.owner_id === user?.user_id && <span>{m.ownerSelf}</span>}

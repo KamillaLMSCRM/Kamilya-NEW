@@ -14,6 +14,7 @@ import { jobMaterialsHref } from '@/features/ai-generation/jobMaterials';
 import { labels as jobHistoryLabels } from '@/app/ai/jobs/copy';
 import { sourceReviewCopy } from './copy';
 import { SourcePreparationPanel } from './SourcePreparationPanel';
+import { workspaceReturnHref, withWorkspaceReturn } from '@/lib/workspaceReturn';
 
 const field = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const code = 'whitespace-pre-wrap break-words rounded-lg border border-border bg-muted/30 p-3 text-sm [overflow-wrap:anywhere]';
@@ -52,11 +53,13 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
   const [selectionDraft, setSelectionDraft] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState<'idle' | 'loading' | 'failed'>('idle');
   const [materialsJobId, setMaterialsJobId] = useState<string | null>(null);
+  const [documentsHref, setDocumentsHref] = useState('/documents');
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const ids = params.getAll('document_id');
     if (ids.includes(id)) setCourseDocuments([...new Set(ids)].slice(0, 5));
     setMaterialsJobId(params.get('materials_job_id')?.trim() || null);
+    setDocumentsHref(workspaceReturnHref(params.get('return_to'), '/documents'));
   }, [id]);
   const materialsHref = materialsJobId ? jobMaterialsHref(materialsJobId) : null;
   const materialsLabel = (jobHistoryLabels[lang] ?? jobHistoryLabels.ru).actions.materials;
@@ -362,7 +365,7 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
 
   return <WorkspacePage id="source-editorial-review" title={copy.title}>
     {!(materialsHref && review?.approval && !approvalId && !newerReview) && <Link className="inline-flex text-sm text-primary underline underline-offset-4"
-      href={materialsHref || (courseDocuments.length ? generationHref : '/documents')}>
+      href={materialsHref || (courseDocuments.length ? generationHref : documentsHref)}>
       {materialsHref ? materialsLabel : courseDocuments.length ? copy.returnToCourse : copy.documents}
     </Link>}
     {loadError && <WorkspacePanel bodyClassName="space-y-3" role="alert">
@@ -379,7 +382,7 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
         {newerReview && <div role="alert" className="space-y-2 rounded-lg border border-border p-3">
           <p>{newerReview.status === 'source_changed' || newerReview.document_version !== review.document_version
             ? copy.sourceUpdated : copy.editionUpdated}</p>
-          {newerReview.status === 'source_changed' ? <Link href="/documents" className="text-primary underline">{copy.documents}</Link>
+          {newerReview.status === 'source_changed' ? <Link href={documentsHref} className="text-primary underline">{copy.documents}</Link>
             : <Button onClick={() => void load()}>{copy.viewLatestEdition}</Button>}
         </div>}
         {canShowApproval && !newerReview && <div className="space-y-2">
@@ -436,8 +439,9 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
             <Link className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground" href={materialsHref || generationHref + "&approved=1"}>
               {materialsHref ? materialsLabel : copy.generate}
             </Link>
-            <Link className="text-sm text-primary underline" href={sourceReviewHref(id, review.approval.approval_id)
-              + (materialsJobId ? '?' + new URLSearchParams({ materials_job_id: materialsJobId }) : '')}>{copy.preview}</Link>
+            <Link className="text-sm text-primary underline" href={withWorkspaceReturn(sourceReviewHref(id, review.approval.approval_id)
+              + (materialsJobId ? '?' + new URLSearchParams({ materials_job_id: materialsJobId }) : ''),
+            documentsHref === '/documents' ? null : documentsHref)}>{copy.preview}</Link>
             <Button variant="outline" disabled={disabled} onClick={() => void action({ action: 'reopen' })}>{copy.reopen}</Button>
           </>}
         </div>}

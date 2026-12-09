@@ -4,6 +4,7 @@ import {
   canAccessRegisteredRoute,
   isAppRole,
 } from '@/lib/routeRegistry';
+import { parseWorkspacePath, withWorkspaceReturn } from '@/lib/workspaceReturn';
 
 export { APP_ROLES, isAppRole };
 export type { AppRole } from '@/lib/routeRegistry';
@@ -33,6 +34,19 @@ export function getAuthenticationEntry(pathname: string): string {
   return pathname.startsWith('/admin/super') || pathname.startsWith('/admin/providers')
     ? '/superadmin/login'
     : '/login';
+}
+
+export function getLoginHref(destination: string): string {
+  const target = parseWorkspacePath(destination);
+  const entry = getAuthenticationEntry(target?.pathname ?? '');
+  if (!target || !APP_ROLES.some((role) => canAccessRegisteredRoute(role, target.pathname))) return entry;
+  return withWorkspaceReturn(entry, target.pathname + target.search + target.hash);
+}
+
+export function getPostLoginDestination(role: string | null | undefined, value: string | null): string {
+  const target = parseWorkspacePath(value);
+  if (!target || !canAccessRoute(role, target.pathname)) return getRoleHome(role);
+  return target.pathname + target.search + target.hash;
 }
 
 export function getAuthRedirect({ initialized, accessToken, role, pathname }: AuthRedirectInput): string | null {

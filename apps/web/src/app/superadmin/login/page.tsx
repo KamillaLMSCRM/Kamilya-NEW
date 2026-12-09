@@ -10,6 +10,7 @@ import { Button, Input } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import { clearStoredAuth } from '@/lib/auth';
+import { getPostLoginDestination } from '@/lib/rolePolicy';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { useT } from '@/i18n/useT';
 
@@ -34,7 +35,7 @@ export default function SuperadminLoginPage() {
         password,
       });
       login(res.data.access_token, res.data.user);
-      router.push('/admin/super');
+      router.replace(getPostLoginDestination(res.data.user.role, new URLSearchParams(window.location.search).get('return_to')));
     } catch (err: unknown) {
       const detail =
         (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;

@@ -11,7 +11,7 @@ import { Button, Input } from '@/components/ui';
 import { toast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
-import { getRoleHome } from '@/lib/rolePolicy';
+import { getPostLoginDestination } from '@/lib/rolePolicy';
 import { useT } from '@/i18n/useT';
 import { useLocaleQuery } from '@/i18n/useLocaleQuery';
 import { PublicLegalFooter } from '@/components/legal/PublicLegalFooter';
@@ -39,6 +39,10 @@ export default function LoginPage() {
   const [error, setErrorState] = useState('');
   const [copied, setCopied] = useState(false);
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
+  const continueAfterLogin = useCallback((role: string | undefined) => {
+    const next = new URLSearchParams(window.location.search).get('return_to');
+    router.replace(getPostLoginDestination(role, next));
+  }, [router]);
 
   const setError = useCallback((value: unknown) => {
     if (
@@ -54,9 +58,9 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (accessToken) {
-      router.push(getRoleHome(useAuthStore.getState().user?.role));
+      continueAfterLogin(useAuthStore.getState().user?.role);
     }
-  }, [accessToken, router]);
+  }, [accessToken, continueAfterLogin]);
 
   useEffect(() => {
     let mounted = true;
@@ -111,7 +115,6 @@ export default function LoginPage() {
         if (res.data.verified && res.data.access_token) {
           if (pollingRef.current) clearInterval(pollingRef.current);
           login(res.data.access_token, res.data.user);
-          router.push(getRoleHome(res.data.user?.role));
         }
       } catch (err: any) {
         if (err.response?.status === 429) {
@@ -120,7 +123,7 @@ export default function LoginPage() {
         }
       }
     }, 5000);
-  }, [login, router, setError, t]);
+  }, [login, setError, t]);
 
   async function requestEmailCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -166,7 +169,6 @@ export default function LoginPage() {
         throw new Error('Authenticated user payload is missing');
       }
       login(res.data.access_token, res.data.user);
-      router.push(getRoleHome(res.data.user.role));
     } catch (err: any) {
       const message =
         (typeof err?.response?.data?.detail === 'string' && err.response.data.detail) ||
@@ -194,7 +196,6 @@ export default function LoginPage() {
         code: normalizedCode,
       });
       login(res.data.access_token, res.data.user);
-      router.push(getRoleHome(res.data.user?.role));
     } catch (err: any) {
       const message = err?.response?.data?.detail || t('publicUi.login.invalidCode');
       setError(message);

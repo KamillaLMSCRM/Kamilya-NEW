@@ -9,6 +9,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useT } from '@/i18n/useT';
 import { toast } from '@/components/ui/Toast';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { workspaceReturnHref } from '@/lib/workspaceReturn';
 import { CheckCircle2, ChevronRight, ChevronLeft, Clock, AlertTriangle } from 'lucide-react';
 import { clearAuth } from '@/lib/auth';
 import { useIdleTimeout } from '@/lib/useIdleTimeout';
@@ -143,7 +144,7 @@ export default function CoursePlayerPage() {
   const [assignmentRemainingSeconds, setAssignmentRemainingSeconds] = useState<number | null>(null);
   const token = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
-  const courseListHref = user?.role === 'student' ? '/my-courses' : '/courses';
+  const courseListHref = user?.role === 'student' ? '/my-courses' : workspaceReturnHref(searchParams.get('return_to'), '/courses');
   const isPrivilegedPreview = user?.role === 'admin'
     || user?.role === 'superadmin'
     || user?.role === 'methodologist';
