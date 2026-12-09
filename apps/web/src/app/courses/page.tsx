@@ -4,6 +4,7 @@ import { Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import ContextualNavigation from '@/components/layout/ContextualNavigation';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { withWorkspaceReturn } from '@/lib/workspaceReturn';
 import { useAuthStore } from '@/store/authStore';
 import { Button, Input } from '@/components/ui';
 import { buttonVariants } from '@/components/ui/button';
@@ -136,6 +137,8 @@ function CourseCatalog({ canManage }: { canManage: boolean }) {
   }) : [];
   const hasFilters = Boolean(search || statusFilter);
   const browserQuery = searchParams.toString();
+  const courseHref = (id: string, suffix = '') =>
+    withWorkspaceReturn(`/courses/${id}${suffix}`, browserQuery ? `/courses?${browserQuery}` : null);
 
   useEffect(() => {
     const params = new URLSearchParams(browserQuery);
@@ -333,7 +336,7 @@ function CourseCatalog({ canManage }: { canManage: boolean }) {
         </span>
       </div>
       <h3 className="mt-4 text-lg font-semibold leading-6 text-foreground [overflow-wrap:anywhere]">
-        <Link href={`/courses/${course.id}`} className="rounded-sm transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{course.title}</Link>
+        <Link href={courseHref(course.id)} className="rounded-sm transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{course.title}</Link>
       </h3>
       {course.description && <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">{course.description}</p>}
       {Object.entries(course.catalog_editions ?? {}).filter(([locale, edition]) => locale !== lang && edition.title && edition.title !== course.title).map(([locale, edition]) => (
@@ -363,12 +366,12 @@ function CourseCatalog({ canManage }: { canManage: boolean }) {
             </Link>
           )}
           <div className="flex flex-wrap items-stretch gap-2">
-            <Link href={`/courses/${course.id}/edit`} className="flex min-h-11 min-w-0 [flex:1_1_7rem] items-center justify-center rounded-xl border border-border px-2 py-2 text-center text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Link href={courseHref(course.id, '/edit')} className="flex min-h-11 min-w-0 [flex:1_1_7rem] items-center justify-center rounded-xl border border-border px-2 py-2 text-center text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {t('common.edit')}
             </Link>
             <div className="grid min-w-0 [flex:1_1_10rem] grid-cols-[minmax(0,1fr)_44px] items-center gap-2">
               {course.ai_generated && course.status !== 'published' && course.review_status !== 'approved' ? (
-                <Link href={`/courses/${course.id}/edit`} className="flex min-h-11 min-w-0 items-center justify-center rounded-xl bg-primary/10 px-2 py-2 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('courses.reviewCourse')}</Link>
+                <Link href={courseHref(course.id, '/edit')} className="flex min-h-11 min-w-0 items-center justify-center rounded-xl bg-primary/10 px-2 py-2 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('courses.reviewCourse')}</Link>
               ) : (
                 <button type="button" onClick={() => handlePublish(course.id, course.status)} className={`min-h-11 min-w-0 rounded-xl px-2 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${course.status === 'published' ? 'bg-muted text-foreground hover:bg-muted/80' : 'bg-primary/10 text-primary hover:bg-primary/20'}`}>
                   {course.status === 'published' ? t('courses.unpublish') : t('courses.publish')}
@@ -396,7 +399,7 @@ function CourseCatalog({ canManage }: { canManage: boolean }) {
           </div>
         </div>
       ) : (
-        <Link href={`/courses/${course.id}`} className="mt-auto flex min-h-11 items-center gap-2 pt-5 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{copy.openCourse}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+        <Link href={courseHref(course.id)} className="mt-auto flex min-h-11 items-center gap-2 pt-5 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{copy.openCourse}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
       )}
     </article>
   );

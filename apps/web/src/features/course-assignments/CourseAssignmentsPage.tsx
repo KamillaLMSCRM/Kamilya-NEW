@@ -339,6 +339,7 @@ function AssignmentsContent() {
   const [reminderHistories, setReminderHistories] = useState<Record<string, ReminderHistoryState>>({});
   const searchParams = useSearchParams();
   const generationJob = searchParams.get('courseId') === selectedCourse ? searchParams.get('generationJob') : null;
+  const journalReturnTo = searchParams.get('return_to') === '/dashboard' ? '/dashboard' : null;
   useEffect(() => {
     setAssignmentResult({ key: receiptKey, value: readAssignmentReceipt(receiptKey) });
     const onStorage = (event: StorageEvent) => {
@@ -1434,7 +1435,7 @@ function AssignmentsContent() {
                 </p>}
               </div>
               {row && <Link className="whitespace-nowrap text-primary underline"
-                href={buildTrainingLogBrowserHref({ filters: { enrollment_id: row.id, course_id: row.course_id }, search: '', returnTo: null })}>
+                href={buildTrainingLogBrowserHref({ filters: { enrollment_id: row.id, course_id: row.course_id }, search: '', returnTo: journalReturnTo })}>
                 {resultCopy.journal}
               </Link>}
             </li>;
@@ -1652,7 +1653,7 @@ function AssignmentsContent() {
                         {renderEnrollment(enrollment, true)}
                         <div className="border-t border-border px-5 py-3">
                           <Link className="text-sm font-semibold text-primary hover:underline"
-                            href={buildTrainingLogBrowserHref({ filters: { enrollment_id: enrollment.id, course_id: enrollment.course_id }, search: '', returnTo: null })}>
+                            href={buildTrainingLogBrowserHref({ filters: { enrollment_id: enrollment.id, course_id: enrollment.course_id }, search: '', returnTo: journalReturnTo })}>
                             {t('nav.trainingLog')}
                           </Link>
                         </div>

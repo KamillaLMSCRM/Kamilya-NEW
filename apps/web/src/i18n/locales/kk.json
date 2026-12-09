@@ -224,6 +224,7 @@
   },
   "auth": {
     "login": "Кіру",
+    "sessionRestoreDelayed": "Сеанс қалпына келтіріліп жатыр. Бет автоматты түрде ашылады.",
     "register": "Тіркелу",
     "email": "Email",
     "password": "Құпия сөз",

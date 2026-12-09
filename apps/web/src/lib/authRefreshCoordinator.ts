@@ -7,6 +7,7 @@ export interface RefreshResponseLike {
   ok: boolean;
   status: number;
   json: () => Promise<unknown>;
+  headers?: Pick<Headers, 'get'>;
 }
 
 export type RefreshRequest = () => Promise<RefreshResponseLike>;
@@ -16,6 +17,19 @@ const LOCK_NAME = 'kamilya-auth-refresh';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 let fallbackQueue = Promise.resolve();
+
+export class SessionRefreshRateLimitError extends Error {
+  constructor(readonly retryAt: number) {
+    super('Session refresh was rate limited');
+  }
+}
+
+async function readRetryAt(response: RefreshResponseLike): Promise<number> {
+  const body = await response.json().catch(() => null) as { retry_after?: number } | null;
+  const raw = Number(response.headers?.get('Retry-After') || body?.retry_after);
+  const seconds = Number.isFinite(raw) && raw > 0 ? Math.min(Math.ceil(raw), 86_400) : 60;
+  return Date.now() + seconds * 1000;
+}
 
 async function withSameTabLock<T>(callback: () => Promise<T>): Promise<T> {
   const previous = fallbackQueue;
@@ -50,9 +64,11 @@ export function createRefreshCoordinator(
   lock: RefreshLock = getDefaultRefreshLock(),
 ) {
   let inFlight: Promise<RefreshPayload | null> | null = null;
+  let retryAt = 0;
 
   const refresh = (): Promise<RefreshPayload | null> => {
     if (inFlight) return inFlight;
+    if (Date.now() < retryAt) return Promise.reject(new SessionRefreshRateLimitError(retryAt));
 
     inFlight = lock(async () => {
       // A 401 can mean that another client rotated the shared cookie just
@@ -68,8 +84,13 @@ export function createRefreshCoordinator(
             }
             return null;
           }
+          if (response.status === 429) {
+            retryAt = await readRetryAt(response);
+            throw new SessionRefreshRateLimitError(retryAt);
+          }
           if (response.status !== 401 || attempt === 1) return null;
-        } catch {
+        } catch (error) {
+          if (error instanceof SessionRefreshRateLimitError) throw error;
           return null;
         }
       }

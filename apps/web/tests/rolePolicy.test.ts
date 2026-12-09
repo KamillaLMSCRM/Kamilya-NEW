@@ -3,9 +3,12 @@ import {
   canAccessRoute,
   getAuthenticationEntry,
   getAuthRedirect,
+  getLoginHref,
+  getPostLoginDestination,
   getRoleHome,
   isNavigationItemActive,
 } from '@/lib/rolePolicy';
+import { withWorkspaceReturn, workspaceReturnHref } from '@/lib/workspaceReturn';
 
 describe('role route policy', () => {
   it.each([
@@ -50,6 +53,25 @@ describe('role route policy', () => {
 });
 
 describe('auth redirect policy', () => {
+  it('continues to the original authorized workspace path and its filters after login', () => {
+    const original = '/courses?q=QA+Android&page=2#catalog';
+    const next = new URL(getLoginHref(original), 'https://app.kml.kz');
+    expect(next.pathname).toBe('/login');
+    expect(getPostLoginDestination('methodologist', next.searchParams.get('return_to'))).toBe(original);
+    expect(getPostLoginDestination('student', next.searchParams.get('return_to'))).toBe('/student');
+  });
+
+  it.each(['//example.com/courses', '/\\example.com/courses', '/%2Fexample.com', 'https://example.com/courses', '/login'])(
+    'falls back to the role home for an unsafe or public target %s',
+    (target) => expect(getPostLoginDestination('methodologist', target)).toBe('/dashboard'),
+  );
+
+  it('preserves the catalog selection while restricting the back link to that catalog', () => {
+    const catalog = '/documents?q=QA+191&status=ready';
+    const page = new URL(withWorkspaceReturn('/documents/document/editorial-review', catalog), 'https://app.kml.kz');
+    expect(workspaceReturnHref(page.searchParams.get('return_to'), '/documents')).toBe(catalog);
+    expect(workspaceReturnHref('/courses?q=QA+191', '/documents')).toBe('/documents');
+  });
   it('routes protected platform pages to the dedicated superadmin login', () => {
     expect(getAuthenticationEntry('/admin/super')).toBe('/superadmin/login');
     expect(getAuthenticationEntry('/admin/super/tenants')).toBe('/superadmin/login');

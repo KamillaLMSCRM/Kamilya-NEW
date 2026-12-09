@@ -6,7 +6,7 @@ import {
   getAuthSessionEpoch,
   getCurrentUser,
 } from '@/lib/auth';
-import { getAuthenticationEntry } from '@/lib/rolePolicy';
+import { getLoginHref } from '@/lib/rolePolicy';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -144,7 +144,8 @@ api.interceptors.response.use(
     if (status === 401 && !isPublicAuthenticationRequest(original?.url) && !reviewRequest) {
       clearStoredAuth();
       if (typeof window !== 'undefined') {
-        window.location.href = getAuthenticationEntry(window.location.pathname);
+        const { pathname, search, hash } = window.location;
+        window.location.href = getLoginHref(pathname + search + hash);
       }
     }
     // Demo sandbox limits — surface a global event so DemoLimitProvider

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 
 import { useT } from '@/i18n/useT';
 import { api } from '@/lib/api';
-import { getRoleHome } from '@/lib/rolePolicy';
+import { getPostLoginDestination } from '@/lib/rolePolicy';
 import { useAuthStore } from '@/store/authStore';
 
 export default function CorporateLoginCallback() {
@@ -25,9 +25,12 @@ export default function CorporateLoginCallback() {
     const code = params.get('code');
     const state = params.get('state');
     let binding: string | null = null;
+    let returnTo: string | null = null;
     try {
       binding = sessionStorage.getItem('kamilya_corporate_binding');
+      returnTo = sessionStorage.getItem('kamilya_corporate_return_to');
       sessionStorage.removeItem('kamilya_corporate_binding');
+      sessionStorage.removeItem('kamilya_corporate_return_to');
     } catch {
       setFailed(true);
       return;
@@ -39,7 +42,7 @@ export default function CorporateLoginCallback() {
     api.post('/v1/auth/corporate/finish', { state, code, browser_binding: binding })
       .then(({ data }) => {
         login(data.access_token, data.user);
-        router.replace(getRoleHome(data.user.role));
+        router.replace(getPostLoginDestination(data.user.role, returnTo));
       })
       .catch(() => setFailed(true));
   }, [login, router]);

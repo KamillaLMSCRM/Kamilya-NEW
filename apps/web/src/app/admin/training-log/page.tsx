@@ -733,6 +733,7 @@ export default function AdminTrainingLogPage() {
       {canInspectLearning && (
         <div id="learning-action-center" className="scroll-mt-6">
           <LearningActionCenter
+            journalReturnTo={browserState.returnTo}
             key={JSON.stringify([filters.user_id, filters.enrollment_id])}
             courseId={filters.course_id}
             userId={filters.user_id}

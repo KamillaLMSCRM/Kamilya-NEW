@@ -1,5 +1,7 @@
 'use client';
 
+import { workspaceReturnHref, withWorkspaceReturn } from '@/lib/workspaceReturn';
+
 import Link from 'next/link';
 import { courseAssignmentsHref, courseJourneyQuery, generationJobHref, journeyCopy, type CourseJourney } from '@/lib/courseJourneyLinks';
 import { sourceReviewHref, sourceReviewPins } from '@/features/source-editorial-review/contract';
@@ -218,9 +220,13 @@ export default function CourseEditPage() {
   const moduleDirty = Boolean(editingModuleId)
     && editModuleTitle !== modules.find((module) => module.id === editingModuleId)?.title;
   const workspaceDirty = lessonDirty || moduleDirty || practiceDirty;
+  const [catalogReturn, setCatalogReturn] = useState<string | null>(null);
+  const courseOverviewHref = withWorkspaceReturn(`/courses/${courseId}`, catalogReturn);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setOrigin({ programGenerationJob: params.get('programGenerationJob'), generationJob: params.get('generationJob') });
+    const catalog = workspaceReturnHref(params.get('return_to'), '/courses');
+    setCatalogReturn(catalog === '/courses' ? null : catalog);
   }, [courseId]);
   const editorSnapshot = useRef({ courseId, editingLessonId, token, editLessonTitle, savedLessonTitle, editLessonContent, savedLessonContent, savingLesson, loadingLessonId });
   editorSnapshot.current = { courseId, editingLessonId, token, editLessonTitle, savedLessonTitle, editLessonContent, savedLessonContent, savingLesson, loadingLessonId };
@@ -727,7 +733,7 @@ export default function CourseEditPage() {
       if (!discard) return;
     }
     const params = new URLSearchParams({ lessonId: activeLesson.id, language: previewLanguage ?? contentLocale });
-    router.push(`/courses/${courseId}?${params}`);
+    router.push(withWorkspaceReturn(`/courses/${courseId}?${params}`, catalogReturn));
   };
 
   const handleGuardedLink = async (event: ReactMouseEvent<HTMLAnchorElement>, href: string) => {
@@ -884,8 +890,8 @@ export default function CourseEditPage() {
       >
       <WorkspacePageHeader title={t('courses.editCourse')} icon={<Pencil />} eyebrow={
           <a
-            href={`/courses/${courseId}`}
-            onClick={(event) => void handleGuardedLink(event, `/courses/${courseId}`)}
+            href={courseOverviewHref}
+            onClick={(event) => void handleGuardedLink(event, courseOverviewHref)}
             className="flex items-center gap-1 text-sm text-primary hover:underline"
           >
             <ChevronLeft className="w-4 h-4" /> {titleInPreview('course', course.id, course.title)}

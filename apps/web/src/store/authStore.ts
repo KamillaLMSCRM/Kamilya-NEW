@@ -12,6 +12,7 @@ import {
   subscribeAuth,
   switchRole as switchRoleRequest,
 } from '@/lib/auth';
+import { SessionRefreshRateLimitError } from '@/lib/authRefreshCoordinator';
 
 interface AuthStore {
   accessToken: string | null;
@@ -19,6 +20,7 @@ interface AuthStore {
   sessionEpoch: number;
   /** True once we've attempted to restore the session from the refresh cookie. */
   initialized: boolean;
+  restoreRetryAt: number | null;
   /** Initialize from the refresh cookie (call once on app mount). */
   initialize: () => Promise<void>;
   /** Set access token + user (called after successful login). */
@@ -39,9 +41,12 @@ const initialState = {
   user: typeof window === 'undefined' ? null : getCurrentUser(),
   sessionEpoch: getAuthSessionEpoch(),
   initialized: false,
+  restoreRetryAt: null,
 };
 
 export const useAuthStore = create<AuthStore>((set) => {
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
   // Subscribe to in-memory auth changes so the Zustand store stays in sync
   // with anything that calls setAuth/clearAuth directly (e.g. refresh logic).
   subscribeAuth(({ accessToken, user }) => {
@@ -52,27 +57,40 @@ export const useAuthStore = create<AuthStore>((set) => {
     ...initialState,
 
     initialize: async () => {
-      if (get().initialized) return;
-      await restoreSession();
+      const { initialized, restoreRetryAt } = get();
+      if (initialized || (restoreRetryAt !== null && Date.now() < restoreRetryAt)) return;
+      try {
+        await restoreSession();
+      } catch (error) {
+        if (!(error instanceof SessionRefreshRateLimitError)) throw error;
+        if (get().initialized) return;
+        clearTimeout(retryTimer);
+        set({ restoreRetryAt: error.retryAt });
+        retryTimer = setTimeout(() => void get().initialize(), Math.max(0, error.retryAt - Date.now()));
+        return;
+      }
       set({
         accessToken: getAccessToken(),
         user: getCurrentUser(),
         initialized: true,
+        restoreRetryAt: null,
       });
     },
 
     login: (accessToken, user) => {
+      clearTimeout(retryTimer);
       setAuthMemory(accessToken, user);
       // Force-initialize the store so any Layout/guard useEffects that
       // wait for `initialized === true` unblock immediately after a
       // successful login, instead of racing against the in-flight
       // /auth/refresh call inside initialize().
-      set({ accessToken, user, initialized: true });
+      set({ accessToken, user, initialized: true, restoreRetryAt: null });
     },
 
     logout: async () => {
+      clearTimeout(retryTimer);
       clearAuthMemory();
-      set({ accessToken: null, user: null, initialized: true });
+      set({ accessToken: null, user: null, initialized: true, restoreRetryAt: null });
       await logoutRequest();
       set({ accessToken: null, user: null, initialized: true });
     },

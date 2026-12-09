@@ -12,7 +12,7 @@ import { api } from '@/lib/api';
 import { toast } from '@/components/ui/Toast';
 import { DemoLimitProvider } from '@/components/demo/DemoLimitProvider';
 import { DemoBanner } from '@/components/demo/DemoBanner';
-import { getAuthRedirect } from '@/lib/rolePolicy';
+import { getAuthRedirect, getLoginHref } from '@/lib/rolePolicy';
 import { getSessionExpiryMs, startSessionDeadlineGuard } from '@/lib/sessionDeadline';
 import { getAccessToken, getCurrentUser } from '@/lib/auth';
 import { isFocusedLearnerRoute } from '@/features/learner-workspace/copy';
@@ -27,7 +27,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useT();
-  const { user, accessToken, initialized, initialize, logout } = useAuthStore();
+  const { user, accessToken, initialized, initialize, logout, restoreRetryAt } = useAuthStore();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const focusedLearning = isFocusedLearnerRoute(user?.role, pathname || '');
@@ -49,8 +49,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
-    if (authRedirect) router.replace(authRedirect);
-  }, [authRedirect, router]);
+    if (!authRedirect) return;
+    const { pathname, search, hash } = window.location;
+    router.replace(accessToken ? authRedirect : getLoginHref(pathname + search + hash));
+  }, [accessToken, authRedirect, router]);
 
   useEffect(() => {
     if (!initialized || !accessToken) return;
@@ -148,12 +150,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   if (!initialized || !accessToken || !user || authRedirect) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex flex-col items-center gap-3 px-4 text-center" role="status">
           <div
             className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"
             aria-label={t('common.loading')}
           />
-          <p className="text-muted-foreground text-sm">{t('common.loading')}</p>
+          <p className="text-muted-foreground text-sm">
+            {restoreRetryAt ? t('auth.sessionRestoreDelayed') : t('common.loading')}
+          </p>
         </div>
       </div>
     );

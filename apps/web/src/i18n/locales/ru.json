@@ -224,6 +224,7 @@
   },
   "auth": {
     "login": "Вход",
+    "sessionRestoreDelayed": "Сессия восстанавливается. Страница откроется автоматически.",
     "register": "Регистрация",
     "email": "Email",
     "password": "Пароль",

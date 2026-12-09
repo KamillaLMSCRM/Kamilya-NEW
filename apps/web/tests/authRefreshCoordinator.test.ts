@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '@/lib/auth';
 import {
   createRefreshCoordinator,
+  SessionRefreshRateLimitError,
   type RefreshLock,
   type RefreshResponseLike,
 } from '@/lib/authRefreshCoordinator';
@@ -42,6 +43,23 @@ function queuedLock(): RefreshLock {
 }
 
 describe('auth refresh coordinator', () => {
+  it('backs off a refresh returning 429 and restores the same session after Retry-After', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(20_000);
+    try {
+      const request = vi.fn()
+        .mockResolvedValueOnce(response(429, { retry_after: 2 }))
+        .mockResolvedValueOnce(response(200, { access_token: 'restored', user }));
+      const coordinator = createRefreshCoordinator(request, queuedLock());
+      await expect(coordinator.refresh()).rejects.toBeInstanceOf(SessionRefreshRateLimitError);
+      await expect(coordinator.refresh()).rejects.toMatchObject({ retryAt: 22_000 });
+      expect(request).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(22_000);
+      await expect(coordinator.refresh()).resolves.toMatchObject({ access_token: 'restored' });
+      expect(request).toHaveBeenCalledTimes(2);
+    } finally {
+      now.mockRestore();
+    }
+  });
   it('serializes independent tab refreshes around the shared cookie', async () => {
     let cookieVersion = 0;
     let activeRequests = 0;

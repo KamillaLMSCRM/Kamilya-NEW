@@ -224,6 +224,7 @@
   },
   "auth": {
     "login": "Login",
+    "sessionRestoreDelayed": "Restoring your session. The page will open automatically.",
     "register": "Register",
     "email": "Email",
     "password": "Password",
