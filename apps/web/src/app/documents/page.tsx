@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { sourceReviewHref } from '@/features/source-editorial-review/contract';
 import { sourceReviewCopy } from '@/features/source-editorial-review/copy';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { withWorkspaceReturn } from '@/lib/workspaceReturn';
 import {
   AlertCircle,
@@ -113,11 +113,12 @@ export default function DocumentsPage() {
   const session = useAuthStore((state) => Boolean(state.accessToken));
   const sessionEpoch = useAuthStore((state) => state.sessionEpoch);
   const scope = JSON.stringify([actor?.user_id, actor?.tenant_id, actor?.role, actor?.impersonated_by, actor?.impersonated_role, session, sessionEpoch]);
-  return <ScopedDocumentsPage key={scope} />;
+  return <Suspense fallback={null}><ScopedDocumentsPage key={scope} /></Suspense>;
 }
 
 function ScopedDocumentsPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { t, tp, lang } = useT();
   const user = useAuthStore((state) => state.user);
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -148,20 +149,21 @@ function ScopedDocumentsPage() {
     url.searchParams.delete('document_id');
     window.history.replaceState(window.history.state, '', url);
   };
-  const [search, setSearch] = useState(() => readDocumentFilter('q') ?? '');
+  const requestedSearch = searchParams.get('q') ?? '';
+  const requestedCategory = searchParams.get('category');
+  const requestedStatus = searchParams.get('status');
+  const requestedLifecycle = searchParams.get('lifecycle');
+  const [search, setSearch] = useState(requestedSearch);
   const debouncedSearch = useDebounce(search, 250);
-  const [categoryFilter, setCategoryFilter] = useState<'all' | DocumentCategory>(() => {
-    const value = readDocumentFilter('category');
-    return value === 'general' || value === 'job_instruction' ? value : 'all';
-  });
-  const [statusFilter, setStatusFilter] = useState<'all' | DocumentIndexStatus>(() => {
-    const value = readDocumentFilter('status');
-    return value === 'ready' || value === 'partial' || value === 'processing' || value === 'failed' ? value : 'all';
-  });
-  const [lifecycleFilter, setLifecycleFilter] = useState<DocumentLifecycleStatus>(() => {
-    const value = readDocumentFilter('lifecycle');
-    return value === 'deletion_pending' || value === 'delete_failed' ? value : 'active';
-  });
+  const [categoryFilter, setCategoryFilter] = useState<'all' | DocumentCategory>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | DocumentIndexStatus>('all');
+  const [lifecycleFilter, setLifecycleFilter] = useState<DocumentLifecycleStatus>('active');
+  useEffect(() => {
+    setSearch(requestedSearch);
+    setCategoryFilter(requestedCategory === 'general' || requestedCategory === 'job_instruction' ? requestedCategory : 'all');
+    setStatusFilter(requestedStatus === 'ready' || requestedStatus === 'partial' || requestedStatus === 'processing' || requestedStatus === 'failed' ? requestedStatus : 'all');
+    setLifecycleFilter(requestedLifecycle === 'deletion_pending' || requestedLifecycle === 'delete_failed' ? requestedLifecycle : 'active');
+  }, [requestedCategory, requestedLifecycle, requestedSearch, requestedStatus]);
   const catalogFilters = new URLSearchParams();
   if (documentId) catalogFilters.set('document_id', documentId);
   if (search.trim()) catalogFilters.set('q', search.trim());
@@ -760,7 +762,16 @@ function ScopedDocumentsPage() {
           <p className="text-xs text-muted-foreground">{emptyHint}</p>
           {(hasCatalogFilters || lifecycleFilter !== 'active') && (
             <button type="button" className="mt-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
-              onClick={() => { if (documentId) clearDocumentFocus(); setSearch(''); setCategoryFilter('all'); setStatusFilter('all'); setLifecycleFilter('active'); }}>
+              onClick={() => {
+                if (documentId) clearDocumentFocus();
+                const url = new URL(window.location.href);
+                for (const key of ['q', 'category', 'status', 'lifecycle']) url.searchParams.delete(key);
+                window.history.replaceState(window.history.state, '', url);
+                setSearch('');
+                setCategoryFilter('all');
+                setStatusFilter('all');
+                setLifecycleFilter('active');
+              }}>
               {t('documents.clearFilters')}
             </button>
           )}
@@ -1250,11 +1261,6 @@ function StatusBadge({ document, t }: { document: DocumentCatalogItem; t: (key: 
       {config[1]}
     </span>
   );
-}
-
-function readDocumentFilter(name: string): string | null {
-  if (typeof window === 'undefined') return null;
-  return new URLSearchParams(window.location.search).get(name);
 }
 
 function formatSize(bytes: number) {
