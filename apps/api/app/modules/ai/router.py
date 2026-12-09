@@ -1786,6 +1786,7 @@ async def _chat_once(req: AIChatRequest, db: AsyncSession, user: User, release_r
     # phone-shaped UUID must not trip the PII detector, but every user-visible
     # field and every proposed edit still passes the same fail-closed policy.
     public_reply = reply or "(пустой ответ)"
+    notice = ""
     if source_review and req.intent != "course_review" and sources_status == "unavailable":
         notice = {
             "ru": "Исходная редакция недоступна. Ответ основан на уроках и тестах; сверка с исходником не выполнена.",
@@ -1825,7 +1826,7 @@ async def _chat_once(req: AIChatRequest, db: AsyncSession, user: User, release_r
             "kk": "Ұсыныс дайын, бірақ қолданылған жоқ. Өзгерісті енгізу үшін оны тексеріп, «Қолдану» түймесін басыңыз.",
             "en": "The proposal is ready but has not been applied. Review it and select Apply to make the change.",
         }[req.language]
-        if source_status == "unavailable":
+        if notice:
             public_reply = notice + "\n\n" + public_reply
         if not assistant_reply_is_safe(public_reply):
             logger.warning("AI chat acknowledgement blocked by public response policy")

@@ -94,7 +94,7 @@ async def test_followup_receives_prior_proposal_as_untrusted_data_and_current_co
 async def test_old_client_keeps_exact_two_message_user_prompt(monkeypatch):
     captured, _ = wire_provider(monkeypatch)
     await router.chat(request(history=None), db=object(), user=SimpleNamespace(tenant_id=TENANT, role='methodologist'))
-    assert captured['messages'][1]['content'] == f'Контекст курса:\nТекущий курс: приёмка\n\nФокус рецензии:\nТекущий урок: {LESSON}\n\nСообщение методолога:\nТеперь сделай этот вариант проще'
+    assert captured['messages'][1]['content'] == f'Контекст курса:\nТекущий курс: приёмка\n\nВыбранный учебный материал:\nТекущий урок: {LESSON}\n\nСообщение методолога:\nТеперь сделай этот вариант проще'
 
 
 @pytest.mark.asyncio

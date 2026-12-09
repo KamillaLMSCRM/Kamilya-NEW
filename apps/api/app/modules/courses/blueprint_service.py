@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from hashlib import sha256
-import re
-from typing import Any
-from uuid import UUID
+from typing import Any, cast
 from unicodedata import normalize
+from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -260,8 +260,9 @@ async def check_aml_source(
         )
 
     document_id = snapshot.source_document_ids[0]
+    tenant_id = cast(UUID, course.tenant_id)
     try:
-        document = await owned_document(db, course.tenant_id, document_id, lock=True)
+        document = await owned_document(db, tenant_id, document_id, lock=True)
         newer_id = await db.scalar(select(Document.id).where(
             Document.tenant_id == course.tenant_id,
             Document.source_family_id == document.source_family_id,
@@ -270,12 +271,12 @@ async def check_aml_source(
         ).limit(1))
         if newer_id is not None:
             raise ReviewConflictError("aml_source_newer_version")
-        pins = await pin_reviews(db, course.tenant_id, [document_id])
+        pins = await pin_reviews(db, tenant_id, [document_id])
         if not approving:
             if analysis.get(SOURCE_PINS) != pins:
                 raise ReviewConflictError("aml_source_changed")
             return
-        approved = await resolve_pins(db, course.tenant_id, [str(document_id)], pins)
+        approved = await resolve_pins(db, tenant_id, [str(document_id)], pins)
     except (HTTPException, ReviewConflictError) as error:
         raise BlueprintContentConflictError(
             "Қолданыстағы ІБҚ редакциясын келісіп, курсты қайта бекітіңіз."
@@ -290,7 +291,7 @@ async def check_aml_source(
             if kk else "Раздел не найден в согласованной редакции ПВК. Укажите название или пункт как в документе."
         )
     analysis[SOURCE_PINS] = pins
-    course.source_analysis = analysis
+    course.source_analysis = analysis  # type: ignore[assignment]  # Legacy SQLAlchemy Column typing.
 
 
 async def _validate_documents(
@@ -517,12 +518,13 @@ async def update_blueprint_adaptation(
     next_state: dict[str, dict[str, str]] = {}
     for lesson_id, state in previous_state.items():
         lesson = lessons_by_id[lesson_id]
-        if not source_only and _sha256_text(lesson.content or "") != state.get("content_sha256"):
+        current_content = cast(str | None, lesson.content) or ""
+        if not source_only and _sha256_text(current_content) != state.get("content_sha256"):
             raise BlueprintContentConflictError(
                 "Course content was edited manually; continue adaptation in the course editor"
             )
         lesson_blueprint = blueprint_lessons[state["blueprint_lesson_id"]]
-        next_content = (lesson.content or "") if source_only else _render_lesson(blueprint, lesson_blueprint, request.answers)
+        next_content = current_content if source_only else _render_lesson(blueprint, lesson_blueprint, request.answers)
         lesson.content = next_content
         lesson.source_document_ids = [str(value) for value in request.source_document_ids]
         lesson.source_validation_status = "needs_review"
