@@ -8,7 +8,11 @@ from uuid import UUID, uuid4
 
 from app.modules.ai.direct_luna_responses_client import ResponsesRejectedError
 from app.modules.ai.managed_response_rejection import ManagedResponseRejectedError
-from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError
+from app.modules.ai.v3.extraction_checkpoint import (
+    ExtractionOutcomeUnknownError,
+    ModelResponseContractError,
+    StageDiagnostic,
+)
 from app.modules.ai.v3.pending_stage_transactions import (
     _locked_job,
     checked_entries,
@@ -71,7 +75,27 @@ class PendingStageJournal(WorkerCycleJournal):
         if restored is not None:
             return restored
         phase = "stage_validation"
+        diagnostic_phase = "stage_claim_check"
         received: Any = None
+
+        def diagnostic(error: BaseException) -> StageDiagnostic:
+            stage = plan.get("stage")
+            stage = stage if stage in ("lesson", "review", "repair") else "extraction"
+            if isinstance(error, ModelResponseContractError):
+                return StageDiagnostic(stage, diagnostic_phase, error.code, error.problem_field)
+            if isinstance(error, TimeoutError):
+                code = "v3_stage_timeout"
+            elif isinstance(error, asyncio.CancelledError):
+                code = "v3_stage_cancelled"
+            else:
+                code = "v3_pending_provider_outcome_unknown"
+            return StageDiagnostic(stage, diagnostic_phase, code)
+
+        def held(error: BaseException) -> ExtractionOutcomeUnknownError:
+            outcome = ExtractionOutcomeUnknownError("v3_pending_provider_outcome_unknown")
+            outcome.diagnostic = diagnostic(error)
+            return outcome
+
         async def retain_native(rejection: ModelArtifactRejectedError) -> None:
             from app.modules.ai.v3.managed_rejection_quarantine import retain_native_rejection
             try:
@@ -118,9 +142,11 @@ class PendingStageJournal(WorkerCycleJournal):
                 if entries.get(digest) != {"claim_key": claim_key, "result_key": result_key,
                                             "token": marker["claim_token"]}:
                     raise ValueError("v3_pending_marker_mismatch")
+            diagnostic_phase = "model_response"
             received = await invoke()
+            diagnostic_phase = "stage_validation"
             response = validate_response(received)
-            phase = "stage_metadata"
+            phase = diagnostic_phase = "stage_metadata"
             value = {"identity": digest, "response": response, "response_sha256": _digest(response)}
             custody_value = author_custody(received) if author_custody is not None else None
             if custody_value is not None:
@@ -133,16 +159,18 @@ class PendingStageJournal(WorkerCycleJournal):
                 metadata = checked_metadata(_direct_metadata())
                 value["direct_metadata"] = metadata
                 value["direct_metadata_sha256"] = _digest(metadata)
-            phase = "stage_finalize"
+            phase = diagnostic_phase = "stage_finalize"
             return await finalize_pending(journal=self, user_id=self.user_id, plan=plan, result_key=result_key,
                                           claim_key=claim_key, marker=marker, value=value, validate=validate_value,
                                           verify_source=verify_source)
         except ExtractionOutcomeUnknownError as exc:
+            if exc.diagnostic is None:
+                exc.diagnostic = diagnostic(exc)
             await retain_completed(exc)
             raise
         except ModelArtifactRejectedError as exc:
             await retain_native(exc)
-            raise ExtractionOutcomeUnknownError("v3_pending_provider_outcome_unknown") from None
+            raise held(exc) from None
         except ManagedResponseRejectedError as exc:
             from app.modules.ai.v3.managed_rejection_quarantine import retain_managed_rejection
 
@@ -154,7 +182,7 @@ class PendingStageJournal(WorkerCycleJournal):
             except Exception:
                 # A failed or unknown evidence write never permits acceptance or another call.
                 pass
-            raise ExtractionOutcomeUnknownError("v3_pending_provider_outcome_unknown") from None
+            raise held(exc) from None
         except (ResponsesRejectedError, ManagedLunaHttpRejectedError) as exc:
             from app.modules.ai.v3.pending_rejection_receipt import retain_rejection
 
@@ -164,8 +192,8 @@ class PendingStageJournal(WorkerCycleJournal):
             except BaseException:
                 # Lost commit acknowledgment or changed ownership/source cannot authorize another call.
                 pass
-            raise ExtractionOutcomeUnknownError("v3_pending_provider_outcome_unknown") from exc
+            raise held(exc) from exc
         except BaseException as exc:
             if isinstance(exc, Exception):
                 await retain_completed(exc)
-            raise ExtractionOutcomeUnknownError("v3_pending_provider_outcome_unknown") from exc
+            raise held(exc) from exc

@@ -6,14 +6,34 @@ import hashlib
 import json
 import re
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from typing import Any, Protocol, cast
 from uuid import uuid4
 
 from app.modules.ai.v3.source_units import SourceUnit
 
 
+@dataclass(frozen=True, slots=True)
+class StageDiagnostic:
+    stage: str
+    phase: str
+    code: str
+    problem_field: str | None = None
+
+
 class ExtractionOutcomeUnknownError(RuntimeError):
     """An earlier provider request may have run; do not silently repeat it."""
+
+    diagnostic: StageDiagnostic | None = None
+
+
+class ModelResponseContractError(ValueError):
+    """Safe diagnostics from the expected schema, without response values."""
+
+    def __init__(self, code: str, problem_field: str | None = None):
+        super().__init__("practical_author_transport_invalid")
+        self.code = code
+        self.problem_field = problem_field
 
 
 class ExtractionJournal(Protocol):

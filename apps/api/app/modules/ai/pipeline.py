@@ -41,7 +41,7 @@ from app.modules.ai.llm_client import (
     ResilientLLMClient,
 )
 from app.modules.ai.v3.cooperative_budget import PreclaimYieldError
-from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError
+from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError, StageDiagnostic
 from app.modules.ai.writer_schema import CourseContent
 from app.modules.courses.source_uncertainty import preserve_generated_source_uncertainty
 from app.modules.source_editorial_review.domain import ApprovedEditorialDocument, ReviewConflictError
@@ -174,7 +174,8 @@ async def _update_job_db(
 
 
 async def _persist_pending_stage_hold(job_id: str, tenant_id: UUID | None, user_id: UUID | None,
-                                      *, expected_qa_marker: object = None) -> bool:
+                                      *, expected_qa_marker: object = None,
+                                      diagnostic: StageDiagnostic | None = None) -> bool:
     """Persist an owned reconciliation hold, retaining or establishing a durable fence.
 
     A killed worker or unavailable database cannot perform this transition.
@@ -213,8 +214,17 @@ async def _persist_pending_stage_hold(job_id: str, tenant_id: UUID | None, user_
             job.completed_at = None
             job.updated_at = datetime.now(UTC)
             await session.commit()
-            operation_event("generation.reconciliation.held", level=logging.WARNING, job_id=uuid_label(job_id),
-                            delivery_id=uuid_label(delivery_id.get()), error_code="generation_stage_outcome_unknown")
+            problem_field = diagnostic.problem_field if diagnostic else None
+            if problem_field and not re.fullmatch(r"(?:/(?:[a-z][a-z0-9_]{0,47}|[0-9]{1,6})){1,12}", problem_field):
+                problem_field = None
+            operation_event(
+                "generation.reconciliation.held", level=logging.WARNING, job_id=uuid_label(job_id),
+                delivery_id=uuid_label(delivery_id.get()),
+                error_code=(stable_label(diagnostic.code) if diagnostic else None) or "generation_stage_outcome_unknown",
+                stage=stable_label(diagnostic.stage) if diagnostic else None,
+                phase=stable_label(diagnostic.phase) if diagnostic else None,
+                problem_field=problem_field,
+            )
             return True
     except Exception as error:
         operation_event("generation.reconciliation.hold_failed", level=logging.WARNING,
@@ -1841,7 +1851,8 @@ async def _run_generation_pipeline_inner(
         state.message = "Результат этапа требует проверки."
         state.errors = ["generation_stage_outcome_unknown"]
         await _persist_pending_stage_hold(job_id, tenant_id, user_id,
-                                          expected_qa_marker=state.source_analysis.get("qa_luna_pending_journal_policy"))
+                                          expected_qa_marker=state.source_analysis.get("qa_luna_pending_journal_policy"),
+                                          diagnostic=error.diagnostic)
     except GenerationJobOwnerMismatchError as error:
         # A delivery without owner authority must not update or refund this job.
         state.status = "failed"

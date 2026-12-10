@@ -13,6 +13,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Any, cast
 
+from app.modules.ai.v3.extraction_checkpoint import ModelResponseContractError
 from app.modules.ai.v3.practical_contract import is_practical_course_format, matches_practical_course_response
 
 VERSION = "practical-author-null-extras-v1"
@@ -194,7 +195,11 @@ def normalize_practical_author(raw_text: str, response_format: Any) -> Practical
                  else matches_simple_editor(normalized, response_format) if simple_editor
                  else matches_practical_course_response(normalized, response_format))
         if not valid:
-            raise ValueError("practical_author_transport_invalid")
+            if source_access:
+                field = _schema_problem_field(normalized, response_format["json_schema"]["schema"])
+                if field is not None:
+                    raise ModelResponseContractError("v3_model_response_schema_invalid", field or None)
+            raise ModelResponseContractError("v3_model_response_contract_invalid")
         text = json.dumps(normalized, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         raw_sha = hashlib.sha256(raw_text.encode("utf-8")).hexdigest()
         normalized_sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -202,11 +207,36 @@ def normalize_practical_author(raw_text: str, response_format: Any) -> Practical
             response_format, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
         )
         format_sha = hashlib.sha256(format_text.encode("utf-8")).hexdigest()
+    except ModelResponseContractError:
+        raise
     except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError) as error:
-        raise ValueError("practical_author_transport_invalid") from error
+        raise ModelResponseContractError("v3_model_response_normalization_failed") from error
     return PracticalAuthorArtifact(
         raw_text, text, AuthorNormalizationReceipt(VERSION, tuple(sorted(removed)), raw_sha, normalized_sha, format_sha)
     )
+
+
+def _schema_problem_field(value: Any, schema: dict[str, Any], path: str = "") -> str | None:
+    from app.modules.ai.v3.batch_review_response_schema import _matches
+
+    if _matches(value, schema):
+        return None
+    if "anyOf" in schema:
+        # If the rejected shape matches no branch, identify the shared field only.
+        fields = {_schema_problem_field(value, branch, path) for branch in schema["anyOf"]}
+        return next(iter(fields)) if len(fields) == 1 else path
+    if schema.get("type") == "object" and type(value) is dict:
+        for key, child_schema in schema["properties"].items():
+            child = path + "/" + _pointer_token(key)
+            if key not in value:
+                return child
+            if (field := _schema_problem_field(value[key], child_schema, child)) is not None:
+                return field
+    if schema.get("type") == "array" and type(value) is list:
+        for index, item in enumerate(value):
+            if (field := _schema_problem_field(item, schema["items"], f"{path}/{index}")) is not None:
+                return field
+    return path
 
 
 def validate_practical_author_artifact(artifact: Any, response_format: Any) -> bool:

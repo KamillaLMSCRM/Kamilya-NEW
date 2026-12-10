@@ -1,4 +1,5 @@
 import asyncio
+import json
 from uuid import uuid4
 
 import pytest
@@ -27,6 +28,30 @@ def stage_args(journal, invoke):
     return dict(journal=journal, stage="lesson", group_id="part", source_sha256="a" * 64,
                 route_fingerprint="b" * 64, messages=[{"role": "user", "content": "synthetic"}],
                 response_format={"type": "json_object"}, invoke=invoke)
+
+
+@pytest.mark.asyncio
+async def test_repair_hold_carries_nested_contract_field():
+    from app.modules.ai.v3.practical_author_transport import normalize_practical_author
+    from tests.unit.test_source_access_contract import fixture
+
+    packet, _, group, response_format = fixture()
+    active, fake = journal()
+    payload = {"source_fingerprint": packet.fingerprint, "context_fingerprint": "d" * 64,
+               "base_group": group, "lookup_ids": [], "results": [{}]}
+
+    async def invoke():
+        return normalize_practical_author(json.dumps(payload), response_format)
+
+    args = stage_args(active, invoke)
+    args["stage"] = "repair"
+    with pytest.raises(ExtractionOutcomeUnknownError) as held:
+        await stage_once(**args)
+    diagnostic = held.value.diagnostic
+    assert (diagnostic.stage, diagnostic.phase, diagnostic.code) == (
+        "repair", "model_response", "v3_model_response_schema_invalid")
+    assert diagnostic.problem_field == "/results/0/source_fingerprint"
+    assert has_pending(fake.job.result)
 
 
 @pytest.mark.asyncio
