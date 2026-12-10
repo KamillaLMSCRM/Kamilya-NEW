@@ -904,6 +904,26 @@ describe('/ai/generate generation conflict recovery', () => {
     expect(apiMock.post.mock.calls.filter(([url]) => url === '/v1/ai/generate-course')).toHaveLength(1);
   });
 
+  it('shows one recovery action when a generation conflict opens a held job', async () => {
+    mockConflict({ code: 'generation_already_in_progress', job_id: existingJobId });
+    apiMock.get.mockImplementation(async (url: string) => {
+      if (url.startsWith('/v1/documents/catalog')) return { data: { items: readyDocuments, page: { has_more: false } } } as any;
+      if (url === `/v1/ai/jobs/${existingJobId}`) return { data: { ...existingJob, status: 'reconciliation_required',
+        stage: 'interrupted', course_id: null, abandon_available: true, progress: 22 } } as any;
+      throw new Error(`Unexpected GET ${url}`);
+    });
+    render(<AIGeneratePage />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Правила ИБ/ }));
+    const generate = await screen.findByRole('button', { name: /Генерировать/ });
+    await waitFor(() => expect(generate).toBeEnabled());
+    fireEvent.click(generate);
+    fireEvent.click(await screen.findByRole('button', { name: 'Открыть существующий прогресс' }));
+    await screen.findByText('Ожидает сверки');
+    expect(screen.getAllByRole('button', { name: /результат неизвестен/i })).toHaveLength(1);
+    expect(screen.queryByText('Для этого набора документов уже идёт генерация.')).not.toBeInTheDocument();
+    expect(apiMock.post.mock.calls.filter(([url]) => url === '/v1/ai/generate-course')).toHaveLength(1);
+  });
+
   it('requires explicit acknowledgement before abandoning an unknown provider outcome and reconciles the exact job', async () => {
     mockConflict({ code: 'generation_already_in_progress', job_id: existingJobId });
     let reads = 0;

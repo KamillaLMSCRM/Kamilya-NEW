@@ -1407,7 +1407,9 @@ function GenerationWorkspace() {
           )}
         </div>
       )}
-      {generationConflict && (
+      {generationConflict && !(generationConflict.status === 'active'
+        && currentJob?.id === generationConflict.jobId
+        && (currentJob.status === 'reconciliation_required' || currentJob.status === 'interrupted')) && (
         <div className="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-foreground" role="alert">
           {generationConflict.status === 'invalid' ? (
             <>
@@ -1439,11 +1441,6 @@ function GenerationWorkspace() {
                       progress: generationConflict.job.progress ?? 0,
                     })}
                   </p>
-                  {generationConflict.job.abandon_available && (
-                    <button type="button" className="mt-3 rounded-lg border border-destructive/40 px-3 py-2 font-medium hover:bg-destructive/10" onClick={() => { setAbandonTargetJobId(generationConflict.job!.id); setAbandonDialog(true); }}>
-                      {abandonReconcileOnly ? unknownAbandonCopy.refresh : unknownAbandonCopy.action}
-                    </button>
-                  )}
                 </>
               ) : (
                 <button

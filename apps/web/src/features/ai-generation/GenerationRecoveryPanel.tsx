@@ -11,7 +11,8 @@ const copyByLanguage = {
     stages: { plan: 'Ответ по структуре курса', lesson: 'Ответ этапа подготовки уроков', review: 'Ответ этапа проверки', repair: 'Ответ этапа исправления' },
     resume: 'Продолжить с сохранённого места', replay: 'Продолжить с сохранённого ответа',
     check: 'Проверить статус',
-    checkReason: 'Результат запроса ещё не подтверждён. Проверьте состояние задания.',
+    jobNumber: 'Задание',
+    checkReason: 'Генерация приостановлена до сверки результата. Если статус сохраняется, передайте номер задания в поддержку.',
     replayReason: 'Доступен сохранённый ответ. Его можно использовать для продолжения задания.',
     resumeCheckReason: 'Система уточняет, принят ли запрос на продолжение.',
     interruptedReason: 'Создание курса приостановилось.',
@@ -21,7 +22,8 @@ const copyByLanguage = {
     stages: { plan: 'Курс құрылымы бойынша жауап', lesson: 'Сабақ дайындау кезеңінің жауабы', review: 'Тексеру кезеңінің жауабы', repair: 'Түзету кезеңінің жауабы' },
     resume: 'Сақталған жерден жалғастыру', replay: 'Сақталған жауаптан жалғастыру',
     check: 'Күйін тексеру',
-    checkReason: 'Сұрау нәтижесі әлі расталмаған. Тапсырманың күйін тексеріңіз.',
+    jobNumber: 'Тапсырма',
+    checkReason: 'Нәтиже тексерілгенше генерация тоқтатылды. Күйі өзгермесе, тапсырма нөмірін қолдау қызметіне жіберіңіз.',
     replayReason: 'Тапсырманы жалғастыру үшін сақталған жауапты пайдалануға болады.',
     resumeCheckReason: 'Жүйе жалғастыру сұрауының қабылданғанын тексеріп жатыр.',
     interruptedReason: 'Курсты жасау уақытша тоқтады.',
@@ -31,7 +33,8 @@ const copyByLanguage = {
     stages: { plan: 'Course outline response', lesson: 'Lesson preparation response', review: 'Review response', repair: 'Correction response' },
     resume: 'Continue from the saved stage', replay: 'Continue from saved response',
     check: 'Check status',
-    checkReason: 'The request outcome is still unconfirmed. Check the job status.',
+    jobNumber: 'Job',
+    checkReason: 'Generation is paused while the result is verified. If this status persists, share the job ID with support.',
     replayReason: 'A saved response is available. You can use it to continue this job.',
     resumeCheckReason: 'The system is checking whether the resume request was accepted.',
     interruptedReason: 'Course generation paused.',
@@ -80,6 +83,8 @@ export function GenerationRecoveryPanel({
   return <WorkspacePanel title={title}
     role={unknown ? 'alert' : 'status'} bodyClassName="space-y-3">
     <p className="text-sm">{explanation}</p>
+    {unknown && pendingOutcome && <Link className="text-sm text-primary underline underline-offset-4"
+      href={`/ai/generate?job_id=${encodeURIComponent(job.id)}`}>{copy.jobNumber} {job.id.slice(0, 8)}</Link>}
     {(savedStage || stageLabel) && <p className="text-sm text-muted-foreground">
       {savedStage ? copy.saved : copy.lastKnown} · {savedStage || stageLabel}
     </p>}

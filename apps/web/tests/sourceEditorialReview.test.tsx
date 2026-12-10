@@ -391,16 +391,25 @@ describe('source editorial review', () => {
     expect(screen.getByLabelText('Согласованная формулировка')).toHaveValue(updated);
   });
 
-  it('keeps an unconfirmed finding visible without asking the human to repair its evidence', async () => {
+  it('lets the methodologist verify a finding without an automatic source quote', async () => {
     const review = fixture();
     review.questions[0] = { ...review.questions[0], start: null, end: null, quote: '',
       needs_source_verification: true };
     mocks.get.mockResolvedValue({ data: review });
     render(<SourceEditorialReview />);
-    expect(await screen.findByText('Автоматическая проверка замечаний: 1')).toBeVisible();
+    fireEvent.click(await screen.findByRole('button', { name: 'К первому открытому вопросу' }));
     expect(screen.getByRole('button', { name: 'Утвердить редакцию' })).toBeDisabled();
-    expect(screen.queryByLabelText('Точная цитата из оригинала')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Точная цитата из оригинала')).toBeRequired();
     expect(screen.queryByRole('link', { name: 'Перейти к генерации' })).not.toBeInTheDocument();
+    const resolution = { id: 'boundary', start: null, end: null, before: '', after: '', reason, decision: 'keep' as const };
+    mocks.post.mockResolvedValueOnce({ data: { ...review, revision: 4, questions: [{ ...review.questions[0], resolution }] } });
+    fireEvent.click(screen.getByLabelText('Оставить формулировку'));
+    fireEvent.change(screen.getByLabelText('Основание решения'), { target: { value: reason } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить решение' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Утвердить редакцию' })).toBeEnabled());
+    expect(mocks.post).toHaveBeenCalledWith('/v1/documents/' + id + '/editorial-review', expect.objectContaining({
+      action: 'resolve', expected_revision: 3, item_id: 'boundary', decision: 'keep', reason,
+    }));
   });
 
   it('lets the methodologist correct a missed issue and preserves the input when the quote cannot be located', async () => {
@@ -504,13 +513,13 @@ describe('source editorial review', () => {
     expect(mocks.post.mock.calls[0][1]).not.toHaveProperty('replacement');
   });
 
-  it('keeps unverified machine findings outside the human decision form', async () => {
+  it('keeps unresolved machine findings in the same list as other blockers', async () => {
     const data = fixture();
     data.questions[0].needs_source_verification = true;
     mocks.get.mockResolvedValue({ data });
     render(<SourceEditorialReview />);
-    expect(await screen.findByText('Автоматическая проверка замечаний: 1')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Сохранить решение' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /1\. До 45 МРП.*Сверьте с оригиналом/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Сохранить решение' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Утвердить редакцию' })).toBeDisabled();
     expect(mocks.post).not.toHaveBeenCalled();
   });
