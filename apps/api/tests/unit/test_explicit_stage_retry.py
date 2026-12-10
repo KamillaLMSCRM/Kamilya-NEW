@@ -9,11 +9,15 @@ import pytest
 from pydantic import ValidationError
 
 from app.modules.ai import job_service
+from app.modules.ai.production_smoke_route import PRODUCTION_SMOKE_TENANT
 from app.modules.ai.qa_luna_dev_route import QA_TENANT
 from app.modules.ai.v3 import explicit_stage_retry as retry
 from app.modules.ai.v3.pending_stage_transactions import KEY as PENDING_KEY
 from app.modules.ai.v3.qa_luna_pending_policy import KEY as ROUTE_KEY
 from app.modules.ai.v3.qa_luna_pending_policy import MANAGED_POLICY
+from app.modules.ai.v3.revision_policy import (
+    POLICY as REVISION_POLICY,
+)
 from app.modules.ai.v3.revision_policy import (
     SIMPLE_COURSE_REVIEW_V9_POLICY,
     SIMPLE_COURSE_REVIEW_V11_POLICY,
@@ -158,6 +162,54 @@ def metadata_case(case):
     case.job.result[PENDING_KEY]['entries'] = {case.digest: {
         'claim_key': case.claim, 'result_key': case.result, 'token': '9'*32}}
     return case
+
+
+@pytest.mark.asyncio
+async def test_production_smoke_repair_fences_and_reuses_native_prefix(owned_case):
+    c = owned_case
+    c.job.tenant_id = PRODUCTION_SMOKE_TENANT
+    c.settings.DEPLOYMENT_ENVIRONMENT = "kz-production"
+    c.settings.AI_PRODUCTION_SMOKE_LUNA_ONLY = True
+    c.job.errors = ["generation_stage_outcome_unknown"]
+    analysis = c.job.params["source_analysis"]
+    del analysis[ROUTE_KEY]
+    analysis.update(v3_review_policy=SIMPLE_COURSE_REVIEW_V12_POLICY, v3_revision_policy=REVISION_POLICY)
+    c.job.result["v3_native_profile_binding"] = {
+        "policy": "v3-native-profile-binding-v1", "fingerprint": "b" * 64}
+    target = {**c.plan, "tenant_id": str(PRODUCTION_SMOKE_TENANT), "stage": "repair",
+              "group_id": f"practical:simple:lookup:v12:{'c'*64}:base={'e'*64}:context={'f'*64}:round=0:output=32768"}
+    digest = _digest(target)
+    claim, result = "v3-stage-claim:" + digest, "v3-stage-result:" + digest
+    c.fake.plans.update({claim: target, result: target})
+    c.fake.values[claim] = {"identity": digest, "claim_token": "9" * 32}
+    c.job.result[PENDING_KEY]["entries"] = {digest: {"claim_key": claim, "result_key": result, "token": "9" * 32}}
+    old = {**target, "stage": "lesson", "group_id": target["group_id"].replace("base=" + "e" * 64, "base=" + "a" * 64)}
+    old_digest = _digest(old)
+    response = {"result": "synthetic existing lesson"}
+    saved = {"identity": old_digest, "response": response, "response_sha256": _digest(response)}
+    c.inventory.return_value = {old_digest: {"plan": old, "response_sha256": _digest(response),
+                                              "checkpoint_sha256": _digest(saved)}}
+
+    assert await retry.retry_candidate(None, c.job, uuid4(), c.settings) is None
+    c.settings.AI_PRODUCTION_SMOKE_LUNA_ONLY = False
+    assert await retry.retry_candidate(None, c.job, c.actor, c.settings) is None
+    c.settings.AI_PRODUCTION_SMOKE_LUNA_ONLY = True
+    request = retry.UnknownStageRetryRequest(stage_sha256=digest, recovery_id=uuid4(),
+                                              acknowledge_unknown_outcome=True)
+    await retry.authorize_retry(None, c.job, c.actor, c.settings, request)
+    assert c.fake.values[claim]["identity"] == digest
+    assert await retry.retry_candidate(None, c.job, c.actor, c.settings) is None
+    guard = SimpleNamespace(explicit_stage_retries=retry.checked_ledger(c.job.params),
+                            read_owned_value=AsyncMock(return_value=saved))
+    with pytest.raises(ValueError, match="prefix_incomplete"):
+        await retry.guard_recovery_stage(guard, target)
+    await retry.guard_recovery_stage(guard, old)
+    await retry.guard_recovery_stage(guard, target)
+    assert retry.retry_plan(old, guard.explicit_stage_retries) == old
+    assert retry.retry_plan(target, guard.explicit_stage_retries)["explicit_recovery"]["original_stage_sha256"] == digest
+    guard.read_owned_value.return_value = {**saved, "response_ordered_json": "changed"}
+    with pytest.raises(ValueError, match="cached_result_changed"):
+        await retry.guard_recovery_stage(guard, old)
 
 
 @pytest.mark.asyncio

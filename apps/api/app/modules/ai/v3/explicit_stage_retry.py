@@ -1,4 +1,4 @@
-"""One acknowledged DEV QA retry; original unknown claim and completed work survive."""
+"""One acknowledged retry of an owned unfinished stage, with a frozen prefix."""
 from __future__ import annotations
 
 import copy
@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, field_validator
 from sqlalchemy import select
 
 from app.models.ai_generation_checkpoint import AIGenerationRun
+from app.modules.ai.production_smoke_route import PRODUCTION_SMOKE_TENANT, uses_production_smoke_route
 from app.modules.ai.qa_luna_dev_route import QA_TENANT
 from app.modules.ai.v3.pending_rejection_receipt import KEY as REJECTION_KEY
 from app.modules.ai.v3.pending_stage_journal import PendingStageJournal
@@ -30,6 +31,7 @@ from app.modules.ai.v3.stage_checkpoint import _digest, _validate_direct_metadat
 
 KEY = 'v3_explicit_stage_retries'
 POLICY = 'v3-explicit-unknown-stage-retry-v1'
+NATIVE_SMOKE = 'native-production-smoke'
 COMPACT_REVIEW_WIRE = 'compact-review-wire-v1'
 _HEX = re.compile(r'[a-f0-9]{64}')
 _LITERAL_GROUP = re.compile(
@@ -172,6 +174,12 @@ def checked_ledger(params: Any) -> dict[str, Any] | None:
             if required_stage is None or entry['original_plan']['stage'] != required_stage or not _literal_stage(
                     entry['original_plan']):
                 raise ValueError('explicit_stage_retry_ledger_invalid')
+        native = entry.get('profile') == NATIVE_SMOKE
+        if 'profile' in entry and (not native or 'replacement' in entry
+                or entry['original_plan']['tenant_id'] != str(PRODUCTION_SMOKE_TENANT)
+                or entry['original_plan']['stage'] != 'repair' or not _literal_stage(entry['original_plan'])):
+            raise ValueError('explicit_stage_retry_ledger_invalid')
+        evidence_key = 'checkpoint_sha256' if native else 'direct_metadata_sha256'
         for key in ('recovery_id', 'actor_id'):
             if str(UUID(entry[key])) != entry[key]:
                 raise ValueError('explicit_stage_retry_ledger_invalid')
@@ -180,13 +188,13 @@ def checked_ledger(params: Any) -> dict[str, Any] | None:
             raise ValueError('explicit_stage_retry_inventory_invalid')
         groups = set()
         for sid, row in inventory.items():
-            if (not isinstance(row, dict) or set(row) != {'plan', 'response_sha256', 'direct_metadata_sha256'}
+            if (not isinstance(row, dict) or set(row) != {'plan', 'response_sha256', evidence_key}
                     or not _plan_valid(row['plan']) or _digest(row['plan']) != sid or sid == digest
                     or any(row['plan'][k] != entry['original_plan'][k]
                            for k in ('tenant_id', 'job_id', 'source_sha256', 'route_fingerprint'))
                     or row['plan']['group_id'] in groups
                     or any(not isinstance(row[k], str) or not _HEX.fullmatch(row[k])
-                           for k in ('response_sha256', 'direct_metadata_sha256'))):
+                           for k in ('response_sha256', evidence_key))):
                 raise ValueError('explicit_stage_retry_inventory_invalid')
             groups.add(row['plan']['group_id'])
     return copy.deepcopy(ledger)
@@ -210,20 +218,30 @@ def retry_plan(original_plan: dict[str, Any], ledger: dict[str, Any] | None) -> 
 async def retry_candidate(db: Any, job: Any, actor_id: Any, settings: Any) -> dict[str, Any] | None:
     """Read-only proof; admission calls again while holding tenant and job locks."""
     try:
-        if (str(job.tenant_id) != str(QA_TENANT) or not isinstance(actor_id, UUID) or job.user_id != actor_id
-                or job.status != 'interrupted' or job.course_id is not None
-                or getattr(settings, 'DEPLOYMENT_ENVIRONMENT', None) != 'render-development'
-                or getattr(settings, 'AI_MANAGED_LUNA_QA_DEV_ENABLED', False) is not True
-                or getattr(settings, 'AI_DIRECT_LUNA_QA_DEV_ENABLED', False) is not False
-                or getattr(settings, 'AI_QA_LUNA_DEV_ENABLED', False) is not True):
+        native = uses_production_smoke_route(settings, job.tenant_id)
+        managed = (str(job.tenant_id) == str(QA_TENANT)
+                   and getattr(settings, 'DEPLOYMENT_ENVIRONMENT', None) == 'render-development'
+                   and getattr(settings, 'AI_MANAGED_LUNA_QA_DEV_ENABLED', False) is True
+                   and getattr(settings, 'AI_DIRECT_LUNA_QA_DEV_ENABLED', False) is False
+                   and getattr(settings, 'AI_QA_LUNA_DEV_ENABLED', False) is True)
+        if (not (native or managed) or not isinstance(actor_id, UUID) or job.user_id != actor_id
+                or job.status != 'interrupted' or job.course_id is not None):
             return None
         params = job.params if isinstance(job.params, dict) else {}
         analysis = params.get('source_analysis')
         if (not isinstance(analysis, dict) or analysis.get('generation_engine') != 'evidence_v3'
                 or analysis.get('v3_review_policy') not in {SIMPLE_COURSE_REVIEW_V9_POLICY, SIMPLE_COURSE_REVIEW_V11_POLICY, SIMPLE_COURSE_REVIEW_V12_POLICY}
-                or analysis.get(QA_KEY) != MANAGED_POLICY
+                or analysis.get(QA_KEY) != (None if native else MANAGED_POLICY)
                 or 'source_reference_review_required' in (job.errors or [])):
             return None
+        if native:
+            from app.modules.ai.v3.revision_policy import POLICY as REVISION_POLICY
+            from app.modules.ai.v3.revision_policy import read_policy
+
+            if (analysis['v3_review_policy'] != SIMPLE_COURSE_REVIEW_V12_POLICY
+                    or read_policy(analysis) != REVISION_POLICY
+                    or job.errors != ['generation_stage_outcome_unknown']):
+                return None
         entries = checked_entries(job.result)
         if (len(entries) != 1 or any(k in job.result for k in
                 ('source_first_commit_intent', 'source_first_partitioned_commit_intent'))):
@@ -238,17 +256,29 @@ async def retry_candidate(db: Any, job: Any, actor_id: Any, settings: Any) -> di
         saved = await journal.repository.load_plan(db, tenant_id=journal.tenant_id,
                                                   generation_key=journal._owned_key(entry['claim_key']))
         plan = dict(saved.plan_payload)
+        if native:
+            from app.modules.ai.v3.managed_rejection_quarantine import KEY as QUARANTINE_KEY
+            from app.modules.ai.v3.native_profile_binding import KEY as NATIVE_KEY
+            from app.modules.ai.v3.native_profile_binding import POLICY_ID as NATIVE_POLICY
+
+            if (plan.get('stage') != 'repair' or not _literal_stage(plan)
+                    or any(key in job.result for key in (QUARANTINE_KEY, REJECTION_KEY))):
+                return None
+            route_binding = job.result.get(NATIVE_KEY)
+            route_policy = NATIVE_POLICY
+        else:
+            route_binding = job.result.get('v3_owned_route_binding')
+            route_policy = 'v3-owned-route-binding-v1'
         if (not _retry_frontier(plan)
                 or analysis['v3_review_policy'] == SIMPLE_COURSE_REVIEW_V9_POLICY and ':v9:' not in plan['group_id']
                 or analysis['v3_review_policy'] == SIMPLE_COURSE_REVIEW_V11_POLICY and not _metadata_frontier(plan)
                 or analysis['v3_review_policy'] == SIMPLE_COURSE_REVIEW_V12_POLICY and not _literal_stage(plan)
                 or _digest(plan) != digest or plan['job_id'] != str(job.id)
                 or plan['tenant_id'] != str(job.tenant_id)
-                or job.result.get('v3_owned_route_binding') != {
-                    'policy': 'v3-owned-route-binding-v1', 'fingerprint': plan['route_fingerprint']}):
+                or route_binding != {'policy': route_policy, 'fingerprint': plan['route_fingerprint']}):
             return None
         replacement = None
-        if analysis['v3_review_policy'] == SIMPLE_COURSE_REVIEW_V12_POLICY:
+        if not native and analysis['v3_review_policy'] == SIMPLE_COURSE_REVIEW_V12_POLICY:
             if plan['stage'] == 'review':
                 access = analysis.get(SOURCE_ACCESS_KEY)
                 if (not isinstance(access, dict) or not _LITERAL_GROUP.fullmatch(plan['group_id'])
@@ -276,6 +306,8 @@ async def retry_candidate(db: Any, job: Any, actor_id: Any, settings: Any) -> di
         result = {'stage': digest, 'original_plan': plan, 'pending_sha256': _digest(job.result[PENDING_KEY])}
         if replacement is not None:
             result['replacement'] = replacement
+        if native:
+            result['profile'] = NATIVE_SMOKE
         return result
     except Exception:
         return None
@@ -297,7 +329,11 @@ async def authorize_retry(db: Any, job: Any, actor_id: Any, settings: Any,
         await resolve_pins(db, UUID(str(job.tenant_id)), tuple(selected), analysis[SOURCE_PINS])
     except Exception:
         raise ValueError('explicit_stage_retry_source_unverified') from None
-    completed = await completed_inventory(db, job, actor_id)
+    native = candidate.get('profile') == NATIVE_SMOKE
+    completed = await completed_inventory(db, job, actor_id, native=True) if native else await completed_inventory(
+        db, job, actor_id)
+    if native and not any(row['plan']['stage'] == 'lesson' for row in completed.values()):
+        raise ValueError('explicit_stage_retry_inventory_invalid')
     ledger = checked_ledger(job.params) or {'policy': POLICY, 'entries': {}}
     if any(e['recovery_id'] == str(request.recovery_id) for e in ledger['entries'].values()):
         raise ValueError('explicit_stage_retry_already_used')
@@ -317,7 +353,7 @@ async def authorize_retry(db: Any, job: Any, actor_id: Any, settings: Any,
     return copy.deepcopy(entry)
 
 
-async def completed_inventory(db: Any, job: Any, actor_id: UUID) -> dict[str, Any]:
+async def completed_inventory(db: Any, job: Any, actor_id: UUID, *, native: bool = False) -> dict[str, Any]:
     journal = PendingStageJournal(str(job.tenant_id), actor_id, str(job.id), None)
     rows = (await db.scalars(select(AIGenerationRun).where(
         AIGenerationRun.tenant_id == job.tenant_id, AIGenerationRun.source_job_id == str(job.id)))).all()
@@ -343,10 +379,16 @@ async def completed_inventory(db: Any, job: Any, actor_id: UUID) -> dict[str, An
                 or value.get('response_sha256') != _digest(value['response'])):
             raise ValueError('explicit_stage_retry_inventory_invalid')
         _validate_direct_metadata(value)
-        if 'direct_metadata_sha256' not in value:
+        if native:
+            if 'direct_metadata_sha256' in value or 'direct_metadata' in value:
+                raise ValueError('explicit_stage_retry_inventory_invalid')
+            evidence = {'checkpoint_sha256': _digest(value)}
+        elif 'direct_metadata_sha256' not in value:
             raise ValueError('explicit_stage_retry_inventory_invalid')
+        else:
+            evidence = {'direct_metadata_sha256': value['direct_metadata_sha256']}
         result[digest] = {'plan': plan, 'response_sha256': value['response_sha256'],
-                          'direct_metadata_sha256': value['direct_metadata_sha256']}
+                          **evidence}
     return result
 
 
@@ -373,8 +415,11 @@ async def guard_recovery_stage(journal: Any, original: dict[str, Any],
         value = await journal.read_owned_value('v3-stage-result:' + digest, original)
         if (row['plan'] != original or not isinstance(value, dict) or value.get('identity') != digest
                 or value.get('response_sha256') != row['response_sha256']
-                or value.get('direct_metadata_sha256') != row['direct_metadata_sha256']
                 or _digest(value.get('response')) != row['response_sha256']):
+            raise ValueError('explicit_stage_retry_cached_result_changed')
+        if (entry.get('profile') == NATIVE_SMOKE and _digest(value) != row['checkpoint_sha256']
+                or entry.get('profile') != NATIVE_SMOKE
+                and value.get('direct_metadata_sha256') != row['direct_metadata_sha256']):
             raise ValueError('explicit_stage_retry_cached_result_changed')
         _validate_direct_metadata(value)
         seen.add(digest)
