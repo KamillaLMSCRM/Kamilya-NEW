@@ -31,13 +31,19 @@ _SAFE_FINALIZE_CODES = frozenset({
 
 
 def _valid_replay_audit(value: Any, *, stage: str | None = None) -> bool:
-    return (isinstance(value, dict)
-            and set(value) == {"policy", "stage_sha256", "body_sha256", "wire_request_sha256", "model"}
+    if not isinstance(value, dict):
+        return False
+    common = {"policy", "stage_sha256", "body_sha256"}
+    native = "provider" in value
+    request_key = "request_sha256" if native else "wire_request_sha256"
+    provider_key = "provider" if native else "model"
+    providers = {"deepseek"} if native else {"gpt-5.6-luna", "gpt-6-luna"}
+    return (set(value) == common | {request_key, provider_key}
             and value.get("policy") == "v3-retained-author-replay-v1"
             and (stage is None or value.get("stage_sha256") == stage)
-            and all(isinstance(value.get(key), str) and re.fullmatch(r"[0-9a-f]{64}", value[key]) is not None
-                    for key in ("stage_sha256", "body_sha256", "wire_request_sha256"))
-            and value.get("model") in {"gpt-5.6-luna", "gpt-6-luna"})
+            and all(isinstance(value.get(key), str) and re.fullmatch(r"[a-f0-9]{64}", value[key]) is not None
+                    for key in ("stage_sha256", "body_sha256", request_key))
+            and isinstance(value.get(provider_key), str) and value[provider_key] in providers)
 
 
 def verify_repair_slot(job: Any, plan: dict[str, Any], *, required: bool = False) -> bool:
@@ -286,6 +292,7 @@ async def finalize_pending(*, journal: Any, user_id: Any, plan: dict[str, Any], 
             if replay_audit is not None:
                 from app.modules.ai.delivery_ownership import delivery_id
                 from app.modules.ai.v3.managed_rejection_quarantine import KEY as QUARANTINE_KEY
+                from app.modules.ai.v3.native_review_recovery import is_native_review_receipt
                 from app.modules.ai.v3.retained_author_replay import (
                     AUTHORIZATION_KEY,
                     AUTHORIZATION_POLICY,
@@ -293,19 +300,24 @@ async def finalize_pending(*, journal: Any, user_id: Any, plan: dict[str, Any], 
                 )
                 reference = job.result.get(QUARANTINE_KEY, {}).get("entries", {}).get(digest, {})
                 authorization = (job.params or {}).get(AUTHORIZATION_KEY, {})
+                if "provider" in replay_audit:
+                    receipt_matches = (is_native_review_receipt(job, plan, reference)
+                                       and replay_audit.get("request_sha256") == reference.get("request_sha256")
+                                       and replay_audit.get("provider") == reference.get("provider"))
+                else:
+                    receipt_matches = (is_retained_stage_plan(plan)
+                                       and replay_audit.get("wire_request_sha256") == reference.get("wire_request_sha256"))
                 if (not _valid_replay_audit(replay_audit, stage=digest)
                         or replay_audit.get("policy") != AUTHORIZATION_POLICY or replay_audit.get("stage_sha256") != digest
                         or replay_audit.get("body_sha256") != reference.get("body_sha256")
-                        or replay_audit.get("wire_request_sha256") != reference.get("wire_request_sha256")
-                        or replay_audit.get("model") not in {"gpt-5.6-luna", "gpt-6-luna"}
+                        or not receipt_matches
                         or not isinstance(authorization, dict)
                         or set(authorization) != {"policy", "stage", "body_sha256", "pending_sha256", "delivery_id"}
                         or authorization.get("policy") != AUTHORIZATION_POLICY or authorization.get("stage") != digest
                         or authorization.get("body_sha256") != replay_audit.get("body_sha256")
                         or authorization.get("pending_sha256") != _digest(job.result[KEY])
                         or authorization.get("delivery_id") != delivery_id.get()
-                        or reference.get("route_fingerprint") != plan.get("route_fingerprint")
-                        or not is_retained_stage_plan(plan)):
+                        or reference.get("route_fingerprint") != plan.get("route_fingerprint")):
                     raise ValueError("v3_pending_replay_audit_invalid")
             verify_repair_slot(job, plan, required=True)
             stored_claim = await journal.read_owned_value_in_session(session, claim_key, plan)

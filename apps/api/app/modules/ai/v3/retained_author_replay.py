@@ -9,6 +9,7 @@ from uuid import UUID
 
 from app.modules.ai.v3.managed_rejection_quarantine import KEY, POLICY, private_key, private_plan
 from app.modules.ai.v3.managed_rejection_quarantine import _valid_reference as _valid_quarantine_reference
+from app.modules.ai.v3.native_review_recovery import is_native_review_receipt, normalize_retained_review
 from app.modules.ai.v3.pending_stage_journal import PendingStageJournal
 from app.modules.ai.v3.pending_stage_transactions import checked_entries
 from app.modules.ai.v3.stage_checkpoint import _digest
@@ -136,17 +137,19 @@ async def owned_candidate(db: Any, job: Any) -> dict[str, Any] | None:
                 or digest not in quarantine["entries"]):
             return None
         reference = quarantine["entries"][digest]
-        if (reference.get('complete_http_response') is not True
-                or type(reference.get('status')) is not int or reference.get('status') != 200
-                or reference.get('phase') not in {'structured_shape', 'stage_validation', 'stage_finalize'}):
-            return None
+        managed = (reference.get('complete_http_response') is True
+                   and type(reference.get('status')) is int and reference.get('status') == 200
+                   and reference.get('phase') in {'structured_shape', 'stage_validation', 'stage_finalize'})
         journal = PendingStageJournal(str(job.tenant_id), job.user_id, str(job.id), None)
         saved_plan = await journal.repository.load_plan(db, tenant_id=journal.tenant_id,
                                                         generation_key=journal._owned_key(entry["claim_key"]))
         plan = dict(saved_plan.plan_payload)
+        native = is_native_review_receipt(job, plan, reference)
+        if not (managed or native):
+            return None
         if (_digest(plan) != digest or plan.get("schema") != "v3-stage-checkpoint-v1"
-                or not is_retained_stage_plan(plan)
-                or not retained_phase_allowed(plan, reference.get('phase'))
+                or (managed and (not is_retained_stage_plan(plan)
+                                 or not retained_phase_allowed(plan, reference.get('phase'))))
                 or plan.get("tenant_id") != journal.tenant_id or plan.get("job_id") != journal.job_id
                 or plan.get("route_fingerprint") != reference.get("route_fingerprint")):
             return None
@@ -185,9 +188,11 @@ async def owned_candidate(db: Any, job: Any) -> dict[str, Any] | None:
         raw = base64.b64decode(receipt["raw_base64"], validate=True)
         if (type(receipt.get("byte_count")) is not int or len(raw) != receipt["byte_count"]
                 or len(raw) > 2097152 or hashlib.sha256(raw).hexdigest() != receipt.get("body_sha256")
-                or not isinstance(receipt.get("wire_request_sha256"), str)
-                or re.fullmatch(r"[0-9a-f]{64}", receipt["wire_request_sha256"]) is None):
+                or (managed and (not isinstance(receipt.get("wire_request_sha256"), str)
+                                 or re.fullmatch(r"[a-f0-9]{64}", receipt["wire_request_sha256"]) is None))):
             return None
+        if native:
+            normalize_retained_review(plan, raw.decode("utf-8"))
         if is_literal_joint_stage(plan):
             import json
 

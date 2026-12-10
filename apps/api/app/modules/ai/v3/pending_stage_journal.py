@@ -32,6 +32,7 @@ class PendingStageJournal(WorkerCycleJournal):
         self.verify_source = verify_source
         self.completed_extraction_parent_job_id: str | None = None
         self.native_generation_seconds: float | None = None
+        self.native_review_replay = False
         self.explicit_stage_retries: dict[str, Any] | None = None
 
     async def run_pending(self, *, plan: dict[str, Any], result_key: str, claim_key: str,
@@ -53,6 +54,15 @@ class PendingStageJournal(WorkerCycleJournal):
                 return (await base_verify(session, job, checked_plan) is True
                         and await _owned_claim_guard(session, job, checked_plan) is True)
             verify_source = guarded
+        if self.native_review_replay:
+            from app.modules.ai.v3.native_review_recovery import recover_review
+
+            if not callable(verify_source):
+                raise ExtractionOutcomeUnknownError("v3_native_review_replay_unverified")
+            return await recover_review(
+                self, plan=plan, result_key=result_key, claim_key=claim_key, validate_value=validate_value,
+                validate_response=validate_response, verify_source=verify_source,
+            )
         digest = _digest(plan)
         marker = {"identity": digest, "claim_token": uuid4().hex}
         restored = await claim_with_pending(journal=self, user_id=self.user_id, plan=plan, result_key=result_key,

@@ -17,6 +17,10 @@ async def bind_native_profile(*, journal: Any, user_id: Any, client: V3ProfiledC
         raise ValueError("v3_native_profile_scope_invalid")
     expected = {"policy": POLICY_ID, "fingerprint": client.cache_fingerprint()}
     try:
+        from app.modules.ai.delivery_ownership import delivery_id
+        from app.modules.ai.v3.pending_stage_transactions import has_pending
+        from app.modules.ai.v3.retained_author_replay import AUTHORIZATION_KEY
+
         async with journal.sessions() as session:
             job = await _locked_job(session, journal, user_id)
             if read_policy(job.params.get("source_analysis")) != POLICY:
@@ -26,7 +30,11 @@ async def bind_native_profile(*, journal: Any, user_id: Any, client: V3ProfiledC
                 raise ValueError("v3_native_profile_route_changed")
             if previous is None:
                 job.result = {**(job.result or {}), KEY: expected}
+            marker = job.params.get(AUTHORIZATION_KEY)
+            replay = (has_pending(job.result) and isinstance(marker, dict)
+                      and delivery_id.get() is not None and marker.get("delivery_id") == delivery_id.get())
             await session.commit()
         journal.expected_native_profile = expected
+        journal.native_review_replay = replay
     except Exception:
         raise ExtractionOutcomeUnknownError("v3_native_profile_binding_unverified") from None
