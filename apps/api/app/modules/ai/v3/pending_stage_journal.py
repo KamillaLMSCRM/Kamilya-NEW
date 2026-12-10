@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID, uuid4
@@ -24,6 +25,8 @@ from app.modules.ai.v3.pending_stage_transactions import (
 from app.modules.ai.v3.rejected_artifact import ModelArtifactRejectedError
 from app.modules.ai.v3.stage_checkpoint import _digest
 from app.modules.ai.worker_lesson_cycle import WorkerCycleJournal
+
+logger = logging.getLogger(__name__)
 
 
 class PendingStageJournal(WorkerCycleJournal):
@@ -78,13 +81,16 @@ class PendingStageJournal(WorkerCycleJournal):
         phase = "stage_validation"
         diagnostic_phase = "stage_claim_check"
         received: Any = None
+        recovered_rejection: ModelArtifactRejectedError | None = None
 
         def diagnostic(error: BaseException) -> StageDiagnostic:
             stage = plan.get("stage")
             stage = stage if stage in ("lesson", "review", "repair") else "extraction"
             if isinstance(error, ModelResponseContractError):
                 return StageDiagnostic(stage, diagnostic_phase, error.code, error.problem_field)
-            if isinstance(error, TimeoutError):
+            if isinstance(error, ModelArtifactRejectedError) and error.completion_confirmed:
+                code = "v3_provider_completed_response_invalid"
+            elif isinstance(error, TimeoutError):
                 code = "v3_stage_timeout"
             elif isinstance(error, asyncio.CancelledError):
                 code = "v3_stage_cancelled"
@@ -108,6 +114,9 @@ class PendingStageJournal(WorkerCycleJournal):
                 pass
 
         async def retain_completed(cause: Exception) -> None:
+            if recovered_rejection is not None:
+                await retain_native(recovered_rejection)
+                return
             if isinstance(received, dict) and self.expected_native_profile is not None:
                 identity = plan.get("identity")
                 route = plan.get("route_fingerprint") or (identity.get("route_fingerprint") if isinstance(identity, dict) else None)
@@ -144,9 +153,21 @@ class PendingStageJournal(WorkerCycleJournal):
                                             "token": marker["claim_token"]}:
                     raise ValueError("v3_pending_marker_mismatch")
             diagnostic_phase = "model_response"
-            received = await invoke()
-            diagnostic_phase = "stage_validation"
-            response = validate_response(received)
+            try:
+                received = await invoke()
+            except ModelArtifactRejectedError as rejection:
+                if verify_source is None:
+                    raise
+                from app.modules.ai.v3.native_review_recovery import normalize_completed_review
+
+                try:
+                    response = validate_response(normalize_completed_review(job, self.job_id, plan, rejection))
+                except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
+                    raise rejection from None
+                recovered_rejection = rejection
+            else:
+                diagnostic_phase = "stage_validation"
+                response = validate_response(received)
             phase = diagnostic_phase = "stage_metadata"
             value = {"identity": digest, "response": response, "response_sha256": _digest(response)}
             custody_value = author_custody(received) if author_custody is not None else None
@@ -161,9 +182,12 @@ class PendingStageJournal(WorkerCycleJournal):
                 value["direct_metadata"] = metadata
                 value["direct_metadata_sha256"] = _digest(metadata)
             phase = diagnostic_phase = "stage_finalize"
-            return await finalize_pending(journal=self, user_id=self.user_id, plan=plan, result_key=result_key,
-                                          claim_key=claim_key, marker=marker, value=value, validate=validate_value,
-                                          verify_source=verify_source)
+            finalized = await finalize_pending(journal=self, user_id=self.user_id, plan=plan, result_key=result_key,
+                                               claim_key=claim_key, marker=marker, value=value, validate=validate_value,
+                                               verify_source=verify_source)
+            if recovered_rejection is not None:
+                logger.info("v3.native_review.binding_restored job_id=%s stage_sha256=%s", self.job_id, digest)
+            return finalized
         except ExtractionOutcomeUnknownError as exc:
             if exc.diagnostic is None:
                 exc.diagnostic = diagnostic(exc)

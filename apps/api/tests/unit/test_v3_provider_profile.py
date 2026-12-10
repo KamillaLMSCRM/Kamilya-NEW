@@ -1,6 +1,7 @@
 """Request-local V3 provider profile contract."""
 
 import base64
+import json
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -220,4 +221,90 @@ async def test_reasoning_only_response_from_provider_is_bound_not_replayed(monke
     record = caught.value.checked_receipt(job_id=job_id, route=profiled.cache_fingerprint(),
         request=_digest([messages, {"type": "json_object"}]))
     assert base64.b64decode(record["raw_base64"]) == b'{"partial":true}'
+    assert calls == ["deepseek"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("variant,finish_reason", [
+    ("missing", "stop"), ("same_duplicate", "stop"), ("conflicting", "stop"),
+    ("missing", "length"), ("missing", None), ("bad_source_ref", "stop"),
+])
+async def test_complete_unit_review_recovers_redundant_source_binding_without_retry(monkeypatch, variant, finish_reason):
+    from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError
+    from app.modules.ai.v3.native_profile_binding import KEY, POLICY_ID
+    from app.modules.ai.v3.normalized_editorial_review import normalized_review_format
+    from app.modules.ai.v3.pending_stage_transactions import has_pending
+    from app.modules.ai.v3.practical_author_transport import normalize_practical_author
+    from app.modules.ai.v3.revision_policy import (
+        KEY as REVISION_KEY,
+    )
+    from app.modules.ai.v3.revision_policy import (
+        POLICY,
+        REVIEW_KEY,
+        SIMPLE_COURSE_REVIEW_V12_POLICY,
+    )
+    from app.modules.ai.v3.source_access_contract import access_format
+    from app.modules.ai.v3.stage_checkpoint import stage_once
+    from tests.unit.test_native_review_recovery import BASE, CONTEXT, INNER, PLAN, REPLY, SOURCE
+    from tests.unit.test_pending_stage_journal import journal
+
+    inner = normalized_review_format(["SRC1"], ["lesson-1"], ["question-1"], SOURCE, INNER["course_fingerprint"])
+    fmt = access_format(inner, SOURCE, CONTEXT, BASE, ["ROW1"])
+    reply = {**REPLY, "results": [dict(INNER)]}
+    if variant == "conflicting":
+        reply["results"][0]["source_fingerprint"] = "f" * 64
+    if variant == "bad_source_ref":
+        reply["results"][0]["narrative_sources"] = {"lesson-1": ["SRC2"]}
+    raw = json.dumps(reply)
+    if variant == "same_duplicate":
+        raw = '{"source_fingerprint": "' + SOURCE + '", ' + raw[1:]
+
+    calls = []
+
+    async def request(provider, _payload):
+        calls.append(provider.config.name)
+        return {"choices": [{"message": {"content": raw}, "finish_reason": finish_reason}],
+                "usage": {"prompt_tokens": 4, "completion_tokens": 2}}
+
+    monkeypatch.setattr(llm_client.LLMClient, "_request", request)
+    active, fake = journal(str(uuid4()))
+    profiled = V3ProfiledClient(client(), policy(), job_id=active.job_id)
+    route = profiled.cache_fingerprint()
+    active.review_policy_bound = True
+    active.expected_review_policy = SIMPLE_COURSE_REVIEW_V12_POLICY
+    fake.job.params["source_analysis"].update({REVISION_KEY: POLICY, REVIEW_KEY: SIMPLE_COURSE_REVIEW_V12_POLICY})
+    active.expected_native_profile = fake.job.result[KEY] = {"policy": POLICY_ID, "fingerprint": route}
+    messages = [{"role": "user", "content": "synthetic"}]
+
+    async def verify_source(*_args):
+        return True
+
+    async def invoke():
+        result = await profiled.ainvoke(messages, response_format=fmt)
+        return normalize_practical_author(result.content, fmt)
+
+    accepted = []
+
+    def validate(value):
+        accepted.append(value)
+
+    active.verify_source = verify_source
+    args = dict(journal=active, stage="review", group_id=PLAN["group_id"], source_sha256=SOURCE,
+                route_fingerprint=route, messages=messages, response_format=fmt, invoke=invoke,
+                response_validator=validate)
+    if finish_reason == "stop" and variant in {"missing", "same_duplicate"}:
+        expected = {**REPLY, "results": [{**INNER, "source_fingerprint": SOURCE}]}
+        assert await stage_once(**args) == expected
+        assert accepted and all(value == expected for value in accepted)
+        assert not has_pending(fake.job.result)
+        assert await stage_once(**args) == expected
+    else:
+        with pytest.raises(ExtractionOutcomeUnknownError) as held:
+            await stage_once(**args)
+        expected_code = ("v3_provider_completed_response_invalid" if finish_reason == "stop"
+                         else "v3_pending_provider_outcome_unknown")
+        assert held.value.diagnostic.code == expected_code
+        with pytest.raises(ExtractionOutcomeUnknownError):
+            await stage_once(**args)
+        assert not accepted and has_pending(fake.job.result)
     assert calls == ["deepseek"]

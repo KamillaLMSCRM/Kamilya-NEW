@@ -1,11 +1,13 @@
 """Recover redundant source bindings in one owned native unit-review protocol."""
 from __future__ import annotations
 
+import base64
 import json
 import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from app.modules.ai.v3.rejected_artifact import ModelArtifactRejectedError
 from app.modules.ai.v3.stage_checkpoint import _digest, ordered_response_fields
 
 HASH = r"[a-f0-9]{64}"
@@ -80,10 +82,24 @@ def is_native_review_receipt(job: Any, plan: dict[str, Any], receipt: dict[str, 
         and isinstance(analysis, dict)
         and read_policy(analysis) == POLICY
         and analysis.get(REVIEW_KEY) == SIMPLE_COURSE_REVIEW_V12_POLICY
+        and isinstance(job.result, dict)
         and job.result.get(KEY) == {"policy": POLICY_ID, "fingerprint": plan.get("route_fingerprint")}
         and receipt.get("route_fingerprint") == plan.get("route_fingerprint")
         and receipt.get("request_sha256") == plan.get("request_sha256")
     )
+
+
+def normalize_completed_review(job: Any, job_id: str, plan: dict[str, Any],
+                               rejection: ModelArtifactRejectedError) -> dict[str, Any]:
+    """Use only the completed response returned to this worker's active claim."""
+    route, request = plan.get("route_fingerprint"), plan.get("request_sha256")
+    if rejection.completion_confirmed is not True or not isinstance(route, str) or not isinstance(request, str):
+        raise ValueError("native_review_completion_unverified")
+    receipt = rejection.checked_receipt(job_id=job_id, route=route, request=request)
+    if not is_native_review_receipt(job, plan, {**receipt, "route_fingerprint": route}):
+        raise ValueError("native_review_completion_unverified")
+    raw = base64.b64decode(receipt["raw_base64"], validate=True).decode()
+    return normalize_retained_review(plan, raw)
 
 
 async def recover_review(
@@ -93,8 +109,6 @@ async def recover_review(
     verify_source: Callable[[Any, Any, dict[str, Any]], Awaitable[bool]],
 ) -> dict[str, Any]:
     """Reuse ready results while the exact pending native review is being restored."""
-    import base64
-
     from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError
     from app.modules.ai.v3.owned_stage_inspection import inspect_owned_stage
     from app.modules.ai.v3.pending_stage_transactions import finalize_pending

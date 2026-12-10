@@ -960,7 +960,8 @@ class LLMClient(_BaseProviderClient):
                 raise ModelArtifactRejectedError(rejected, provider=self.config.name,
                     model=data.get("model") if data.get("model") == self.config.model else None,
                     input_tokens=observed_usage.get("prompt_tokens"),
-                    output_tokens=observed_usage.get("completion_tokens")) from None
+                    output_tokens=observed_usage.get("completion_tokens"),
+                    completion_confirmed=data["choices"][0].get("finish_reason") == "stop") from None
         if not content:
             logger.warning(
                 f"[{self.config.name}] empty content, finish_reason=" f"{data['choices'][0].get('finish_reason')}"

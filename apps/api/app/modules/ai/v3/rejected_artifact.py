@@ -16,12 +16,12 @@ _PHASES = {"provider_contract", "stage_validation", "stage_metadata", "stage_fin
 class ModelArtifactRejectedError(ValueError):
     """Never authorizes acceptance, retry, refund or unscoped persistence."""
 
-    __slots__ = ("_raw", "_metadata", "_job", "_route", "_request", "_phase", "_sealed")
+    __slots__ = ("_raw", "_metadata", "_job", "_route", "_request", "_phase", "completion_confirmed", "_sealed")
 
     def __init__(self, content: str, *, provider: str | None = None, model: str | None = None,
                  input_tokens: int | None = None, output_tokens: int | None = None,
                  job_id: str | None = None, route: str | None = None, request: str | None = None,
-                 phase: str = "provider_contract"):
+                 phase: str = "provider_contract", completion_confirmed: bool = False):
         super().__init__(_CODE)
         raw = content.encode("utf-8")
         if len(raw) > 2 * 1024 * 1024 or phase not in _PHASES:
@@ -32,6 +32,7 @@ class ModelArtifactRejectedError(ValueError):
             "input_tokens": input_tokens if type(input_tokens) is int and input_tokens >= 0 else None,
             "output_tokens": output_tokens if type(output_tokens) is int and output_tokens >= 0 else None})
         self._job, self._route, self._request, self._phase = job_id, route, request, phase
+        self.completion_confirmed = completion_confirmed
         self._sealed = True
 
     def __setattr__(self, name: str, value: object) -> None:
@@ -51,7 +52,7 @@ class ModelArtifactRejectedError(ValueError):
         return ModelArtifactRejectedError(self._raw.decode("utf-8"), provider=cast(str | None, self._metadata["provider"]),
             model=cast(str | None, self._metadata["reported_model"]), input_tokens=cast(int | None, self._metadata["input_tokens"]),
             output_tokens=cast(int | None, self._metadata["output_tokens"]), job_id=job_id, route=route, request=request,
-            phase=phase or self._phase)
+            phase=phase or self._phase, completion_confirmed=self.completion_confirmed)
 
     def checked_receipt(self, *, job_id: str, route: str, request: str) -> dict[str, Any]:
         if (self._job, self._route, self._request) != (job_id, route, request) or self._job is None:

@@ -12,8 +12,10 @@ from tests.unit.test_pending_stage_transactions import TxJournal
 from tests.unit.test_v3_extraction_checkpoint import identity
 
 
-def journal():
+def journal(job_id=None):
     fake = TxJournal()
+    if job_id is not None:
+        fake.job_id = job_id
     user = uuid4()
     fake.job.user_id = user
     result = PendingStageJournal(fake.tenant_id, user, fake.job_id, fake.sessions)

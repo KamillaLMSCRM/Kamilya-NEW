@@ -11995,3 +11995,12 @@ any provider intent, then replaced candidate test evidence; no model repeats.
 - Fix: use the existing worker key digest for the key and the stage digest for the response identity.
 - Verification: DEV returned the saved lesson stage after a real journal write, and the resumed task read the same response from PostgreSQL.
 - Prevention: verify the detailed status with a checkpoint written by the actual worker journal on DEV PostgreSQL. Build local fixtures with the existing journal key function.
+
+## AI-JOBS-010 - A recoverable review response froze generation
+
+- Date: 2026-12-10.
+- Symptom: generation stopped during lesson review even though the provider response was retained and the expected source binding could be derived from it.
+- Cause: the provider contract rejected a missing inner source fingerprint. The worker put a recoverable contract error and an unconfirmed provider outcome into the same hold path.
+- Fix: recover the redundant field in a confirmed, current DeepSeek V12 lesson review. Require the exact job, request, route, source and context. Run the original validators before committing the checkpoint. The worker makes a single provider request for that stage.
+- Verification: the old code held a synthetic response with the same defect on isolated VPS DEV PostgreSQL. The candidate committed and reused the checkpoint under the runtime database role. A truncated response still held. External provider calls were disabled for the test.
+- Prevention: keep the completion signal separate from format validation. Test incomplete responses, conflicting or foreign bindings, and redelivery against the same claim.
