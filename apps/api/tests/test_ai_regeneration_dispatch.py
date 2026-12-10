@@ -190,13 +190,19 @@ async def test_module_endpoint_maps_request_to_submission_interface():
     module = SimpleNamespace(id=module_id, tenant_id=tenant_id, course_id=course_id)
     db = AsyncMock()
     db.get.return_value = module
+    db.execute.return_value = Mock(scalar_one_or_none=Mock(
+        return_value=SimpleNamespace(status="draft", current_release_id=None),
+    ))
     captured = {}
 
     async def submit(db_arg, **kwargs):
         captured.update(kwargs)
         return _router_job(course_id), {"queue_position": 1}
 
-    with patch.object(router, "submit_ai_job", side_effect=submit):
+    with (
+        patch.object(router, "resolve_tenant_ai_active_limit", AsyncMock(return_value=1)),
+        patch.object(router, "submit_ai_job", side_effect=submit),
+    ):
         await router.regenerate_module(
             module_id,
             AIRegenerateModuleRequest(guidance="Shorter", language="ru"),
@@ -233,13 +239,19 @@ async def test_lesson_endpoint_maps_request_to_submission_interface():
     module = SimpleNamespace(id=module_id, tenant_id=tenant_id, course_id=course_id)
     db = AsyncMock()
     db.get.side_effect = [lesson, module]
+    db.execute.return_value = Mock(scalar_one_or_none=Mock(
+        return_value=SimpleNamespace(status="draft", current_release_id=None),
+    ))
     captured = {}
 
     async def submit(db_arg, **kwargs):
         captured.update(kwargs)
         return _router_job(course_id), {"queue_position": 1}
 
-    with patch.object(router, "submit_ai_job", side_effect=submit):
+    with (
+        patch.object(router, "resolve_tenant_ai_active_limit", AsyncMock(return_value=1)),
+        patch.object(router, "submit_ai_job", side_effect=submit),
+    ):
         await router.regenerate_lesson(
             lesson_id,
             AIRegenerateLessonRequest(guidance="Add examples", regenerate_quiz=False),
@@ -282,6 +294,78 @@ async def test_regeneration_completion_rolls_back_when_job_was_cancelled():
     assert completed is False
     session.rollback.assert_awaited_once()
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize("kind", ["lesson", "module"])
+@pytest.mark.parametrize("status", ["published", "draft", "archived"])
+@pytest.mark.asyncio
+async def test_regeneration_rejects_previously_published_course_before_enqueue(kind, status):
+    from fastapi import HTTPException
+
+    from app.modules.ai import router
+    from app.modules.ai.schemas import AIRegenerateLessonRequest, AIRegenerateModuleRequest
+
+    tenant_id, module_id, lesson_id, course_id = uuid4(), uuid4(), uuid4(), uuid4()
+    user = SimpleNamespace(id=uuid4(), tenant_id=tenant_id)
+    module = SimpleNamespace(id=module_id, course_id=course_id, tenant_id=tenant_id)
+    lesson = SimpleNamespace(id=lesson_id, module_id=module_id, tenant_id=tenant_id)
+    course = SimpleNamespace(id=course_id, tenant_id=tenant_id, status=status, current_release_id=uuid4())
+    db = AsyncMock()
+    db.get.side_effect = [lesson, module] if kind == "lesson" else [module]
+    db.execute.return_value = Mock(scalar_one_or_none=Mock(return_value=course))
+    with (
+        patch.object(router, "resolve_tenant_ai_active_limit", AsyncMock(return_value=1)),
+        patch.object(router, "submit_ai_job", AsyncMock(return_value=(_router_job(course_id), {}))) as submit,
+        pytest.raises(HTTPException) as error,
+    ):
+        if kind == "lesson":
+            await router.regenerate_lesson(lesson_id, AIRegenerateLessonRequest(), db=db, user=user)
+        else:
+            await router.regenerate_module(module_id, AIRegenerateModuleRequest(), db=db, user=user)
+
+    assert error.value.status_code == 409
+    assert error.value.detail == {"code": "regeneration_requires_draft"}
+    submit.assert_not_awaited()
+
+
+@pytest.mark.parametrize("kind", ["lesson", "module"])
+@pytest.mark.asyncio
+async def test_queued_regeneration_stops_if_course_has_since_been_published(kind):
+    from contextlib import asynccontextmanager
+
+    from app.core import db
+    from app.modules.ai import router
+
+    tenant_id, module_id, lesson_id, course_id = uuid4(), uuid4(), uuid4(), uuid4()
+    module = SimpleNamespace(id=module_id, course_id=course_id, tenant_id=tenant_id)
+    lesson = SimpleNamespace(id=lesson_id, module_id=module_id, tenant_id=tenant_id)
+    course = SimpleNamespace(id=course_id, tenant_id=tenant_id, status="published", current_release_id=uuid4())
+    session = AsyncMock()
+    session.get.side_effect = [lesson, module] if kind == "lesson" else [module]
+    session.execute.return_value = Mock(scalar_one_or_none=Mock(return_value=course))
+
+    @asynccontextmanager
+    async def factory():
+        yield session
+
+    with (
+        patch.object(db, "async_session_factory", factory),
+        patch.object(router.auth, "_set_tenant_security_context", AsyncMock()),
+        patch.object(router, "_set_regeneration_job_state", AsyncMock(return_value=True)) as state,
+        patch.object(router.ResilientLLMClient, "from_settings_async", AsyncMock()) as model,
+    ):
+        if kind == "lesson":
+            outcome = await router._regenerate_lesson_job("job-1", lesson_id, "", True, tenant_id, uuid4())
+        else:
+            outcome = await router._regenerate_module_job("job-1", module_id, "", "ru", tenant_id, uuid4())
+
+    assert outcome == {"job_id": "job-1", "status": "failed"}
+    assert state.await_args.kwargs["status"] == "failed"
+    assert "FOR UPDATE" in str(session.execute.await_args.args[0])
+    session.rollback.assert_awaited_once()
+    session.commit.assert_not_awaited()
+    session.delete.assert_not_awaited()
+    model.assert_not_awaited()
 
 
 @pytest.mark.asyncio

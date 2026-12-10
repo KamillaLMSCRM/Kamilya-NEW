@@ -16,7 +16,7 @@ function previewProps(): CoursePreviewProps {
       source_validation_status: 'needs_review',
       source_references: [{ doc_id: 'source-owned', doc_name: 'Safety procedure v3', headings: ['Section 4'] }],
     }] }],
-    busyTargetId: null, editingLessonId: null, editForm: { title: '', content: '' }, editSaving: false,
+    canRegenerate: true, busyTargetId: null, editingLessonId: null, editForm: { title: '', content: '' }, editSaving: false,
     onRegenerateModule: vi.fn(), onRegenerateLesson: vi.fn(), onFocusChat: vi.fn(), onEditLesson: vi.fn(),
     onCancelEdit: vi.fn(), onSaveEdit: vi.fn(), onEditFormChange: vi.fn(),
   };
@@ -65,6 +65,13 @@ describe('authoring screen-owned presentation neighbours', () => {
     expect(disclosure).toHaveAttribute('open');
     expect(screen.getByText('A retained lesson excerpt.')).toHaveClass('text-sm', 'leading-6');
     expect(screen.getByText('authenticatedUi.coursePreview.sourceReviewWarning')).toBeInTheDocument();
+  });
+
+  it('hides module and lesson regeneration outside an unpublished draft', () => {
+    render(<CoursePreviewTree {...previewProps()} canRegenerate={false} />);
+    fireEvent.click(screen.getByRole('button', { name: /Source-based module/ }));
+    expect(screen.queryByRole('button', { name: 'authenticatedUi.coursePreview.regenerate' })).not.toBeInTheDocument();
+    expect(screen.getByText('A retained lesson excerpt.')).toBeInTheDocument();
   });
 
   it('preserves edit controls and busy fences in the expanded outline', () => {

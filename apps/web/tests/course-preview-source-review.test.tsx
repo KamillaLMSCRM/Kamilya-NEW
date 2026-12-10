@@ -14,7 +14,7 @@ describe('source review warning', () => {
     render(<CoursePreviewTree modules={[{ id: 'm', title: 'Module', lessons: [
       { id: 'l', title: 'Lesson', content_preview: 'Synthetic', source_references: [], source_validation_status: 'needs_review' },
       { id: 'v', title: 'Verified lesson', content_preview: 'Synthetic', source_references: [], source_validation_status: 'verified' },
-    ] }]} busyTargetId={null} editingLessonId={null} editForm={{ title: '', content: '' }} editSaving={false}
+    ] }]} canRegenerate busyTargetId={null} editingLessonId={null} editForm={{ title: '', content: '' }} editSaving={false}
       onRegenerateModule={noop} onRegenerateLesson={noop} onFocusChat={noop} onEditLesson={noop}
       onCancelEdit={noop} onSaveEdit={noop} onEditFormChange={noop} />);
     fireEvent.click(screen.getByRole('button', { name: /Module/ }));

@@ -119,6 +119,7 @@ export type CoursePreviewCallbacks = {
 
 export type CoursePreviewProps = {
   modules: any[];
+  canRegenerate: boolean;
   busyTargetId: string | null;
   editingLessonId: string | null;
   editForm: { title: string; content: string };
@@ -128,6 +129,7 @@ export type CoursePreviewProps = {
 
 export function CoursePreviewTree({
   modules,
+  canRegenerate,
   onRegenerateModule,
   onRegenerateLesson,
   onFocusChat,
@@ -193,7 +195,7 @@ export function CoursePreviewTree({
                   <MessageSquare className="w-3 h-3" />
                   {t('authenticatedUi.coursePreview.askAi')}
                 </button>
-                <button
+                {canRegenerate && <button
                   type="button"
                   onClick={() => onRegenerateModule(m.id, m.title)}
                   disabled={moduleBusy || !!busyTargetId}
@@ -201,7 +203,7 @@ export function CoursePreviewTree({
                 >
                   {moduleBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
                   {t('authenticatedUi.coursePreview.regenerate')}
-                </button>
+                </button>}
               </div>
             </div>
             {isOpen && (
@@ -282,7 +284,7 @@ export function CoursePreviewTree({
                                     {lessonLoading ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <PenLine className="w-2.5 h-2.5" />}
                                     {lessonLoading ? t('authenticatedUi.coursePreview.loadingLesson') : t('common.edit')}
                                   </button>
-                                  <button
+                                  {canRegenerate && <button
                                     type="button"
                                     onClick={() => onRegenerateLesson(l.id, l.title)}
                                     disabled={lessonBusy || !!busyTargetId}
@@ -290,7 +292,7 @@ export function CoursePreviewTree({
                                   >
                                     {lessonBusy ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <RefreshCw className="w-2.5 h-2.5" />}
                                     {t('authenticatedUi.coursePreview.regenerate')}
-                                  </button>
+                                  </button>}
                                 </div>
                                 {l.content_preview && (
                                   <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">
