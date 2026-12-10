@@ -387,6 +387,7 @@ async def stage_once(
             )
         from app.modules.ai.v3.native_review_recovery import premise_source_bindings
 
+        premise_sources = premise_source_bindings(plan, messages, _premise_source_aliases)
         return await journal.run_pending(
             plan=plan,
             result_key=result_key,
@@ -396,7 +397,7 @@ async def stage_once(
             author_custody=custody,
             invoke=invoke,
             _owned_claim_guard=_owned_claim_guard,
-            premise_sources=premise_source_bindings(plan, messages, _premise_source_aliases),
+            **({"premise_sources": premise_sources} if premise_sources is not None else {}),
         )
 
     if _owned_claim_guard is not None:
