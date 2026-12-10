@@ -21,6 +21,10 @@ const code = 'whitespace-pre-wrap break-words rounded-lg border border-border bg
 type Action = Omit<ReviewCommand, 'expected_revision' | 'request_id'>;
 type Notice = 'conflict' | 'unknown' | 'error' | 'invalidAnchor' | 'overlapping';
 
+function questionListTitle(text: string): string {
+  return text.length > 120 ? text.slice(0, 120) + '…' : text;
+}
+
 function responseStatus(error: unknown): number | undefined {
   if (error && typeof error === 'object' && 'response' in error) {
     const response = error.response;
@@ -90,7 +94,6 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
   const [manual, setManual] = useState({ quote: '', replacement: '', reason: '' });
   const detail = useRef<HTMLHeadingElement>(null);
   const approvalAction = useRef<HTMLButtonElement>(null);
-  const systemQuestionList = useRef<HTMLDetailsElement>(null);
   const commandLock = useRef(false);
   const version = useRef(0);
   const requestVersion = useRef(0);
@@ -296,11 +299,10 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
   const question = review?.questions.find((item) => item.id === selected) ?? review?.questions.find((item) => !item.resolution)
     ?? review?.questions[0];
   const open = review?.questions.filter((item) => !item.resolution).length ?? 0;
-  const ownerQuestions = review?.questions.filter(item => !item.needs_source_verification) ?? [];
-  const nextQuestion = ownerQuestions.find(item => !item.resolution);
-  const visibleQuestions = ownerQuestions.filter(item => [item.quote, item.reason, ...(item.source_labels ?? [])]
+  const questions = review?.questions ?? [];
+  const nextQuestion = questions.find(item => !item.resolution);
+  const visibleQuestions = questions.filter(item => [item.quote, item.reason, ...(item.source_labels ?? [])]
     .join(' ').toLocaleLowerCase().includes(questionSearch.trim().toLocaleLowerCase()));
-  const systemQuestions = review?.questions.filter(item => item.needs_source_verification && !item.resolution) ?? [];
   const sourceScope = question?.source_scopes?.[0];
   const readOnly = Boolean(approvalId) || review?.status !== 'in_review';
   const disabled = saving || Boolean(pending || newerReview);
@@ -317,12 +319,6 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
       setDecision('replace');
     }
     requestAnimationFrame(() => detail.current?.focus());
-  };
-  const showSystemQuestions = () => {
-    const list = systemQuestionList.current;
-    if (!list) return;
-    list.open = true;
-    list.querySelector('summary')?.focus();
   };
   const stamp = (value: string) => new Date(value).toLocaleString(lang === 'kk' ? 'kk-KZ' : lang === 'en' ? 'en-GB' : 'ru-RU');
   const range = pageInput ?? {
@@ -391,7 +387,6 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
           {manualDraft && <p className="text-sm text-muted-foreground">{copy.unsavedManual}</p>}
           <div className="flex flex-wrap gap-2">
             {nextQuestion && <Button onClick={() => showQuestion(nextQuestion.id)} disabled={disabled}>{copy.firstOpenQuestion}</Button>}
-            {!nextQuestion && systemQuestions.length > 0 && <Button onClick={showSystemQuestions}>{copy.systemQuestions}</Button>}
             <Button ref={approvalAction} variant={approvalBlocked ? 'outline' : 'default'}
               disabled={disabled || approvalBlocked}
               onClick={() => void action({ action: 'approve' })}>{copy.approve}</Button>
@@ -462,28 +457,23 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <WorkspacePanel bodyClassName="space-y-3">
             <h2 className="font-semibold">{copy.list}</h2>
-            <p className="text-sm text-muted-foreground">{copy.openCount}: {ownerQuestions.filter(item => !item.resolution).length}</p>
+            <p className="text-sm text-muted-foreground">{copy.openCount}: {open}</p>
             <label className="block space-y-1 text-sm"><span>{copy.findQuestion}</span>
               <input type="search" className={field} value={questionSearch} onChange={event => setQuestionSearch(event.target.value)} />
             </label>
-            {ownerQuestions.length > 0 && visibleQuestions.length === 0 && <p className="text-sm" role="status">{copy.noMatchingQuestions}</p>}
-            {ownerQuestions.length === 0 ? <p className="text-sm">{copy.noQuestions}</p> :
+            {questions.length > 0 && visibleQuestions.length === 0 && <p className="text-sm" role="status">{copy.noMatchingQuestions}</p>}
+            {questions.length === 0 ? <p className="text-sm">{copy.noQuestions}</p> :
               <ol className="max-h-[36rem] space-y-2 overflow-y-auto">{visibleQuestions.map((item) => <li key={item.id}>
                 <button type="button" onClick={() => showQuestion(item.id)} aria-current={item.id === question?.id}
                   className={`w-full break-words rounded-lg border px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring ${item.id === question?.id ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/40'}`}>
-                  <span className="block font-medium">{ownerQuestions.indexOf(item) + 1}. {item.quote.length > 120 ? item.quote.slice(0, 120) + '…' : item.quote || copy.question}</span>
-                  <span className="text-xs text-muted-foreground">{item.resolution ? copy.closed : copy.open}</span>
+                  <span className="block font-medium">{questions.indexOf(item) + 1}. {questionListTitle(item.quote || item.reason || copy.question)}</span>
+                  <span className="text-xs text-muted-foreground">{item.resolution ? copy.closed : item.needs_source_verification ? copy.verifyAgainstSource : copy.open}</span>
                 </button>
               </li>)}</ol>}
-            {systemQuestions.length > 0 && <details ref={systemQuestionList} className="rounded-lg border border-border p-3 text-sm">
-              <summary>{copy.systemQuestions}: {systemQuestions.length}</summary>
-              <p className="my-2">{copy.needsSourceVerification}</p>
-              <ul className="space-y-2">{systemQuestions.map(item => <li key={item.id}>{item.reason}</li>)}</ul>
-            </details>}
           </WorkspacePanel>
           {question && <WorkspacePanel bodyClassName="space-y-4">
             <h2 ref={detail} tabIndex={-1} className="font-semibold focus-visible:ring-2 focus-visible:ring-ring">{copy.question}</h2>
-            {question.needs_source_verification && <p className="text-sm text-muted-foreground">{copy.needsSourceVerification}</p>}
+            {question.needs_source_verification && !question.resolution && <p className="text-sm text-muted-foreground">{copy.needsSourceVerification}</p>}
             {question.reason && <p className="whitespace-pre-wrap break-words text-sm">{question.reason}</p>}
             {question.source_labels?.length ? <p className="break-words text-sm font-medium">
               {copy.sourceEntry}: {question.source_labels.join(', ')}
@@ -510,16 +500,14 @@ function ReviewWorkspace({ id, approvalId }: { id: string; approvalId?: string }
               {!readOnly && savedDecision === question.id && (
                 nextQuestion
                   ? <Button type="button" onClick={() => showQuestion(nextQuestion.id)}>{copy.nextOpenQuestion}</Button>
-                  : systemQuestions.length > 0
-                    ? <Button type="button" onClick={showSystemQuestions}>{copy.systemQuestions}</Button>
-                    : canShowApproval && !approvalBlocked && <Button type="button" onClick={() => {
+                  : canShowApproval && !approvalBlocked && <Button type="button" onClick={() => {
                       const target = approvalAction.current;
                       target?.scrollIntoView?.({ block: 'center' });
                       target?.focus();
                     }}>{copy.finishReview}</Button>
               )}
             </div>}
-            {!readOnly && (!question.needs_source_verification || question.resolution) && <form className="space-y-3" onSubmit={async (event) => {
+            {!readOnly && <form className="space-y-3" onSubmit={async (event) => {
               event.preventDefault();
               if (!reasonValid) return;
               const args: Action = question.resolution
