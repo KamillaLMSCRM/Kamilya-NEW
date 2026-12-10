@@ -1233,7 +1233,8 @@ function GenerationWorkspace() {
       });
       setRegenDialog({ open: false, kind: 'module', target_id: '', target_title: '', guidance: '', regenerate_quiz: true });
     } catch (e: any) {
-      if (e?.response?.data?.detail?.code === 'regeneration_requires_draft') {
+      const details = e?.response?.data?.details ?? e?.response?.data?.detail;
+      if (details?.code === 'regeneration_requires_draft') {
         if (actorSignatureRef.current !== actor || !generationPageMountedRef.current) return;
         setRegenDialog(dialog => ({ ...dialog, open: false }));
         toast.error(t('aiGeneration.regenerateDialog.draftOnly'));
