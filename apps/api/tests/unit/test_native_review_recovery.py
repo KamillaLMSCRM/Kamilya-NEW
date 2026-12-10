@@ -35,6 +35,20 @@ def test_recovers_only_redundant_bindings_on_retained_unit_review():
     assert recovered == {**REPLY, "results": [{**INNER, "source_fingerprint": SOURCE}]}
 
 
+@pytest.mark.parametrize("kind", ["review-content:v9", "review-bank:v10", "repair-address:v9"])
+def test_recovers_only_the_owned_global_content_review(kind):
+    base = f"practical:simple:{kind}:{SOURCE}:unit={'c' * 64}"
+    plan = {**PLAN, "group_id": PLAN["group_id"].replace(_digest(BASE), _digest(base))}
+    reply = {**REPLY, "base_group": base}
+    if kind == "review-content:v9":
+        assert normalize_retained_review(plan, json.dumps(reply)) == {
+            **reply, "results": [{**INNER, "source_fingerprint": SOURCE}],
+        }
+    else:
+        with pytest.raises(ValueError):
+            normalize_retained_review(plan, json.dumps(reply))
+
+
 @pytest.mark.parametrize("bad", [
     lambda raw: '{"source_fingerprint": "' + "f" * 64 + '", ' + raw[1:],
     lambda raw: '{"lookup_ids": [], ' + raw[1:],

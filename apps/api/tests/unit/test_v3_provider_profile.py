@@ -225,11 +225,12 @@ async def test_reasoning_only_response_from_provider_is_bound_not_replayed(monke
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("whole_course", [False, True])
 @pytest.mark.parametrize("variant,finish_reason", [
     ("missing", "stop"), ("same_duplicate", "stop"), ("conflicting", "stop"),
     ("missing", "length"), ("missing", None), ("bad_source_ref", "stop"),
 ])
-async def test_complete_unit_review_recovers_redundant_source_binding_without_retry(monkeypatch, variant, finish_reason):
+async def test_complete_review_recovers_redundant_source_binding_without_retry(monkeypatch, variant, finish_reason, whole_course):
     from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError
     from app.modules.ai.v3.native_profile_binding import KEY, POLICY_ID
     from app.modules.ai.v3.normalized_editorial_review import normalized_review_format
@@ -248,9 +249,11 @@ async def test_complete_unit_review_recovers_redundant_source_binding_without_re
     from tests.unit.test_native_review_recovery import BASE, CONTEXT, INNER, PLAN, REPLY, SOURCE
     from tests.unit.test_pending_stage_journal import journal
 
+    base = f"practical:simple:review-content:v9:{SOURCE}:unit={'c' * 64}" if whole_course else BASE
+    group = PLAN["group_id"].replace(_digest(BASE), _digest(base))
     inner = normalized_review_format(["SRC1"], ["lesson-1"], ["question-1"], SOURCE, INNER["course_fingerprint"])
-    fmt = access_format(inner, SOURCE, CONTEXT, BASE, ["ROW1"])
-    reply = {**REPLY, "results": [dict(INNER)]}
+    fmt = access_format(inner, SOURCE, CONTEXT, base, ["ROW1"])
+    reply = {**REPLY, "base_group": base, "results": [dict(INNER)]}
     if variant == "conflicting":
         reply["results"][0]["source_fingerprint"] = "f" * 64
     if variant == "bad_source_ref":
@@ -289,11 +292,11 @@ async def test_complete_unit_review_recovers_redundant_source_binding_without_re
         accepted.append(value)
 
     active.verify_source = verify_source
-    args = dict(journal=active, stage="review", group_id=PLAN["group_id"], source_sha256=SOURCE,
+    args = dict(journal=active, stage="review", group_id=group, source_sha256=SOURCE,
                 route_fingerprint=route, messages=messages, response_format=fmt, invoke=invoke,
                 response_validator=validate)
     if finish_reason == "stop" and variant in {"missing", "same_duplicate"}:
-        expected = {**REPLY, "results": [{**INNER, "source_fingerprint": SOURCE}]}
+        expected = {**reply, "results": [{**INNER, "source_fingerprint": SOURCE}]}
         assert await stage_once(**args) == expected
         assert accepted and all(value == expected for value in accepted)
         assert not has_pending(fake.job.result)

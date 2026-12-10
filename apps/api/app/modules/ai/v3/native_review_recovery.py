@@ -1,4 +1,4 @@
-"""Recover redundant source bindings in one owned native unit-review protocol."""
+"""Recover redundant source bindings in owned native content reviews."""
 from __future__ import annotations
 
 import base64
@@ -50,7 +50,10 @@ def normalize_retained_review(plan: dict[str, Any], raw: str) -> dict[str, Any]:
             or set(reply) != {"source_fingerprint", "context_fingerprint", "base_group", "lookup_ids", "results"}
             or reply["source_fingerprint"] != source or reply["context_fingerprint"] != context
             or not isinstance(reply["base_group"], str)
-            or not re.fullmatch(rf"practical:simple:review-unit:v9:{source}:plan={HASH}:unit={HASH}", reply["base_group"])
+            or not re.fullmatch(
+                rf"practical:simple:(?:review-unit:v9:{source}:plan={HASH}|review-content:v9:{source}):unit={HASH}",
+                reply["base_group"],
+            )
             or _digest(reply["base_group"]) != base_sha
             or reply["lookup_ids"] != []
             or not isinstance(reply["results"], list) or len(reply["results"]) != 1
