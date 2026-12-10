@@ -6,7 +6,7 @@ import json
 import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from typing import Annotated, Any, TypeVar, cast
 from uuid import UUID, uuid4
 
@@ -1859,7 +1859,7 @@ async def _regeneration_course(
 
 
 def _can_regenerate_course(course: Course) -> bool:
-    return course.status == "draft" and course.current_release_id is None
+    return cast(str, course.status) == "draft" and course.current_release_id is None
 
 
 async def _reject_regeneration_job(
@@ -1873,7 +1873,7 @@ async def _reject_regeneration_job(
         progress=0,
         stage="failed",
         message="Перегенерация доступна только в черновике, который ещё не публиковался.",
-        completed_at=datetime.now(timezone.utc),
+        completed_at=datetime.now(UTC),
     )
     return {"job_id": job_id, "status": "failed" if recorded else "cancelled"}
 
@@ -1955,7 +1955,7 @@ async def _regenerate_module_job(
             if not module or module.tenant_id != tenant_id:
                 raise ValueError("Module not found")
 
-            course = await _regeneration_course(session, module.course_id, tenant_id, lock=True)
+            course = await _regeneration_course(session, cast(UUID, module.course_id), tenant_id, lock=True)
             if not _can_regenerate_course(course):
                 return await _reject_regeneration_job(session, job_id, tenant_id)
             old_lessons_q = await session.execute(
@@ -2186,7 +2186,7 @@ async def _regenerate_lesson_job(
             module = await session.get(Module, lesson.module_id)
             if not module or module.tenant_id != tenant_id:
                 raise ValueError("Module not found")
-            course = await _regeneration_course(session, module.course_id, tenant_id, lock=True)
+            course = await _regeneration_course(session, cast(UUID, module.course_id), tenant_id, lock=True)
             if not _can_regenerate_course(course):
                 return await _reject_regeneration_job(session, job_id, tenant_id)
 
@@ -2332,7 +2332,7 @@ async def regenerate_module(
     module = await db.get(Module, module_id)
     if not module or module.tenant_id != user.tenant_id:
         raise HTTPException(status_code=404, detail="Module not found")
-    course = await _regeneration_course(db, module.course_id, user.tenant_id)
+    course = await _regeneration_course(db, cast(UUID, module.course_id), cast(UUID, user.tenant_id))
     if not _can_regenerate_course(course):
         raise HTTPException(status_code=409, detail={"code": "regeneration_requires_draft"})
 
@@ -2394,7 +2394,7 @@ async def regenerate_lesson(
     module = await db.get(Module, lesson.module_id)
     if not module or module.tenant_id != user.tenant_id:
         raise HTTPException(status_code=404, detail="Lesson not found")
-    course = await _regeneration_course(db, module.course_id, user.tenant_id)
+    course = await _regeneration_course(db, cast(UUID, module.course_id), cast(UUID, user.tenant_id))
     if not _can_regenerate_course(course):
         raise HTTPException(status_code=409, detail={"code": "regeneration_requires_draft"})
 
