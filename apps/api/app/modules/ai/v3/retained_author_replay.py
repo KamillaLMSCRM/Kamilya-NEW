@@ -7,15 +7,56 @@ import re
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import select
+
+from app.models.ai_generation_checkpoint import AIGenerationRun
 from app.modules.ai.v3.managed_rejection_quarantine import KEY, POLICY, private_key, private_plan
 from app.modules.ai.v3.managed_rejection_quarantine import _valid_reference as _valid_quarantine_reference
-from app.modules.ai.v3.native_review_recovery import is_native_review_receipt, normalize_retained_review
+from app.modules.ai.v3.native_review_recovery import inspect_retained_review, is_native_review_receipt
 from app.modules.ai.v3.pending_stage_journal import PendingStageJournal
 from app.modules.ai.v3.pending_stage_transactions import checked_entries
 from app.modules.ai.v3.stage_checkpoint import _digest
 
 AUTHORIZATION_KEY = "v3_retained_author_replay"
 AUTHORIZATION_POLICY = "v3-retained-author-replay-v1"
+
+
+async def _has_saved_bank_review(db: Any, journal: PendingStageJournal, job: Any,
+                                 plan: dict[str, Any], reply: dict[str, Any]) -> bool:
+    """Only offer premise recovery after another review of this same bank was saved."""
+    source = reply["source_fingerprint"]
+    prefix = f"practical:simple:lookup:v12:{source}:base={_digest(reply['base_group'])}:context="
+    rows = (await db.execute(select(AIGenerationRun.generation_key, AIGenerationRun.plan_payload).where(
+        AIGenerationRun.tenant_id == job.tenant_id,
+        AIGenerationRun.source_job_id == journal.job_id,
+        AIGenerationRun.plan_payload["group_id"].astext.startswith(prefix),
+    ))).all()
+    for generation_key, stored in rows:
+        if (stored == plan or stored.get("stage") != "review" or stored.get("job_id") != journal.job_id
+                or stored.get("tenant_id") != journal.tenant_id
+                or stored.get("route_fingerprint") != plan.get("route_fingerprint")
+                or stored.get("source_sha256") != plan.get("source_sha256")):
+            continue
+        signature = _digest(stored)
+        key = "v3-stage-result:" + signature
+        if generation_key != journal._owned_key(key):
+            continue
+        saved = await journal.read_owned_value_in_session(db, key, stored)
+        if not saved or saved.get("identity") != signature:
+            continue
+        value = saved.get("response")
+        if not isinstance(value, dict) or _digest(value) != saved.get("response_sha256"):
+            continue
+        results = value.get("results")
+        if (value.get("base_group") != reply["base_group"] or value.get("source_fingerprint") != source
+                or not isinstance(results, list) or len(results) != 1 or not isinstance(results[0], dict)):
+            continue
+        prior, candidate = results[0], reply["results"][0]
+        if (prior.get("course_fingerprint") == candidate["course_fingerprint"]
+                and isinstance(prior.get("narrative_sources"), dict)
+                and prior["narrative_sources"].keys() == candidate["narrative_sources"].keys()):
+            return True
+    return False
 
 
 def is_retained_author_group(value: object) -> bool:
@@ -192,7 +233,9 @@ async def owned_candidate(db: Any, job: Any) -> dict[str, Any] | None:
                                  or re.fullmatch(r"[a-f0-9]{64}", receipt["wire_request_sha256"]) is None))):
             return None
         if native:
-            normalize_retained_review(plan, raw.decode("utf-8"))
+            reply, bank_review = inspect_retained_review(plan, raw.decode("utf-8"))
+            if bank_review and not await _has_saved_bank_review(db, journal, job, plan, reply):
+                return None
         if is_literal_joint_stage(plan):
             import json
 

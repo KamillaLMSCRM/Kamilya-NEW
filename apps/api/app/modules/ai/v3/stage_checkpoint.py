@@ -126,6 +126,7 @@ async def stage_once(
     direct_max_output_tokens: int = 8192,
     response_validator: Callable[[dict[str, Any]], None] | None = None,
     _owned_claim_guard: Callable[[Any, Any, dict[str, Any]], Awaitable[bool]] | None = None,
+    _premise_source_aliases: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     plan = stage_plan(
         journal,
@@ -384,6 +385,8 @@ async def stage_once(
                 _owned_claim_guard=_owned_claim_guard,
                 **({"response_format": response_format} if structured or direct_buckets or auxiliary or practical else {}),
             )
+        from app.modules.ai.v3.native_review_recovery import premise_source_bindings
+
         return await journal.run_pending(
             plan=plan,
             result_key=result_key,
@@ -393,6 +396,7 @@ async def stage_once(
             author_custody=custody,
             invoke=invoke,
             _owned_claim_guard=_owned_claim_guard,
+            premise_sources=premise_source_bindings(plan, messages, _premise_source_aliases),
         )
 
     if _owned_claim_guard is not None:

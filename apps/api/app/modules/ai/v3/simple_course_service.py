@@ -498,6 +498,11 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
         raise ValueError('simple_service_policy_invalid')
     total = 5 if review_policy == SIMPLE_COURSE_REVIEW_V2_POLICY else 4 if review_policy == SIMPLE_COURSE_REVIEW_V5_POLICY else 3
     packet = build_practical_source_packet(corpus, reference_decisions)
+    premise_source_aliases = None
+    if review_policy == SIMPLE_COURSE_REVIEW_V12_POLICY and journal is not None:
+        from app.modules.ai.v3.practical_model_view import PracticalModelView
+
+        premise_source_aliases = dict(PracticalModelView(packet).canonical_to_alias)
     completed = 0
 
     async def stage(name: str, group: str, messages: list[dict[str, str]], fmt: dict[str, Any], validator: Any) -> Any:
@@ -510,7 +515,8 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
             value = await stage_once(journal, stage=name, group_id=group + ':output=' + str(direct_max_output_tokens),
                 source_sha256=source_sha256, route_fingerprint=route_fingerprint, messages=messages,
                 response_format=fmt, invoke=lambda: invoke(messages, fmt), direct_client=direct_client,
-                direct_max_output_tokens=direct_max_output_tokens, response_validator=validator)
+                direct_max_output_tokens=direct_max_output_tokens, response_validator=validator,
+                _premise_source_aliases=premise_source_aliases)
         else:
             from app.modules.ai.v3.practical_author_transport import (
                 PracticalAuthorArtifact,

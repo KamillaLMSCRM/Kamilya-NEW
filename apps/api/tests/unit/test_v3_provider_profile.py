@@ -225,12 +225,12 @@ async def test_reasoning_only_response_from_provider_is_bound_not_replayed(monke
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("whole_course", [False, True])
+@pytest.mark.parametrize("scope", ["unit", "course", "premises", "bank"])
 @pytest.mark.parametrize("variant,finish_reason", [
     ("missing", "stop"), ("same_duplicate", "stop"), ("conflicting", "stop"),
     ("missing", "length"), ("missing", None), ("bad_source_ref", "stop"),
 ])
-async def test_complete_review_recovers_redundant_source_binding_without_retry(monkeypatch, variant, finish_reason, whole_course):
+async def test_complete_review_recovers_redundant_source_binding_without_retry(monkeypatch, variant, finish_reason, scope):
     from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError
     from app.modules.ai.v3.native_profile_binding import KEY, POLICY_ID
     from app.modules.ai.v3.normalized_editorial_review import normalized_review_format
@@ -249,11 +249,18 @@ async def test_complete_review_recovers_redundant_source_binding_without_retry(m
     from tests.unit.test_native_review_recovery import BASE, CONTEXT, INNER, PLAN, REPLY, SOURCE
     from tests.unit.test_pending_stage_journal import journal
 
-    base = f"practical:simple:review-content:v9:{SOURCE}:unit={'c' * 64}" if whole_course else BASE
+    base = BASE
+    if scope == "course":
+        base = f"practical:simple:review-content:v9:{SOURCE}:unit={'c' * 64}"
+    if scope in {"premises", "bank"}:
+        base = f"practical:simple:review-bank:v10:{SOURCE}:unit={INNER['course_fingerprint']}"
     group = PLAN["group_id"].replace(_digest(BASE), _digest(base))
     inner = normalized_review_format(["SRC1"], ["lesson-1"], ["question-1"], SOURCE, INNER["course_fingerprint"])
     fmt = access_format(inner, SOURCE, CONTEXT, base, ["ROW1"])
     reply = {**REPLY, "base_group": base, "results": [dict(INNER)]}
+    if scope in {"premises", "bank"}:
+        reply["results"][0]["source_fingerprint"] = SOURCE
+        reply["results"][0]["narrative_sources"] = {"lesson-1": ["ROW1"]}
     if variant == "conflicting":
         reply["results"][0]["source_fingerprint"] = "f" * 64
     if variant == "bad_source_ref":
@@ -278,6 +285,11 @@ async def test_complete_review_recovers_redundant_source_binding_without_retry(m
     fake.job.params["source_analysis"].update({REVISION_KEY: POLICY, REVIEW_KEY: SIMPLE_COURSE_REVIEW_V12_POLICY})
     active.expected_native_profile = fake.job.result[KEY] = {"policy": POLICY_ID, "fingerprint": route}
     messages = [{"role": "user", "content": "synthetic"}]
+    if scope == "premises":
+        messages = [{"role": "system", "content": "Review card premises"}, {"role": "user", "content": json.dumps({
+            "assessment_scope": "card-premises", "lesson_sources": {"lesson-1": ["src-synthetic"]},
+            "source_fingerprint": SOURCE, "course_fingerprint": INNER["course_fingerprint"],
+        })}]
 
     async def verify_source(*_args):
         return True
@@ -294,8 +306,13 @@ async def test_complete_review_recovers_redundant_source_binding_without_retry(m
     active.verify_source = verify_source
     args = dict(journal=active, stage="review", group_id=group, source_sha256=SOURCE,
                 route_fingerprint=route, messages=messages, response_format=fmt, invoke=invoke,
-                response_validator=validate)
-    if finish_reason == "stop" and variant in {"missing", "same_duplicate"}:
+                response_validator=validate, _premise_source_aliases={"src-synthetic": "SRC1"})
+    repaired_variants = {"missing", "same_duplicate"}
+    if scope == "premises":
+        repaired_variants.add("bad_source_ref")
+    if scope == "bank":
+        repaired_variants.clear()
+    if finish_reason == "stop" and variant in repaired_variants:
         expected = {**reply, "results": [{**INNER, "source_fingerprint": SOURCE}]}
         assert await stage_once(**args) == expected
         assert accepted and all(value == expected for value in accepted)
