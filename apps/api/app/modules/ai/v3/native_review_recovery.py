@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from app.modules.ai.v3.stage_checkpoint import _digest, ordered_response_fields
@@ -15,7 +15,7 @@ GROUP = re.compile(
 REVIEW_FIELDS = frozenset({"course_fingerprint", "summary", "findings", "source_notes", "narrative_sources"})
 
 
-class ObjectPairs(list):
+class ObjectPairs(list[tuple[str, Any]]):
     """Keep the object boundary until repeated keys are checked."""
 
 
@@ -29,7 +29,7 @@ def normalize_retained_review(plan: dict[str, Any], raw: str) -> dict[str, Any]:
 
     def unwrap(value: Any, *, root: bool = False) -> Any:
         if isinstance(value, ObjectPairs):
-            fields = {}
+            fields: dict[str, Any] = {}
             for key, item in value:
                 if key in fields:
                     if root and key == "source_fingerprint" and item == fields[key] == source:
@@ -88,7 +88,9 @@ def is_native_review_receipt(job: Any, plan: dict[str, Any], receipt: dict[str, 
 
 async def recover_review(
     journal: Any, *, plan: dict[str, Any], result_key: str, claim_key: str,
-    validate_value: Callable, validate_response: Callable, verify_source: Callable,
+    validate_value: Callable[[dict[str, Any]], dict[str, Any]],
+    validate_response: Callable[[dict[str, Any]], dict[str, Any]],
+    verify_source: Callable[[Any, Any, dict[str, Any]], Awaitable[bool]],
 ) -> dict[str, Any]:
     """Reuse ready results while the exact pending native review is being restored."""
     import base64
