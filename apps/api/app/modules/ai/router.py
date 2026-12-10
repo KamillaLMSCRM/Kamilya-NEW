@@ -1844,6 +1844,39 @@ async def _chat_once(req: AIChatRequest, db: AsyncSession, user: User, release_r
 # ── Regenerate module / lesson ──────────────────────────────────────────
 
 
+async def _regeneration_course(
+    db: AsyncSession, course_id: UUID, tenant_id: UUID, *, lock: bool = False,
+) -> Course:
+    query = select(Course).where(Course.id == course_id, Course.tenant_id == tenant_id)
+    if lock:
+        # Publication locks the same row before building the release snapshot.
+        query = query.with_for_update()
+    course = (await db.execute(query)).scalar_one_or_none()
+    if course is None:
+        raise HTTPException(status_code=404, detail="Course not found")
+    return course
+
+
+def _can_regenerate_course(course: Course) -> bool:
+    return course.status == "draft" and course.current_release_id is None
+
+
+async def _reject_regeneration_job(
+    session: AsyncSession, job_id: str, tenant_id: UUID,
+) -> dict[str, str]:
+    await session.rollback()
+    recorded = await _set_regeneration_job_state(
+        job_id,
+        tenant_id,
+        status="failed",
+        progress=0,
+        stage="failed",
+        message="Перегенерация доступна только в черновике, который ещё не публиковался.",
+        completed_at=datetime.now(timezone.utc),
+    )
+    return {"job_id": job_id, "status": "failed" if recorded else "cancelled"}
+
+
 async def _rewrite_grounded_lesson(
     *,
     lesson,
@@ -1921,14 +1954,9 @@ async def _regenerate_module_job(
             if not module or module.tenant_id != tenant_id:
                 raise ValueError("Module not found")
 
-            course = (
-                await session.execute(
-                    select(Course).where(
-                        Course.id == module.course_id,
-                        Course.tenant_id == tenant_id,
-                    )
-                )
-            ).scalar_one()
+            course = await _regeneration_course(session, module.course_id, tenant_id, lock=True)
+            if not _can_regenerate_course(course):
+                return await _reject_regeneration_job(session, job_id, tenant_id)
             old_lessons_q = await session.execute(
                 select(Lesson)
                 .where(Lesson.module_id == module_id, Lesson.tenant_id == tenant_id)
@@ -2155,12 +2183,11 @@ async def _regenerate_lesson_job(
             if not lesson or lesson.tenant_id != tenant_id:
                 raise ValueError("Lesson not found")
             module = await session.get(Module, lesson.module_id)
-            course = (await session.execute(
-                select(Course).where(
-                    Course.id == module.course_id,
-                    Course.tenant_id == tenant_id,
-                )
-            )).scalar_one()
+            if not module or module.tenant_id != tenant_id:
+                raise ValueError("Module not found")
+            course = await _regeneration_course(session, module.course_id, tenant_id, lock=True)
+            if not _can_regenerate_course(course):
+                return await _reject_regeneration_job(session, job_id, tenant_id)
 
             llm = await ResilientLLMClient.from_settings_async(tenant_id=tenant_id, temperature=0.7, max_tokens=2000)
             await _rewrite_grounded_lesson(
@@ -2304,6 +2331,9 @@ async def regenerate_module(
     module = await db.get(Module, module_id)
     if not module or module.tenant_id != user.tenant_id:
         raise HTTPException(status_code=404, detail="Module not found")
+    course = await _regeneration_course(db, module.course_id, user.tenant_id)
+    if not _can_regenerate_course(course):
+        raise HTTPException(status_code=409, detail={"code": "regeneration_requires_draft"})
 
     settings = get_settings()
     active_limit = await resolve_tenant_ai_active_limit(
@@ -2361,6 +2391,11 @@ async def regenerate_lesson(
     if not lesson or lesson.tenant_id != user.tenant_id:
         raise HTTPException(status_code=404, detail="Lesson not found")
     module = await db.get(Module, lesson.module_id)
+    if not module or module.tenant_id != user.tenant_id:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+    course = await _regeneration_course(db, module.course_id, user.tenant_id)
+    if not _can_regenerate_course(course):
+        raise HTTPException(status_code=409, detail={"code": "regeneration_requires_draft"})
 
     settings = get_settings()
     active_limit = await resolve_tenant_ai_active_limit(

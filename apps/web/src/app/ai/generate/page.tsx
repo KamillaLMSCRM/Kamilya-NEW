@@ -1201,13 +1201,16 @@ function GenerationWorkspace() {
   };
 
   // ── Regenerate module / lesson ──────────────────────────────────
+  const canRegenerate = courseMeta?.id === currentJob?.course_id
+    && courseMeta?.status === 'draft' && !courseMeta.current_release_id;
   const startRegenerate = (kind: 'module' | 'lesson', target_id: string, target_title: string) => {
+    if (!canRegenerate) return;
     setRegenDialog({ open: true, kind, target_id, target_title, guidance: '', regenerate_quiz: true });
   };
 
   const submitRegenerate = async () => {
     const courseId = currentJob?.course_id;
-    if (!regenDialog.target_id || !courseId) return;
+    if (!canRegenerate || !regenDialog.target_id || !courseId) return;
     const actor = actorSignature;
     setReviewSubmitting(true); // reuse busy flag
     try {
@@ -1230,6 +1233,13 @@ function GenerationWorkspace() {
       });
       setRegenDialog({ open: false, kind: 'module', target_id: '', target_title: '', guidance: '', regenerate_quiz: true });
     } catch (e: any) {
+      if (e?.response?.data?.detail?.code === 'regeneration_requires_draft') {
+        if (actorSignatureRef.current !== actor || !generationPageMountedRef.current) return;
+        setRegenDialog(dialog => ({ ...dialog, open: false }));
+        toast.error(t('aiGeneration.regenerateDialog.draftOnly'));
+        await loadCoursePreview(courseId);
+        return;
+      }
       console.error('Regenerate start failed', e);
       alert(t('aiGeneration.errors.regenerate'));
     } finally {
@@ -2123,8 +2133,15 @@ function GenerationWorkspace() {
                 <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
               </div>
             ) : preview && preview.modules?.length > 0 ? (
+              <>
+              {courseMeta && !canRegenerate && (
+                <p className="px-5 py-3 text-sm text-muted-foreground">
+                  {t('aiGeneration.regenerateDialog.draftOnly')}
+                </p>
+              )}
               <CoursePreviewTree
                 modules={preview.modules}
+                canRegenerate={canRegenerate}
                 onRegenerateModule={(moduleId, title) => startRegenerate('module', moduleId, title)}
                 onRegenerateLesson={(lessonId, title) => startRegenerate('lesson', lessonId, title)}
                 onFocusChat={(context, target_id) => setChatContext({ context, target_id })}
@@ -2139,6 +2156,7 @@ function GenerationWorkspace() {
                 onSaveEdit={saveEditLesson}
                 onEditFormChange={setEditForm}
               />
+              </>
             ) : (
               <div className="p-6 text-center text-sm text-muted-foreground">
                  {t('aiGeneration.result.emptyStructure')}
