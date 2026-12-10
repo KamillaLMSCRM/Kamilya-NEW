@@ -1326,6 +1326,12 @@ async def resume_generation(
 
     replay_candidate = await owned_candidate(db, job) if may_resume_retained_author(job) else None
     retry_request = payload.retry_unfinished if payload is not None else None
+    finalize_saved = payload is not None and payload.finalize_saved_only
+    if finalize_saved:
+        from app.modules.ai.v3.explicit_stage_retry import may_finalize_saved
+
+        if retry_request is not None or not await may_finalize_saved(db, job, user.id, get_settings()):
+            raise HTTPException(status_code=409, detail={'code': 'saved_stage_finalization_unverified'})
     explicit_candidate = await retry_candidate(db, job, user.id, get_settings()) if retry_request is not None else None
     if retry_request is not None and (explicit_candidate is None or explicit_candidate['stage'] != retry_request.stage_sha256):
         raise HTTPException(status_code=409, detail={'code': 'explicit_stage_retry_unverified'})
@@ -1344,7 +1350,7 @@ async def resume_generation(
                 "action": "start_new_generation",
             },
         )
-    if not is_resumable_generation_job(job) and replay_candidate is None and explicit_candidate is None:
+    if not finalize_saved and not is_resumable_generation_job(job) and replay_candidate is None and explicit_candidate is None:
         raise HTTPException(status_code=409, detail="Job is not resumable")
     resume_parameters = generation_resume_parameters(params)
     if resume_parameters is None:
@@ -1377,6 +1383,8 @@ async def resume_generation(
     }
     retry_kwargs: dict[str, Any] = ({'retry_request': retry_request, 'retry_actor_id': cast(UUID, user.id)}
                                    if retry_request is not None else {})
+    if finalize_saved:
+        retry_kwargs = {'finalize_saved_only': True, 'retry_actor_id': cast(UUID, user.id)}
     try:
         resumed, queue_metadata = await resume_interrupted_ai_job(
             db,

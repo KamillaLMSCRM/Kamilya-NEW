@@ -264,6 +264,11 @@ async def stage_once(
     if isinstance(journal, PendingStageJournal) and type(journal) is not PendingStageJournal:
         raise ValueError("pending_journal_type_invalid")
     if type(journal) is PendingStageJournal:
+        if journal.finalize_saved_only:
+            cached = await load_result()
+            if cached is None:
+                raise ValueError('v3_saved_finalization_missing_checkpoint')
+            return cached
 
         def validate_value(value: dict[str, Any]) -> dict[str, Any]:
             _validate_direct_metadata(value)

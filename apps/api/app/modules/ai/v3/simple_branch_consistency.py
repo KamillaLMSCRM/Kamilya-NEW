@@ -140,4 +140,5 @@ async def reconcile_branch_outputs(packet: Any, result: Any, clauses: list[dict[
     return replace(result, course=final, changes=_changes(result.draft, final),
                    source_questions=[*result.source_questions, *envelope['source_questions']],
                    lesson_sources=envelope['lesson_sources'],
-                   review={**result.review, 'final_branch_consistency': receipt})
+                   review={**result.review, 'final_branch_consistency': receipt},
+                   before_final_branch=result)

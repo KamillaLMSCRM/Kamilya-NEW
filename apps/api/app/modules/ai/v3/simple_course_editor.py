@@ -139,6 +139,7 @@ class SimpleCourseResult:
     changes: list[str]
     review: dict[str, Any]
     lesson_sources: list[dict[str, Any]]
+    before_final_branch: SimpleCourseResult | None = None
 
 
 @dataclass(frozen=True, slots=True)

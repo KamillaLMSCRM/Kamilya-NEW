@@ -55,6 +55,27 @@ async def test_repair_hold_carries_nested_contract_field():
 
 
 @pytest.mark.asyncio
+async def test_saved_finalization_reuses_response_and_cannot_claim_missing_stage():
+    active, fake = journal()
+    async def initial_reply():
+        return {"lesson": "already saved"}
+
+    args = stage_args(active, initial_reply)
+    assert await stage_once(**args) == {"lesson": "already saved"}
+    original_plans = set(fake.plans)
+    active.finalize_saved_only = True
+
+    async def forbidden_call():
+        raise AssertionError("saved finalization cannot call a provider")
+
+    args["invoke"] = forbidden_call
+    assert await stage_once(**args) == {"lesson": "already saved"}
+    with pytest.raises(ValueError, match="v3_saved_finalization_missing_checkpoint"):
+        await stage_once(**{**args, "group_id": "missing stage"})
+    assert set(fake.plans) == original_plans and not has_pending(fake.job.result)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("kind", ["stage", "extraction"])
 async def test_pending_journal_subclass_cannot_fall_back_to_legacy(kind):
     class UnsupportedPendingJournal(PendingStageJournal):

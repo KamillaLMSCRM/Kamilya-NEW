@@ -38,6 +38,7 @@ class PendingStageJournal(WorkerCycleJournal):
         self.native_generation_seconds: float | None = None
         self.native_review_replay = False
         self.explicit_stage_retries: dict[str, Any] | None = None
+        self.finalize_saved_only = False
 
     async def run_pending(self, *, plan: dict[str, Any], result_key: str, claim_key: str,
                           validate_value: Callable[[dict[str, Any]], dict[str, Any]],

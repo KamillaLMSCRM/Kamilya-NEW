@@ -30,6 +30,7 @@ from app.modules.ai.v3.source_access_config import KEY as SOURCE_ACCESS_KEY
 from app.modules.ai.v3.stage_checkpoint import _digest, _validate_direct_metadata
 
 KEY = 'v3_explicit_stage_retries'
+FINALIZE_SAVED_KEY = 'v3_finalize_saved_stages_only'
 POLICY = 'v3-explicit-unknown-stage-retry-v1'
 NATIVE_SMOKE = 'native-production-smoke'
 COMPACT_REVIEW_WIRE = 'compact-review-wire-v1'
@@ -66,6 +67,34 @@ class UnknownStageRetryRequest(BaseModel):
 class ResumeGenerationRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     retry_unfinished: UnknownStageRetryRequest | None = None
+    finalize_saved_only: StrictBool = False
+
+
+async def may_finalize_saved(db: Any, job: Any, actor_id: Any, settings: Any) -> bool:
+    """The synthetic native job must have repaired its original held stage."""
+    try:
+        if (not uses_production_smoke_route(settings, job.tenant_id) or not isinstance(actor_id, UUID)
+                or job.user_id != actor_id or job.status != 'failed' or job.course_id is not None
+                or job.progress < 90 or job.errors != ['generation_failed']):
+            return False
+        from app.modules.ai.v3.pending_stage_transactions import has_pending
+
+        ledger = checked_ledger(job.params)
+        if ledger is None or has_pending(job.result):
+            return False
+        entry = next(iter(ledger['entries'].values()))
+        plan = entry['original_plan']
+        if entry.get('profile') != NATIVE_SMOKE or entry['actor_id'] != str(actor_id) or plan['job_id'] != str(job.id):
+            return False
+        repaired = retry_plan(plan, ledger)
+        digest = _digest(repaired)
+        journal = PendingStageJournal(str(job.tenant_id), actor_id, str(job.id), None)
+        response = await journal.read_owned_value_in_session(db, 'v3-stage-result:' + digest, repaired)
+        return bool(isinstance(response, dict) and response.get('identity') == digest
+                    and isinstance(response.get('response'), dict)
+                    and response.get('response_sha256') == _digest(response['response']))
+    except Exception:
+        return False
 
 
 def _plan_valid(plan: Any) -> bool:

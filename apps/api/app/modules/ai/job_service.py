@@ -899,6 +899,7 @@ async def resume_interrupted_ai_job(
     dispatcher: AIJobDispatcher | None = None,
     retry_request: Any = None,
     retry_actor_id: UUID | None = None,
+    finalize_saved_only: bool = False,
 ) -> tuple[AIJob, dict[str, int | None]]:
     """Requeue the same logical generation without charging quota again."""
     active_limit = _positive_int(active_limit, "active_limit")
@@ -924,7 +925,13 @@ async def resume_interrupted_ai_job(
         explicit_candidate = await retry_candidate(db, locked, retry_actor_id, get_settings())
         if explicit_candidate is None:
             raise AIJobSubmissionUnavailableError('Unfinished stage retry could not be verified')
-    if not is_resumable_generation_job(locked) and candidate is None and explicit_candidate is None:
+    if finalize_saved_only:
+        from app.core.config import get_settings
+        from app.modules.ai.v3.explicit_stage_retry import FINALIZE_SAVED_KEY, may_finalize_saved
+
+        if retry_request is not None or not await may_finalize_saved(db, locked, retry_actor_id, get_settings()):
+            raise AIJobSubmissionUnavailableError("Saved stage finalization could not be verified")
+    if not finalize_saved_only and not is_resumable_generation_job(locked) and candidate is None and explicit_candidate is None:
         raise AIJobSubmissionUnavailableError("AI job is not resumable")
     active_count = await count_active_ai_jobs(db, tenant_id)
     if active_count >= active_limit:
@@ -945,6 +952,18 @@ async def resume_interrupted_ai_job(
     resume_count = int(previous_result.get("resume_count", 0) or 0) + 1
     delivery_task_id = str(uuid.uuid4())
     mutable_locked = cast(Any, locked)
+    if finalize_saved_only:
+        from app.core.trial_limits import reserve_ai_course_generation
+        from app.modules.ai.budget import check_and_charge_llm_budget
+
+        params = dict(locked.params or {})
+        if params.get("generation_reservation_released") is True:
+            await reserve_ai_course_generation(db, tenant_id)
+            month_key = datetime.now(UTC).strftime("%Y-%m")
+            await check_and_charge_llm_budget(db, str(tenant_id), operation="generate_course", month_key=month_key)
+            params["generation_budget_month"] = month_key
+            params["generation_reservation_released"] = False
+        mutable_locked.params = {**params, FINALIZE_SAVED_KEY: True}
     if candidate is not None:
         mutable_locked.params = {**dict(locked.params or {}), AUTHORIZATION_KEY: {
             "policy": AUTHORIZATION_POLICY, "stage": candidate["stage"], "body_sha256": candidate["body_sha256"],

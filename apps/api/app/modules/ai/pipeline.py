@@ -738,14 +738,18 @@ async def _run_v3_generation(
             from app.modules.ai.v3.pending_stage_journal import PendingStageJournal
             journal = PendingStageJournal(str(tenant_id), user_id, state.job_id, async_session_factory)
             from app.modules.ai.production_smoke_route import PRODUCTION_SMOKE_TENANT, uses_production_smoke_route
-            from app.modules.ai.v3.explicit_stage_retry import NATIVE_SMOKE, checked_ledger
+            from app.modules.ai.v3.explicit_stage_retry import FINALIZE_SAVED_KEY, NATIVE_SMOKE, checked_ledger
             from app.modules.ai.v3.pending_stage_transactions import _locked_job
 
             native_retry = None
+            finalize_saved_only = False
             if tenant_id == PRODUCTION_SMOKE_TENANT:
                 async with journal.sessions() as session:
                     job = await _locked_job(session, journal, user_id)
                     native_retry = checked_ledger(job.params)
+                    finalize_saved_only = job.params.get(FINALIZE_SAVED_KEY) is True
+            if finalize_saved_only and native_retry is None:
+                raise ExtractionOutcomeUnknownError('explicit_stage_retry_owner_unverified')
             if native_retry is not None and (
                     not uses_production_smoke_route(get_settings(), tenant_id)
                     or any(entry.get('profile') != NATIVE_SMOKE or entry['actor_id'] != str(user_id)
@@ -754,6 +758,7 @@ async def _run_v3_generation(
                            for entry in native_retry['entries'].values())):
                 raise ExtractionOutcomeUnknownError('explicit_stage_retry_owner_unverified')
             journal.explicit_stage_retries = native_retry
+            journal.finalize_saved_only = finalize_saved_only
         source_text = "\n\n".join(item.source_text for item in corpus.documents if item.source_text)
         journal.expected_revision_policy = revision_policy
         journal.expected_revision_actor = user_id
@@ -768,6 +773,7 @@ async def _run_v3_generation(
                 return (policy_matches(analysis, revision_policy)
                         and read_review_policy(analysis) == review_policy
                         and checked_ledger(job.params) == journal.explicit_stage_retries
+                        and journal.finalize_saved_only == (job.params.get(FINALIZE_SAVED_KEY) is True)
                         and (journal.explicit_stage_retries is None
                              or uses_production_smoke_route(get_settings(), tenant_id))
                         and (not is_editorial_policy(review_policy) or

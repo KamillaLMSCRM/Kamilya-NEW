@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import re
+from dataclasses import replace
 from typing import Any
 
 from app.modules.ai.architect_schema import CourseStructure, LearningObjective
@@ -299,18 +300,33 @@ def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorp
 
     _source_context(packet, corpus, {})
     verified_source_hashes = {doc_id: digest for doc_id, _, digest in packet.source_documents}
+    reviewed = result.before_final_branch or result
+    if reviewed is not result:
+        from app.modules.ai.v3.simple_course_editor_v10 import _revalidated_parent
+
+        branch = result.review.get('final_branch_consistency')
+        if (review_policy != SIMPLE_COURSE_REVIEW_V12_POLICY or not isinstance(branch, dict)
+                or reviewed.before_final_branch is not None or reviewed.draft != result.draft
+                or branch.get('source_fingerprint') != packet.fingerprint
+                or branch.get('draft_fingerprint') != _digest(reviewed.course)
+                or branch.get('result_fingerprint') != _digest(result.course)):
+            raise ValueError('simple_final_branch_receipt_stale')
+        # Earlier evidence applies to the pre-branch course. Recheck any finding
+        # dispositions against the final draft without rewriting earlier receipts.
+        current = _revalidated_parent(reviewed, result.course, packet)
+        result = replace(result, review={**result.review, 'revision_receipt': current['revision_receipt']})
     if 'source_evidence_repair' in result.review:
         from app.modules.ai.v3.simple_finding_evidence import validate_evidence
         if review_policy not in {SIMPLE_COURSE_REVIEW_V11_POLICY, SIMPLE_COURSE_REVIEW_V12_POLICY}:
             raise ValueError('simple_evidence_policy_invalid')
-        validate_evidence(packet, result)
+        validate_evidence(packet, reviewed)
     post_issues: list[dict[str, Any]] = []
     post_observations: list[dict[str, Any]] = []
     post_source_hold = False
     if review_policy in {SIMPLE_COURSE_REVIEW_V10_POLICY, SIMPLE_COURSE_REVIEW_V11_POLICY, SIMPLE_COURSE_REVIEW_V12_POLICY}:
         from app.modules.ai.v3.simple_course_editor_v10 import postedit_review_state
 
-        post_issues, post_observations, post_source_hold = postedit_review_state(result, packet)
+        post_issues, post_observations, post_source_hold = postedit_review_state(reviewed, packet)
     envelope = {'source_fingerprint': packet.fingerprint, 'draft_fingerprint': _digest(result.draft),
                 'course': result.course, 'source_questions': result.source_questions,
                 'lesson_sources': result.lesson_sources}
