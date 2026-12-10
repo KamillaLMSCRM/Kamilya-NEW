@@ -92,7 +92,7 @@ async def reconcile_branch_outputs(packet: Any, result: Any, clauses: list[dict[
     sources = list(view.canonical_to_alias)
     selected = sorted(view.canonical_to_alias[ref] for ref in allowed)
     fingerprint = _digest(original)
-    fmt = block_editor_format(selected, packet.fingerprint, fingerprint, list(addresses))
+    fmt = block_editor_format(selected, packet.fingerprint, fingerprint, list(addresses), final_branch=True)
     payload = {
         'source_fingerprint': packet.fingerprint,
         'draft_fingerprint': fingerprint,

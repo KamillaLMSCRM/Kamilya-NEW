@@ -64,6 +64,22 @@ def inner_format(fmt: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def legacy_final_branch_format(fmt: dict[str, Any] | None) -> dict[str, Any] | None:
+    if fmt is None or fmt.get("json_schema", {}).get("name") != PREFIX + "simple_course_block_editor_v4":
+        return None
+    if not is_access_format(fmt):
+        return None
+    props = fmt["json_schema"]["schema"]["properties"]
+    base = props["base_group"]["enum"][0]
+    if not base.startswith("practical:simple:branch-review:v12:"):
+        return None
+    original = inner_format(fmt)
+    original["json_schema"]["name"] = "simple_course_block_editor_v1"
+    original["json_schema"]["schema"]["properties"]["lesson_sources"]["minItems"] = 1
+    return access_format(original, props["source_fingerprint"]["enum"][0], props["context_fingerprint"]["enum"][0],
+                         base, props["lookup_ids"]["items"].get("enum", []))
+
+
 def _replace_inner(fmt: dict[str, Any], inner: dict[str, Any]) -> dict[str, Any]:
     value = copy.deepcopy(fmt)
     value["json_schema"]["schema"]["properties"]["results"]["items"] = inner["json_schema"]["schema"]

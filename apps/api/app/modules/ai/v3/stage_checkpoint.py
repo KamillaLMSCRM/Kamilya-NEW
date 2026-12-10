@@ -195,6 +195,27 @@ async def stage_once(
                 )
         await guard_recovery_stage(journal, plan, retired_wire_plan)
         plan = retry_plan(plan, retry_ledger)
+    custody_format = response_format
+    legacy_final_branch = False
+    if simple and stage == "repair" and direct_client is None:
+        from app.modules.ai.generation_checkpoint import AIGenerationCheckpointError
+        from app.modules.ai.v3.source_access_contract import legacy_final_branch_format
+
+        legacy_format = legacy_final_branch_format(response_format)
+        if legacy_format is not None:
+            legacy_plan = stage_plan(journal, stage=stage, group_id=group_id, source_sha256=source_sha256,
+                                     route_fingerprint=route_fingerprint, messages=messages, response_format=legacy_format)
+            try:
+                legacy_claim = await journal.read_owned_value("v3-stage-claim:" + _digest(legacy_plan), legacy_plan)
+            except AIGenerationCheckpointError as exc:
+                if str(exc) != "generation_plan_not_found":
+                    raise
+            else:
+                if legacy_claim is None:
+                    raise ExtractionOutcomeUnknownError("v3_final_branch_legacy_claim_unverified")
+                plan = legacy_plan
+                custody_format = legacy_format
+                legacy_final_branch = True
     signature = _digest(plan)
     result_key, claim_key = f"v3-stage-result:{signature}", f"v3-stage-claim:{signature}"
     from app.modules.ai.v3.practical_author_transport import is_practical_author_stage
@@ -208,7 +229,7 @@ async def stage_once(
             return None
         if not is_practical_author_stage(stage, group_id):
             raise ValueError('practical_author_stage_invalid')
-        return author_custody(value, response_format)
+        return author_custody(value, custody_format)
 
     def validate(value: Any) -> dict[str, Any]:
         from app.modules.ai.v3.practical_author_transport import PracticalAuthorArtifact
@@ -251,7 +272,7 @@ async def stage_once(
         response = validate(value.get("response"))
         if 'author_custody' in value:
             from app.modules.ai.v3.practical_author_transport import validate_author_custody
-            if not is_practical_author_stage(stage, group_id) or not validate_author_custody(value['author_custody'], response, response_format):
+            if not is_practical_author_stage(stage, group_id) or not validate_author_custody(value['author_custody'], response, custody_format):
                 raise ValueError("v3_stage_checkpoint_invalid")
             # JSONB may reorder objects. The validated immutable capture retains
             # their original normalized order for historical request strings.
@@ -278,7 +299,7 @@ async def stage_once(
             response = validate(value.get("response"))
             if 'author_custody' in value:
                 from app.modules.ai.v3.practical_author_transport import validate_author_custody
-                if not is_practical_author_stage(stage, group_id) or not validate_author_custody(value['author_custody'], response, response_format):
+                if not is_practical_author_stage(stage, group_id) or not validate_author_custody(value['author_custody'], response, custody_format):
                     raise ValueError("v3_stage_checkpoint_invalid")
                 response = json.loads(value['author_custody']['normalized_text'])
             if value.get("response_sha256") != _digest(response):
@@ -388,7 +409,15 @@ async def stage_once(
         from app.modules.ai.v3.native_review_recovery import premise_source_bindings
 
         premise_sources = premise_source_bindings(plan, messages, _premise_source_aliases)
-        premise_kwargs: dict[str, Any] = {"premise_sources": premise_sources} if premise_sources is not None else {}
+        recovery_kwargs: dict[str, Any] = {"premise_sources": premise_sources} if premise_sources is not None else {}
+        if legacy_final_branch:
+            recovery_kwargs["legacy_final_branch"] = True
+
+        async def invoke_current() -> Any:
+            if legacy_final_branch:
+                raise ExtractionOutcomeUnknownError("v3_final_branch_legacy_result_unavailable")
+            return await invoke()
+
         return await journal.run_pending(
             plan=plan,
             result_key=result_key,
@@ -396,9 +425,9 @@ async def stage_once(
             validate_value=validate_value,
             validate_response=validate,
             author_custody=custody,
-            invoke=invoke,
+            invoke=invoke_current if legacy_final_branch else invoke,
             _owned_claim_guard=_owned_claim_guard,
-            **premise_kwargs,
+            **recovery_kwargs,
         )
 
     if _owned_claim_guard is not None:

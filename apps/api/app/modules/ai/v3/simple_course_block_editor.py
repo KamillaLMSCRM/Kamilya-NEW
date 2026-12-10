@@ -44,9 +44,12 @@ def body_blocks(course: Any) -> list[dict[str, Any]]:
 
 
 def block_editor_format(ids: list[str], source_fp: str, draft_fp: str, block_ids: list[str],
-                        finding_ids: list[str] | None = None, *, minimum_questions: int = 1) -> dict[str, Any]:
+                        finding_ids: list[str] | None = None, *, minimum_questions: int = 1,
+                        final_branch: bool = False) -> dict[str, Any]:
     if type(minimum_questions) is not int or minimum_questions not in (1, 3):
         raise ValueError('simple_block_minimum_questions_invalid')
+    if final_branch and (finding_ids is not None or minimum_questions != 1):
+        raise ValueError('simple_block_final_branch_invalid')
     base = _editor_format(ids, source_fp, draft_fp)['json_schema']['schema']['properties']
     lesson = base['course']['properties']['lessons']['items']
     if minimum_questions == 3:
@@ -62,7 +65,10 @@ def block_editor_format(ids: list[str], source_fp: str, draft_fp: str, block_ids
     if finding_ids is not None:
         from app.modules.ai.v3.simple_editor_findings import finding_disposition_schema
         properties['finding_dispositions'] = finding_disposition_schema(finding_ids, ids)
-    name = ('simple_course_block_editor_v3' if minimum_questions == 3 else
+    if final_branch:
+        properties['lesson_sources']['minItems'] = 0
+    name = ('simple_course_block_editor_v4' if final_branch else
+            'simple_course_block_editor_v3' if minimum_questions == 3 else
             'simple_course_block_editor_v1' if finding_ids is None else 'simple_course_block_editor_v2')
     return _format(name,
                    _object(properties))
@@ -83,7 +89,8 @@ def is_simple_block_editor_format(fmt: Any) -> bool:
                 and (finding_ids is None or type(finding_ids) is list and len(set(finding_ids)) == len(finding_ids)
                      and all(type(item) is str and item.strip() for item in finding_ids))
                 and fmt == block_editor_format(ids, source_fp, draft_fp, block_ids, finding_ids,
-                    minimum_questions=3 if fmt['json_schema']['name'] == 'simple_course_block_editor_v3' else 1))
+                    minimum_questions=3 if fmt['json_schema']['name'] == 'simple_course_block_editor_v3' else 1,
+                    final_branch=fmt['json_schema']['name'] == 'simple_course_block_editor_v4'))
     except (KeyError, IndexError, TypeError, ValueError):
         return False
 

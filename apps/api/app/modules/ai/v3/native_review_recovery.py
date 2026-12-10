@@ -54,8 +54,10 @@ def premise_source_bindings(plan: dict[str, Any], messages: list[dict[str, str]]
 
 
 def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, Any], bool]:
-    """Check an owned envelope and identify bank replies needing the premise request."""
-    group = _review_group(plan)
+    """Check an owned native response before validating it against the active request."""
+    stage = plan.get("stage")
+    group_id = plan.get("group_id")
+    group = GROUP.fullmatch(group_id) if stage in {"review", "repair"} and isinstance(group_id, str) else None
     if group is None:
         raise ValueError("native_review_recovery_stage_invalid")
     source, base_sha, context = group.groups()
@@ -87,6 +89,18 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
             or not isinstance(reply["results"][0], dict)):
         raise ValueError("native_review_recovery_envelope_invalid")
     result = reply["results"][0]
+    if stage == "repair":
+        branch = re.fullmatch(rf"practical:simple:branch-review:v12:{source}:unit=({HASH})", reply["base_group"])
+        if (branch is None or result.get("source_fingerprint") != source
+                or result.get("draft_fingerprint") != branch[1]
+                or set(result) != {"source_fingerprint", "draft_fingerprint", "body_edits", "title_edits",
+                                  "question_edits", "added_lessons", "lesson_sources", "source_questions"}
+                or result["title_edits"] != [] or result["added_lessons"] != []
+                or result["lesson_sources"] != []
+                or any(not isinstance(result[key], list) for key in ("body_edits", "question_edits", "source_questions"))
+                or not result["question_edits"]):
+            raise ValueError("native_final_branch_scope_invalid")
+        return reply, False
     if (set(result) - {"source_fingerprint"} != REVIEW_FIELDS
             or result.get("source_fingerprint", source) != source):
         raise ValueError("native_review_recovery_binding_invalid")
@@ -134,7 +148,7 @@ def is_native_review_receipt(job: Any, plan: dict[str, Any], receipt: dict[str, 
         and receipt.get("complete_http_response") is False
         and receipt.get("provider") == "deepseek"
         and receipt.get("phase") == "provider_contract"
-        and plan.get("stage") == "review"
+        and plan.get("stage") in {"review", "repair"}
         and isinstance(plan.get("group_id"), str)
         and GROUP.fullmatch(plan["group_id"])
         and isinstance(analysis, dict)
@@ -152,7 +166,8 @@ def normalize_completed_review(job: Any, job_id: str, plan: dict[str, Any],
                                premise_sources: dict[str, list[str]] | None = None) -> dict[str, Any]:
     """Use only the completed response returned to this worker's active claim."""
     route, request = plan.get("route_fingerprint"), plan.get("request_sha256")
-    if rejection.completion_confirmed is not True or not isinstance(route, str) or not isinstance(request, str):
+    if (plan.get("stage") != "review" or rejection.completion_confirmed is not True
+            or not isinstance(route, str) or not isinstance(request, str)):
         raise ValueError("native_review_completion_unverified")
     receipt = rejection.checked_receipt(job_id=job_id, route=route, request=request)
     if not is_native_review_receipt(job, plan, {**receipt, "route_fingerprint": route}):
@@ -167,6 +182,7 @@ async def recover_review(
     validate_response: Callable[[dict[str, Any]], dict[str, Any]],
     verify_source: Callable[[Any, Any, dict[str, Any]], Awaitable[bool]],
     premise_sources: dict[str, list[str]] | None = None,
+    legacy_final_branch: bool = False,
 ) -> dict[str, Any]:
     """Reuse ready results while the exact pending native review is being restored."""
     from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError
@@ -184,7 +200,7 @@ async def recover_review(
     if inspection.decision != "replay_completed" or candidate is None:
         raise ExtractionOutcomeUnknownError("v3_native_review_replay_unverified")
     receipt = candidate["receipt"]
-    if receipt.get("capture_kind") != "model_content_text":
+    if receipt.get("capture_kind") != "model_content_text" or (plan.get("stage") == "repair" and not legacy_final_branch):
         raise ExtractionOutcomeUnknownError("v3_native_review_replay_unverified")
     try:
         raw = base64.b64decode(receipt["raw_base64"], validate=True).decode()
@@ -204,4 +220,6 @@ async def recover_review(
     except (TypeError, KeyError, ValueError, OverflowError, RecursionError) as exc:
         raise ExtractionOutcomeUnknownError("v3_native_review_replay_unverified") from exc
     journal.native_review_replay = False
+    if legacy_final_branch:
+        journal.finalize_saved_only = True
     return restored

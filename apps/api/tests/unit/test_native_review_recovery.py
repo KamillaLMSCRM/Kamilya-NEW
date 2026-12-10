@@ -67,3 +67,33 @@ def test_declines_conflicting_bindings_malformed_or_other_duplicate_fields(bad):
 def test_declines_an_unrelated_protocol():
     with pytest.raises(ValueError):
         normalize_retained_review({**PLAN, "stage": "repair"}, payload())
+
+
+def test_final_branch_recovers_empty_lesson_sources_without_relaxing_other_editors():
+    from app.modules.ai.v3.simple_course_block_editor import block_editor_format
+    from app.modules.ai.v3.source_access_contract import access_format, legacy_final_branch_format, matches_access
+
+    draft = "d" * 64
+    base = f"practical:simple:branch-review:v12:{SOURCE}:unit={draft}"
+    plan = {**PLAN, "stage": "repair",
+            "group_id": PLAN["group_id"].replace(_digest(BASE), _digest(base))}
+    change = {"id": "q1", "prompt": "What determines which route applies?",
+              "choices": ["The stated condition", "The order of the answers", "The time of day"],
+              "correct_index": 0, "explanation": "Apply the documented condition.", "source_refs": ["SRC1"]}
+    result = {"source_fingerprint": SOURCE, "draft_fingerprint": draft,
+              "body_edits": [{"block_id": "BODY1", "after": "Use the applicable branch."}],
+              "title_edits": [], "question_edits": [change], "added_lessons": [],
+              "lesson_sources": [], "source_questions": []}
+    reply = {**REPLY, "base_group": base, "results": [result]}
+    old = access_format(block_editor_format(["SRC1"], SOURCE, draft, ["BODY1"]), SOURCE, CONTEXT, base, [])
+    new = access_format(block_editor_format(["SRC1"], SOURCE, draft, ["BODY1"], final_branch=True),
+                        SOURCE, CONTEXT, base, [])
+    assert legacy_final_branch_format(new) == old
+    assert not matches_access(reply, old)
+    assert matches_access(reply, new)
+    assert normalize_retained_review(plan, json.dumps(reply)) == reply
+    change["source_refs"] = ["SRC2"]
+    assert not matches_access(reply, new)
+    result["draft_fingerprint"] = "f" * 64
+    with pytest.raises(ValueError, match="native_final_branch_scope_invalid"):
+        normalize_retained_review(plan, json.dumps(reply))

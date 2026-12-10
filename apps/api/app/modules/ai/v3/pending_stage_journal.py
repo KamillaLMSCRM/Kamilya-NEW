@@ -52,6 +52,7 @@ class PendingStageJournal(WorkerCycleJournal):
                           _completed_response: Callable[[str, Exception], ManagedResponseRejectedError | None] | None = None,
                           author_custody: Callable[[Any], dict[str, Any] | None] | None = None,
                           premise_sources: dict[str, list[str]] | None = None,
+                          legacy_final_branch: bool = False,
                           ) -> dict[str, Any]:
         from app.modules.ai.managed_luna_client import ManagedLunaHttpRejectedError
         verify_source = self.verify_source
@@ -71,7 +72,7 @@ class PendingStageJournal(WorkerCycleJournal):
             return await recover_review(
                 self, plan=plan, result_key=result_key, claim_key=claim_key, validate_value=validate_value,
                 validate_response=validate_response, verify_source=verify_source,
-                premise_sources=premise_sources,
+                premise_sources=premise_sources, legacy_final_branch=legacy_final_branch,
             )
         digest = _digest(plan)
         marker = {"identity": digest, "claim_token": uuid4().hex}
@@ -158,7 +159,7 @@ class PendingStageJournal(WorkerCycleJournal):
             try:
                 received = await invoke()
             except ModelArtifactRejectedError as rejection:
-                if verify_source is None:
+                if verify_source is None or plan.get("stage") != "review":
                     raise
                 from app.modules.ai.v3.native_review_recovery import normalize_completed_review
 
