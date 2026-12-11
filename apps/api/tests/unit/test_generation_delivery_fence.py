@@ -12,8 +12,8 @@ from app.models.ai_job import AIJob
 from app.modules.ai import job_service, tasks
 from app.modules.ai.generation_engine import CURRENT_GENERATION_ENGINE
 
-TENANT = UUID("11111111-1111-1111-1111-111111111111")
-USER = UUID("22222222-2222-2222-2222-222222222222")
+TENANT = UUID("a1111111-1111-1111-1111-111111111111")
+USER = UUID("b2222222-2222-2222-2222-222222222222")
 
 
 class Session:
@@ -288,3 +288,53 @@ def test_actual_task_missing_delivery_reports_unknown_without_claim(monkeypatch,
     )
     assert result == {"job_id": "job", "status": "claim_outcome_unknown"} and not events
     assert "Generation claim outcome unknown: missing delivery identity" in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("mode", "advanced", "expected"), [
+    ("fresh", False, True),
+    ("soft_timeout", False, False),
+    ("soft_timeout", True, True),
+    ("different_checkpoint_without_progress", False, False),
+    ("different_checkpoint_with_progress", True, True),
+    ("same_checkpoint", True, False),
+    ("in_flight_request", True, False),
+])
+async def test_continuation_uses_owned_progress_and_does_not_loop(make_job, mode, advanced, expected):
+    from unittest.mock import Mock
+
+    from sqlalchemy.orm import Session as ORMSession
+
+    from app.modules.ai.v3.pending_stage_transactions import SLICE_PROGRESS_KEY
+
+    current = "delivery-A"
+    result = {"delivery_task_id": current, "resume_count": 1}
+    if mode not in {"fresh", "soft_timeout"}:
+        result["automatic_continuation_checkpoint"] = "a" * 64
+    result[SLICE_PROGRESS_KEY] = {"delivery_id": current if advanced else "previous-delivery", "checkpoint": "b" * 64}
+    if mode == "in_flight_request":
+        result["v3_pending_stages"] = {"policy": "v3-pending-stages-v1", "entries": {"c" * 64: {
+            "claim_key": "claim", "result_key": "result", "token": "d" * 32}}}
+    db = make_job(result)
+    with db.begin() as conn:
+        conn.execute(update(AIJob).values(status="running"))
+    dispatcher = Mock()
+    checkpoint = None if mode in {"soft_timeout", "in_flight_request"} else (
+        "a" * 64 if mode == "same_checkpoint" else "e" * 64)
+    tenant = str(TENANT)
+    kwargs = {"job_id": "job", "tenant_id": tenant, "user_id": str(USER), "documents": ["same-source"]}
+    with ORMSession(db) as conn:
+        assert await job_service.continue_generation_after_time_slice(
+            Session(conn), job_id="job", tenant_id=tenant, delivery_id=current,
+            checkpoint=checkpoint, task_kwargs=kwargs, dispatcher=dispatcher,
+        ) is expected
+    with ORMSession(db) as conn:
+        row = conn.get(AIJob, "job")
+        if expected:
+            assert row.status == "pending" and row.result["resume_count"] == 2
+            assert row.result["automatic_continuation_checkpoint"] == (checkpoint or "b" * 64)
+            dispatcher.dispatch.assert_called_once_with("generate_course", task_id=row.result["delivery_task_id"], kwargs=kwargs)
+            assert not await job_service.claim_generation_execution(Session(conn), "job", TENANT, current)
+        else:
+            assert row.status == "running" and row.result == result
+            dispatcher.dispatch.assert_not_called()

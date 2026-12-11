@@ -216,3 +216,27 @@ def test_semantic_plan_recovers_only_empty_non_teaching_slices_owned_by_request(
         normalize_retained_review(plan, json.dumps(raw))
     with pytest.raises(ValueError):
         normalize_retained_review(plan, json.dumps(raw), semantic_blank_scope=("e" * 64, frozenset({"S2"})))
+
+
+@pytest.mark.parametrize("conflict", [None, "source_fingerprint", "draft_fingerprint"])
+def test_retained_joint_editor_restores_only_exact_request_bindings(conflict):
+    from app.modules.ai.v3.simple_course_block_editor import block_editor_format
+    from app.modules.ai.v3.source_access_contract import access_format, matches_access
+
+    draft = "9" * 64
+    base = f"practical:simple:editor-joint:v9:{SOURCE}:unit={'d' * 64}"
+    plan = {**PLAN, "stage": "repair", "group_id": PLAN["group_id"].replace(_digest(BASE), _digest(base))}
+    fmt = access_format(block_editor_format(["SRC1"], SOURCE, draft, ["BODY1"], ["F1"]),
+                        SOURCE, CONTEXT, base, [])
+    result = {"body_edits": [], "title_edits": [], "question_edits": [], "added_lessons": [],
+              "lesson_sources": [{"lesson_id": "L1", "source_refs": ["SRC1"]}],
+              "source_questions": [], "finding_dispositions": []}
+    reply = {**REPLY, "base_group": base, "results": [result]}
+    if conflict:
+        result[conflict] = "0" * 64
+        with pytest.raises(ValueError):
+            normalize_retained_review(plan, json.dumps(reply), joint_editor_format=fmt)
+        return
+    restored = normalize_retained_review(plan, json.dumps(reply), joint_editor_format=fmt)
+    assert matches_access(restored, fmt)
+    assert restored["results"] == [{**result, "source_fingerprint": SOURCE, "draft_fingerprint": draft}]

@@ -21,6 +21,7 @@ KEY = "v3_pending_stages"
 POLICY = "v3-pending-stages-v1"
 REPAIR_SLOTS_KEY = "v3_diversity_repair_attempts"
 REPAIR_SLOTS_POLICY = "v3-diversity-repair-slot-v1"
+SLICE_PROGRESS_KEY = "generation_slice_progress"
 REPLAY_AUDIT_KEY = "v3_retained_author_replay_audit"
 REPLAY_AUDIT_HISTORY_KEY = "v3_retained_author_replay_audit_history"
 _SAFE_FINALIZE_CODES = frozenset({
@@ -277,6 +278,7 @@ async def finalize_pending(*, journal: Any, user_id: Any, plan: dict[str, Any], 
                            validate: Callable[[dict[str, Any]], dict[str, Any]],
                            verify_source: Callable[[Any, Any, dict[str, Any]], Awaitable[bool]] | None = None,
                            replay_audit: dict[str, str] | None = None) -> dict[str, Any]:
+    from app.modules.ai.delivery_ownership import delivery_id
     from app.modules.ai.source_assessment_plan import PLAN_POLICY
 
     _owner(plan, journal)
@@ -290,7 +292,6 @@ async def finalize_pending(*, journal: Any, user_id: Any, plan: dict[str, Any], 
             if entries.get(digest) != expected or marker.get("identity") != digest:
                 raise ValueError("v3_pending_marker_mismatch")
             if replay_audit is not None:
-                from app.modules.ai.delivery_ownership import delivery_id
                 from app.modules.ai.v3.managed_rejection_quarantine import KEY as QUARANTINE_KEY
                 from app.modules.ai.v3.native_review_recovery import is_native_review_receipt
                 from app.modules.ai.v3.retained_author_replay import (
@@ -376,8 +377,16 @@ async def finalize_pending(*, journal: Any, user_id: Any, plan: dict[str, Any], 
                 updated[KEY] = {"policy": POLICY, "entries": entries}
             else:
                 del updated[KEY]
+            from app.modules.ai.v3.cooperative_budget import active_budget
+
+            delivery = delivery_id.get()
+            budget = active_budget.get()
+            if delivery is not None and budget is not None:
+                updated[SLICE_PROGRESS_KEY] = {"delivery_id": delivery, "checkpoint": digest}
             job.result = updated
             await session.commit()
+            if budget is not None:
+                budget.record_saved_stage()
             return restored
     except BaseException as exc:
         try:

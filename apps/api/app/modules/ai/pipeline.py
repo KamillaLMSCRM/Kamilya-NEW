@@ -1836,7 +1836,8 @@ async def _run_generation_pipeline_inner(
         from app.modules.ai.v3.reference_source_view import SourceReferenceReviewRequiredError
         source_review = isinstance(interruption, SourceReferenceReviewRequiredError)
 
-        if str(interruption) == "generation_time_budget_exhausted" and interruption.checkpoint is not None:
+        if (str(interruption) in {"generation_time_budget_exhausted", "generation_slice_progress_limit"}
+                and interruption.checkpoint is not None):
             # Keep the active slot until the worker queues the next delivery
             # or durably parks this one for ordinary recovery.
             state.continuation_checkpoint = interruption.checkpoint
@@ -1906,23 +1907,8 @@ async def _run_generation_pipeline_inner(
                                               expected_qa_marker=state.source_analysis.get("qa_luna_pending_journal_policy"))
         logger.warning("Evidence V2 paused after provider exhaustion for job %s", job_id)
     except SoftTimeLimitExceeded:
-        if not initial_identity_checked:
-            raise
-        state.status = "interrupted"
-        state.stage = "interrupted"
-        state.message = "Генерация приостановлена по лимиту времени. Продолжите задачу позднее."
-        state.errors = ["generation_interrupted"]
-        try:
-            await _update_job_db(
-                job_id, tenant_id=tenant_id, status="interrupted", stage="interrupted",
-                message=state.message, errors=state.errors, completed_at=None,
-            )
-        except ExtractionOutcomeUnknownError:
-            state.message = "Результат этапа требует проверки."
-            state.errors = ["generation_stage_outcome_unknown"]
-            await _persist_pending_stage_hold(job_id, tenant_id, user_id,
-                                              expected_qa_marker=state.source_analysis.get("qa_luna_pending_journal_policy"))
-        logger.warning("Evidence V2 interrupted for job %s", job_id)
+        # The Celery task owns requeue and checks durable progress before dispatch.
+        raise
     except asyncio.CancelledError as error:
         if not initial_identity_checked and not isinstance(error, OwnedGenerationCancelledError):
             raise

@@ -16,6 +16,8 @@ GROUP = re.compile(
 )
 REVIEW_FIELDS = frozenset({"course_fingerprint", "summary", "findings", "source_notes", "narrative_sources"})
 ENVELOPE_FIELDS = frozenset({"source_fingerprint", "context_fingerprint", "base_group", "lookup_ids", "results"})
+JOINT_EDITOR_FIELDS = frozenset({"body_edits", "title_edits", "question_edits", "added_lessons",
+                                 "lesson_sources", "source_questions", "finding_dispositions"})
 CONTENT_REVIEW_OUTER_FIELDS = frozenset({"summary", "source_notes"})
 SEMANTIC_PLAN_FIELDS = frozenset({"source_fingerprint", "slices_fingerprint", "title", "units", "non_teaching"})
 type SemanticBlankScope = tuple[str, frozenset[str]]
@@ -95,6 +97,26 @@ def premise_source_bindings(plan: dict[str, Any], messages: list[dict[str, str]]
     return {lesson: [source_aliases[ref] for ref in refs] for lesson, refs in sources.items()}
 
 
+def joint_editor_recovery_format(plan: dict[str, Any], fmt: Any) -> dict[str, Any] | None:
+    from app.modules.ai.v3.simple_course_block_editor import is_simple_block_editor_format
+    from app.modules.ai.v3.source_access_contract import inner_format, is_access_format
+
+    if plan.get("stage") != "repair" or not is_access_format(fmt):
+        return None
+    props = fmt["json_schema"]["schema"]["properties"]
+    base = props["base_group"]["enum"][0]
+    source = props["source_fingerprint"]["enum"][0]
+    context = props["context_fingerprint"]["enum"][0]
+    group = GROUP.fullmatch(plan.get("group_id", ""))
+    if (group is None or group.groups() != (source, _digest(base), context)
+            or not re.fullmatch(rf"practical:simple:editor-joint:v9:{source}:unit={HASH}", base)):
+        return None
+    inner = inner_format(fmt)
+    if not is_simple_block_editor_format(inner) or "finding_dispositions" not in inner["json_schema"]["schema"]["properties"]:
+        return None
+    return fmt
+
+
 def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, Any], bool]:
     """Check an owned native response before validating it against the active request."""
     stage = plan.get("stage")
@@ -154,6 +176,15 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
             raise ValueError("native_semantic_plan_scope_invalid")
         return reply, False
     if stage == "repair":
+        if re.fullmatch(rf"practical:simple:editor-joint:v9:{source}:unit={HASH}", reply["base_group"]):
+            bindings = {"source_fingerprint", "draft_fingerprint"}
+            if (set(result) - bindings != JOINT_EDITOR_FIELDS
+                    or result.get("source_fingerprint", source) != source
+                    or ("draft_fingerprint" in result and (not isinstance(result["draft_fingerprint"], str)
+                        or not re.fullmatch(HASH, result["draft_fingerprint"])))
+                    or any(not isinstance(result[key], list) for key in JOINT_EDITOR_FIELDS)):
+                raise ValueError("native_joint_editor_scope_invalid")
+            return reply, False
         branch = re.fullmatch(rf"practical:simple:branch-review:v12:{source}:unit=({HASH})", reply["base_group"])
         if (branch is None or result.get("source_fingerprint") != source
                 or result.get("draft_fingerprint") != branch[1]
@@ -192,10 +223,18 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
 def normalize_retained_review(plan: dict[str, Any], raw: str, *,
                               premise_sources: dict[str, list[str]] | None = None,
                               operational_bank: bool = False,
-                              semantic_blank_scope: SemanticBlankScope | None = None) -> dict[str, Any]:
+                              semantic_blank_scope: SemanticBlankScope | None = None,
+                              joint_editor_format: dict[str, Any] | None = None) -> dict[str, Any]:
     """Normalize only fields already determined by the exact server request."""
     reply, bank = inspect_retained_review(plan, raw)
     result = reply["results"][0]
+    if plan.get("stage") == "repair" and reply["base_group"].startswith("practical:simple:editor-joint:v9:"):
+        from app.modules.ai.v3.practical_author_transport import normalize_practical_author
+
+        fmt = joint_editor_recovery_format(plan, joint_editor_format)
+        if fmt is None:
+            raise ValueError("native_joint_editor_format_unverified")
+        return normalize_practical_author(json.dumps(reply, ensure_ascii=False), fmt).normalized_value
     if reply["base_group"] == f"practical:simple:plan:v11:{reply['source_fingerprint']}":
         if semantic_blank_scope is None or result["slices_fingerprint"] != semantic_blank_scope[0]:
             raise ValueError("native_semantic_plan_catalog_unverified")
@@ -256,10 +295,11 @@ def normalize_completed_review(job: Any, job_id: str, plan: dict[str, Any],
                                rejection: ModelArtifactRejectedError, *,
                                premise_sources: dict[str, list[str]] | None = None,
                                operational_bank: bool = False,
-                               semantic_blank_scope: SemanticBlankScope | None = None) -> dict[str, Any]:
+                               semantic_blank_scope: SemanticBlankScope | None = None,
+                               joint_editor_format: dict[str, Any] | None = None) -> dict[str, Any]:
     """Use only the completed response returned to this worker's active claim."""
     route, request = plan.get("route_fingerprint"), plan.get("request_sha256")
-    if (plan.get("stage") != "review" or rejection.completion_confirmed is not True
+    if ((plan.get("stage") != "review" and joint_editor_format is None) or rejection.completion_confirmed is not True
             or not isinstance(route, str) or not isinstance(request, str)):
         raise ValueError("native_review_completion_unverified")
     receipt = rejection.checked_receipt(job_id=job_id, route=route, request=request)
@@ -267,7 +307,8 @@ def normalize_completed_review(job: Any, job_id: str, plan: dict[str, Any],
         raise ValueError("native_review_completion_unverified")
     raw = base64.b64decode(receipt["raw_base64"], validate=True).decode()
     return normalize_retained_review(plan, raw, premise_sources=premise_sources, operational_bank=operational_bank,
-                                     semantic_blank_scope=semantic_blank_scope)
+                                     semantic_blank_scope=semantic_blank_scope,
+                                     joint_editor_format=joint_editor_format)
 
 
 async def recover_review(
@@ -279,6 +320,7 @@ async def recover_review(
     legacy_final_branch: bool = False,
     operational_bank: bool = False,
     semantic_blank_scope: SemanticBlankScope | None = None,
+    joint_editor_format: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Reuse ready results while the exact pending native review is being restored."""
     from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError
@@ -296,13 +338,14 @@ async def recover_review(
     if inspection.decision != "replay_completed" or candidate is None:
         raise ExtractionOutcomeUnknownError("v3_native_review_replay_unverified")
     receipt = candidate["receipt"]
-    if receipt.get("capture_kind") != "model_content_text" or (plan.get("stage") == "repair" and not legacy_final_branch):
+    if (receipt.get("capture_kind") != "model_content_text"
+            or (plan.get("stage") == "repair" and not legacy_final_branch and joint_editor_format is None)):
         raise ExtractionOutcomeUnknownError("v3_native_review_replay_unverified")
     try:
         raw = base64.b64decode(receipt["raw_base64"], validate=True).decode()
         response = validate_response(normalize_retained_review(
             plan, raw, premise_sources=premise_sources, operational_bank=operational_bank,
-            semantic_blank_scope=semantic_blank_scope,
+            semantic_blank_scope=semantic_blank_scope, joint_editor_format=joint_editor_format,
         ))
         digest = _digest(plan)
         value = {"identity": digest, "response": response, "response_sha256": _digest(response),

@@ -96,6 +96,45 @@ try:
 
             return _run_async(hold())
 
+        task_kwargs = dict(
+            job_id=job_id,
+            documents=documents,
+            target_audience=target_audience,
+            num_modules=num_modules,
+            lessons_per_module=lessons_per_module,
+            max_total_lessons=max_total_lessons,
+            language=language,
+            goals=goals,
+            course_hours=course_hours,
+            guidance=guidance,
+            course_id=course_id,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            source_strategy=source_strategy,
+            combination_goal=combination_goal,
+            source_analysis=source_analysis,
+            reuse_reason=reuse_reason,
+        )
+
+        def queue_next_slice(checkpoint: str | None) -> bool:
+            if tenant_id is None:
+                return False
+            from app.core.db import async_session_factory
+            from app.modules.ai.job_service import continue_generation_after_time_slice
+
+            async def enqueue_continuation() -> bool:
+                async with async_session_factory() as session:
+                    return await continue_generation_after_time_slice(
+                        session, job_id=job_id, tenant_id=tenant_id, delivery_id=delivery_id,
+                        checkpoint=checkpoint, task_kwargs=task_kwargs,
+                    )
+
+            try:
+                return _run_async(enqueue_continuation())
+            except Exception as exc:
+                logger.warning("Generation continuation outcome unknown for job %s: %s", job_id, type(exc).__name__)
+                return False
+
         claimed_execution = False
         try:
             from app.core.db import async_session_factory
@@ -148,25 +187,6 @@ try:
 
             ownership_token = delivery_ownership.delivery_id.set(delivery_id)
             budget_token = active_budget.set(execution_budget)
-            task_kwargs = dict(
-                job_id=job_id,
-                documents=documents,
-                target_audience=target_audience,
-                num_modules=num_modules,
-                lessons_per_module=lessons_per_module,
-                max_total_lessons=max_total_lessons,
-                language=language,
-                goals=goals,
-                course_hours=course_hours,
-                guidance=guidance,
-                course_id=course_id,
-                tenant_id=tenant_id,
-                user_id=user_id,
-                source_strategy=source_strategy,
-                combination_goal=combination_goal,
-                source_analysis=source_analysis,
-                reuse_reason=reuse_reason,
-            )
             try:
                 pipeline_kwargs = {**task_kwargs, "tenant_id": UUID(tenant_id) if tenant_id else None,
                                    "user_id": UUID(user_id) if user_id else None}
@@ -177,20 +197,7 @@ try:
 
             checkpoint = getattr(result, "continuation_checkpoint", None)
             if result.status == "interrupted" and isinstance(checkpoint, str) and tenant_id is not None:
-                from app.modules.ai.job_service import continue_generation_after_time_slice
-
-                async def enqueue_continuation() -> bool:
-                    async with async_session_factory() as session:
-                        return await continue_generation_after_time_slice(
-                            session, job_id=job_id, tenant_id=tenant_id, delivery_id=delivery_id,
-                            checkpoint=checkpoint, task_kwargs=task_kwargs,
-                        )
-
-                try:
-                    queued = _run_async(enqueue_continuation())
-                except Exception as exc:
-                    logger.warning("Generation continuation outcome unknown for job %s: %s", job_id, type(exc).__name__)
-                    queued = False
+                queued = queue_next_slice(checkpoint)
                 if queued:
                     logger.info("Generation auto-continuation queued for job %s", job_id)
                     return {"job_id": job_id, "status": "pending", "progress": result.progress}
@@ -227,6 +234,9 @@ try:
                 return {"job_id": job_id, "status": "claim_outcome_unknown"}
             from app.modules.ai.job_service import GENERATION_INTERRUPTED_MESSAGE
 
+            if queue_next_slice(None):
+                logger.info("Generation continuation queued after timeout for job %s", job_id)
+                return {"job_id": job_id, "status": "pending"}
             if not hold_claimed():
                 return {"job_id": job_id, "status": "claim_outcome_unknown"}
             logger.warning("Generation task reached its soft time limit for job %s", job_id)

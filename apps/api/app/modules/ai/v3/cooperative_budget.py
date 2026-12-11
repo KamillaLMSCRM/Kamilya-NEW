@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import time
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 class PreclaimYieldError(RuntimeError):
@@ -15,12 +15,16 @@ class PreclaimYieldError(RuntimeError):
         self.checkpoint = checkpoint
 
 
-@dataclass(frozen=True)
+@dataclass
 class CooperativeBudget:
     deadline: float
     generation_seconds: float = 600.0
     count_seconds: float = 60.0
     safety_seconds: float = 120.0
+    _saved_stages: int = field(default=0, init=False)
+
+    def record_saved_stage(self) -> None:
+        self._saved_stages += 1
 
     @classmethod
     def start(cls, now: float | None = None) -> CooperativeBudget:
@@ -44,6 +48,8 @@ class CooperativeBudget:
         return value
 
     def _require(self, needed: float, now: float | None, checkpoint: str | None) -> None:
+        if self._saved_stages >= 8:
+            raise PreclaimYieldError("generation_slice_progress_limit", checkpoint=checkpoint)
         current = time.monotonic() if now is None else now
         if not math.isfinite(current) or not math.isfinite(self.deadline):
             raise PreclaimYieldError("generation_time_budget_unverified")

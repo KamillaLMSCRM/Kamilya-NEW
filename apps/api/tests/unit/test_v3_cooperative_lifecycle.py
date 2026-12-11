@@ -178,8 +178,20 @@ def test_time_slice_requeues_the_existing_delivery_or_parks_it(monkeypatch, queu
     assert park.await_count == (0 if queued else 1)
 
 
+def test_new_stage_yields_after_checkpoint_progress_with_time_remaining():
+    budget = CooperativeBudget.start(now=0)
+    for index in range(8):
+        budget.before_claim(now=10, checkpoint=f"{index:064x}")
+        budget.record_saved_stage()
+    with pytest.raises(PreclaimYieldError) as raised:
+        budget.before_claim(now=10, checkpoint="a" * 64)
+    assert raised.value.args == ("generation_slice_progress_limit",)
+    assert raised.value.checkpoint == "a" * 64
+
+
 @pytest.mark.asyncio
-async def test_preclaim_budget_exhaustion_leaves_its_active_slot_for_the_worker(monkeypatch):
+@pytest.mark.parametrize("reason", ["generation_time_budget_exhausted", "generation_slice_progress_limit"])
+async def test_slice_yields_to_celery_without_marking_the_job_interrupted(monkeypatch, reason):
     from app.modules.ai import delivery_ownership, job_service, pipeline
 
     tenant, user, doc = uuid4(), uuid4(), uuid4()
@@ -188,7 +200,7 @@ async def test_preclaim_budget_exhaustion_leaves_its_active_slot_for_the_worker(
     monkeypatch.setattr(pipeline, "_update_job_db", AsyncMock(return_value=False))
     monkeypatch.setattr(pipeline, "load_direct_source_corpus", AsyncMock(return_value=SimpleNamespace()))
     monkeypatch.setattr(pipeline, "_run_v3_generation", AsyncMock(side_effect=PreclaimYieldError(
-        "generation_time_budget_exhausted", checkpoint=checkpoint)))
+        reason, checkpoint=checkpoint)))
     park = AsyncMock()
     monkeypatch.setattr(job_service, "interrupt_claimed_generation_execution", park)
     token = delivery_ownership.delivery_id.set("owned-delivery")
@@ -200,3 +212,25 @@ async def test_preclaim_budget_exhaustion_leaves_its_active_slot_for_the_worker(
     assert result.continuation_checkpoint == checkpoint
     assert result.status == "interrupted"
     park.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_soft_timeout_reaches_task_without_setting_terminal_state(monkeypatch):
+    from billiard.exceptions import SoftTimeLimitExceeded
+
+    from app.modules.ai import delivery_ownership, pipeline
+
+    tenant, user, doc = uuid4(), uuid4(), uuid4()
+    monkeypatch.setattr(pipeline, "_check_generation_source_job", AsyncMock())
+    update = AsyncMock(return_value=False)
+    monkeypatch.setattr(pipeline, "_update_job_db", update)
+    monkeypatch.setattr(pipeline, "load_direct_source_corpus", AsyncMock(return_value=SimpleNamespace()))
+    monkeypatch.setattr(pipeline, "_run_v3_generation", AsyncMock(side_effect=SoftTimeLimitExceeded))
+    token = delivery_ownership.delivery_id.set("owned-delivery")
+    try:
+        with pytest.raises(SoftTimeLimitExceeded):
+            await pipeline.run_generation_pipeline("job", [str(doc)], tenant_id=tenant, user_id=user,
+                source_analysis={"generation_engine": "evidence_v3", "analysis_mode": "direct_source"})
+    finally:
+        delivery_ownership.delivery_id.reset(token)
+    assert all(call.kwargs.get("status") not in {"interrupted", "failed"} for call in update.await_args_list)

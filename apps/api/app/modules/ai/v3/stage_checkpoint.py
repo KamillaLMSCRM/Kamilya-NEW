@@ -408,6 +408,7 @@ async def stage_once(
             )
         from app.modules.ai.v3.native_review_recovery import (
             is_operational_bank_review,
+            joint_editor_recovery_format,
             premise_source_bindings,
             semantic_plan_blank_scope,
         )
@@ -421,6 +422,8 @@ async def stage_once(
             recovery_kwargs["semantic_blank_scope"] = blank_scope
         if legacy_final_branch:
             recovery_kwargs["legacy_final_branch"] = True
+        elif (joint_format := joint_editor_recovery_format(plan, response_format)) is not None:
+            recovery_kwargs["joint_editor_format"] = joint_format
 
         async def invoke_current() -> Any:
             if legacy_final_branch:

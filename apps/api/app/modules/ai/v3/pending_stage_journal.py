@@ -56,6 +56,7 @@ class PendingStageJournal(WorkerCycleJournal):
                           legacy_final_branch: bool = False,
                           operational_bank: bool = False,
                           semantic_blank_scope: SemanticBlankScope | None = None,
+                          joint_editor_format: dict[str, Any] | None = None,
                           ) -> dict[str, Any]:
         from app.modules.ai.managed_luna_client import ManagedLunaHttpRejectedError
         verify_source = self.verify_source
@@ -77,6 +78,7 @@ class PendingStageJournal(WorkerCycleJournal):
                 validate_response=validate_response, verify_source=verify_source,
                 premise_sources=premise_sources, legacy_final_branch=legacy_final_branch,
                 operational_bank=operational_bank, semantic_blank_scope=semantic_blank_scope,
+                joint_editor_format=joint_editor_format,
             )
         digest = _digest(plan)
         marker = {"identity": digest, "claim_token": uuid4().hex}
@@ -163,7 +165,7 @@ class PendingStageJournal(WorkerCycleJournal):
             try:
                 received = await invoke()
             except ModelArtifactRejectedError as rejection:
-                if verify_source is None or plan.get("stage") != "review":
+                if verify_source is None or (plan.get("stage") != "review" and joint_editor_format is None):
                     raise
                 from app.modules.ai.v3.native_review_recovery import normalize_completed_review
 
@@ -171,6 +173,7 @@ class PendingStageJournal(WorkerCycleJournal):
                     response = validate_response(normalize_completed_review(
                         job, self.job_id, plan, rejection, premise_sources=premise_sources,
                         operational_bank=operational_bank, semantic_blank_scope=semantic_blank_scope,
+                        joint_editor_format=joint_editor_format,
                     ))
                 except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
                     raise rejection from None

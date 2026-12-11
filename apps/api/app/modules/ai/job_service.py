@@ -351,6 +351,10 @@ async def update_ai_job(
     if job.status == "cancelled" and kwargs.get("status") != "cancelled":
         return job
     for k, v in kwargs.items():
+        if (k == "progress" and type(v) is int and isinstance(job.result, dict)
+                and "automatic_continuation_checkpoint" in job.result):
+            # Replaying saved stages must not rewind progress in the cabinet.
+            v = max(int(job.progress or 0), v)
         setattr(job, k, v)
     now = datetime.now(UTC)
     if kwargs.get("status") == "completed" and getattr(job, "completed_at", None) is None:
@@ -743,18 +747,21 @@ async def continue_generation_after_time_slice(
     job_id: str,
     tenant_id: str,
     delivery_id: str,
-    checkpoint: str,
+    checkpoint: str | None,
     task_kwargs: dict[str, Any],
     dispatcher: AIJobDispatcher | None = None,
 ) -> bool:
-    """Enqueue the next slice of the same owned job before any new model request."""
-    if (not re.fullmatch(r"[0-9a-f]{64}", checkpoint)
+    """Hand off the owned job at a prospective stage or after a committed stage."""
+    from app.modules.ai.v3.pending_stage_transactions import SLICE_PROGRESS_KEY
+
+    if ((checkpoint is not None and not re.fullmatch(r"[0-9a-f]{64}", checkpoint))
             or task_kwargs.get("job_id") != job_id or task_kwargs.get("tenant_id") != tenant_id):
         return False
     await db.execute(text("SELECT set_current_tenant(:tid)"), {"tid": tenant_id})
-    await _lock_tenant_row(db, UUID(tenant_id))
+    tenant_uuid = UUID(tenant_id)
+    await _lock_tenant_row(db, tenant_uuid)
     job = (await db.execute(select(AIJob).where(
-        AIJob.id == job_id, AIJob.tenant_id == tenant_id, AIJob.status == "running",
+        AIJob.id == job_id, AIJob.tenant_id == tenant_uuid, AIJob.status == "running",
         AIJob.course_id.is_(None), _generation_delivery_predicate(job_id, delivery_id),
         _no_pending_stage(),
     ).with_for_update())).scalar_one_or_none()
@@ -764,11 +771,19 @@ async def continue_generation_after_time_slice(
     if params.get("generation_reservation_released") is True:
         return False
     previous = cast("dict[str, Any] | None", job.result) or {}
-    if previous.get("automatic_continuation_checkpoint") == checkpoint:
-        # Reaching the same untouched stage again means the new slice made no progress.
+    progress = previous.get(SLICE_PROGRESS_KEY)
+    saved = progress.get("checkpoint") if isinstance(progress, dict) and progress.get("delivery_id") == delivery_id else None
+    has_progress = isinstance(saved, str) and re.fullmatch(r"[0-9a-f]{64}", saved) is not None
+    last_handoff = previous.get("automatic_continuation_checkpoint")
+    if checkpoint is None:
+        if not has_progress:
+            return False
+        checkpoint = saved
+    if last_handoff == checkpoint or (last_handoff is not None and not has_progress):
+        # A fresh delivery must commit a stage before it can hand off again.
         return False
     new_delivery_id = str(uuid.uuid4())
-    await db.execute(update(AIJob).where(AIJob.id == job_id, AIJob.tenant_id == tenant_id).values(
+    await db.execute(update(AIJob).where(AIJob.id == job_id, AIJob.tenant_id == tenant_uuid).values(
         status="pending", stage="queued", message="Продолжение генерации поставлено в очередь",
         errors=None, started_at=None, completed_at=None, updated_at=datetime.now(UTC),
         result={**previous, "delivery_task_id": new_delivery_id,
