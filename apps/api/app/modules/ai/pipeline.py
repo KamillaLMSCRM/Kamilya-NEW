@@ -1907,8 +1907,13 @@ async def _run_generation_pipeline_inner(
                                               expected_qa_marker=state.source_analysis.get("qa_luna_pending_journal_policy"))
         logger.warning("Evidence V2 paused after provider exhaustion for job %s", job_id)
     except SoftTimeLimitExceeded:
-        # The Celery task owns requeue and checks durable progress before dispatch.
-        raise
+        # Hold in-flight provider work. A timeout between stages can hand off
+        # through Celery, which checks the current delivery's durable progress.
+        if not initial_identity_checked or not await _persist_pending_stage_hold(job_id, tenant_id, user_id):
+            raise
+        state.status = state.stage = "interrupted"
+        state.message = "Результат этапа требует проверки."
+        state.errors = ["generation_stage_outcome_unknown"]
     except asyncio.CancelledError as error:
         if not initial_identity_checked and not isinstance(error, OwnedGenerationCancelledError):
             raise

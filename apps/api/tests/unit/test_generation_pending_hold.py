@@ -84,6 +84,7 @@ def test_task_does_not_claim_terminal_transition_when_fence_rejects(monkeypatch,
     monkeypatch.setattr(db, "engine", SimpleNamespace(dispose=AsyncMock()))
     monkeypatch.setattr(job_service, "claim_generation_execution", AsyncMock(return_value=True))
     monkeypatch.setattr(job_service, "fail_claimed_generation_execution", AsyncMock(return_value=False))
+    monkeypatch.setattr(job_service, "continue_generation_after_time_slice", AsyncMock(return_value=False))
     monkeypatch.setattr(job_service, "interrupt_claimed_generation_execution", AsyncMock(return_value=False))
     monkeypatch.setattr(tasks, "run_generation_pipeline", AsyncMock(side_effect=failure))
     result = tasks.generate_course_task.apply(task_id="job", kwargs={

@@ -106,10 +106,10 @@ async def test_pending_hold_failure_never_mutates_or_refunds(monkeypatch, failur
     refund.assert_not_awaited()
 
 @pytest.mark.asyncio
-async def test_timeout_terminal_write_with_pending_requests_owned_hold(monkeypatch):
+async def test_soft_timeout_with_pending_requests_owned_hold(monkeypatch):
     tenant, user, doc = uuid4(), uuid4(), uuid4()
     monkeypatch.setattr(pipeline, "_check_generation_source_job", AsyncMock())
-    monkeypatch.setattr(pipeline, "_update_job_db", AsyncMock(side_effect=[False, ExtractionOutcomeUnknownError("pending")]))
+    monkeypatch.setattr(pipeline, "_update_job_db", AsyncMock(return_value=False))
     monkeypatch.setattr(pipeline, "load_direct_source_corpus", AsyncMock(return_value=SimpleNamespace()))
     monkeypatch.setattr(pipeline, "_run_v3_generation", AsyncMock(side_effect=pipeline.SoftTimeLimitExceeded()))
     hold = AsyncMock(return_value=True)
@@ -119,7 +119,7 @@ async def test_timeout_terminal_write_with_pending_requests_owned_hold(monkeypat
     state = await pipeline.run_generation_pipeline("job", [str(doc)], tenant_id=tenant, user_id=user,
         source_analysis={"generation_engine": "evidence_v3", "analysis_mode": "direct_source"})
     assert state.status == "interrupted" and state.errors == ["generation_stage_outcome_unknown"]
-    hold.assert_awaited_once_with("job", tenant, user, expected_qa_marker=None)
+    hold.assert_awaited_once_with("job", tenant, user)
     refund.assert_not_awaited()
 
 @pytest.mark.asyncio

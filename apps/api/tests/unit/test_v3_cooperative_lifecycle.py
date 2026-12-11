@@ -223,6 +223,7 @@ async def test_soft_timeout_reaches_task_without_setting_terminal_state(monkeypa
     tenant, user, doc = uuid4(), uuid4(), uuid4()
     monkeypatch.setattr(pipeline, "_check_generation_source_job", AsyncMock())
     update = AsyncMock(return_value=False)
+    monkeypatch.setattr(pipeline, "_persist_pending_stage_hold", AsyncMock(return_value=False))
     monkeypatch.setattr(pipeline, "_update_job_db", update)
     monkeypatch.setattr(pipeline, "load_direct_source_corpus", AsyncMock(return_value=SimpleNamespace()))
     monkeypatch.setattr(pipeline, "_run_v3_generation", AsyncMock(side_effect=SoftTimeLimitExceeded))
