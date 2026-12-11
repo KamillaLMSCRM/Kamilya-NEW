@@ -178,9 +178,9 @@ async def test_late_finalization_and_cancel_remain_fenced(monkeypatch):
 @pytest.mark.asyncio
 async def test_redelivery_requires_pending_status_and_no_pending_marker():
     db = AsyncMock()
-    db.execute.side_effect = [None, SimpleNamespace(rowcount=0)]
+    db.execute.side_effect = [None, None, SimpleNamespace(rowcount=0)]
     assert not await job_service.claim_generation_execution(db, "job", str(uuid4()), "job")
-    statement = db.execute.await_args_list[1].args[0]
+    statement = db.execute.await_args_list[-1].args[0]
     from sqlalchemy.dialects import postgresql
     compiled = statement.compile(dialect=postgresql.dialect())
     assert "pending" in compiled.params.values()

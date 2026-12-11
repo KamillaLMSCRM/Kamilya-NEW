@@ -143,7 +143,7 @@ async def test_late_delivery_can_claim_matching_pending_job():
     from sqlalchemy.dialects import postgresql
 
     db = AsyncMock()
-    db.execute.side_effect = [None, SimpleNamespace(rowcount=1)]
+    db.execute.side_effect = [None, None, SimpleNamespace(rowcount=1)]
     assert await job_service.claim_generation_execution(db, "job", str(uuid4()), "delivery")
-    query = db.execute.await_args_list[1].args[0].compile(dialect=postgresql.dialect())
+    query = db.execute.await_args_list[-1].args[0].compile(dialect=postgresql.dialect())
     assert "pending" in query.params.values() and "delivery" in query.params.values()
