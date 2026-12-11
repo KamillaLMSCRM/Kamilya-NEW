@@ -147,9 +147,21 @@ them.
 
 ## Capacity, cleanup and recovery
 
-### Explicit no-console cleanup
+### Local retention after a release
 
-#### Standing owner authorization for routine obsolete frontend cleanup
+Keep at most three deployed cabinet versions on CT137 after release acceptance:
+the live version, its verified immediate rollback and the next most recent
+accepted version. Reconcile retention at the end of every successful cabinet
+release, even when the next release already fits. The extraction of an in-progress
+release can temporarily add a directory.
+
+Keep the verified recovery packages on the separate archive VPS. An older
+directory whose recovery package is unavailable remains in place until the
+package can be recovered and verified. Record that exception with its exact SHA,
+then continue with other eligible versions. This rule supersedes indefinite local
+retention of historical cabinet versions. It does not delete their backup packages.
+
+#### Standing owner authorization for cabinet retention
 
 Owner confirmed on 2026-10-02 that repeated, identical frontend cleanup requests
 must be handled by this standing rule, without a new approval each time. This
@@ -159,14 +171,12 @@ automatic scheduled deletion or permission to expand maintenance scope.
 
 Root may select one obsolete release at a time only when all checks below pass.
 For future actions, bind this authorization to a frozen, digest-verified packet for
-one owner-authorized ordinary CT137 frontend release, its freshly inspected native
-artifact and its computed `required_capacity_bytes(artifact)` budget (successful
-controller evidence field `artifact.required_capacity_bytes`). Require live free bytes below
-that exact budget. Only a previously successful frontend release with product
-version strictly older than the actual rollback version is eligible; select the
-oldest eligible version from the live release inventory. A failed candidate,
-staging-only artifact, unknown/unversioned release or arbitrary historical pair is
-not eligible. The exact24 action recorded below has separate explicit approval.
+one owner-authorized ordinary CT137 frontend release. For preflight cleanup,
+also bind the newly inspected artifact and the exact
+`required_capacity_bytes(artifact)` budget, and require live free bytes below
+that budget. For post-release retention, bind the accepted new release and the
+three retained versions. Select the oldest eligible version outside the retained
+set. Reconcile failed or unclassified artifacts through their own procedures.
 
 Inventory provides SHAs, not version/success metadata. For each unprotected
 candidate and the actual rollback, inspect its preserved original native artifact
@@ -180,21 +190,22 @@ py -3 -c "import json,sys; from pathlib import Path; from scripts.ops.ct137_nati
 ```
 
 Compare the validated versions as three integer components, never strings. Bind
-prior success to an existing independently accepted historical technical receipt
-with `status:RELEASE_OK` and this exact `release_sha`; retain its path and digest.
-Inventory presence or a manifest alone does not establish previous success. If
-those original files or the accepted receipt are unavailable, classify that SHA
-as unknown/protected, not eligible. The cleanup receipt must list every considered
+prior success to an exact historical technical receipt. Accept the controller's
+`RELEASE_OK` or a separate post-switch readback that confirms the same SHA on the
+host and public health endpoint, the cabinet process running, and public login
+and API health. Retain the receipt path and digest and preserve any initial
+controller failure separately. Inventory presence or a manifest alone does not
+establish previous success. If the exact files or readback are unavailable, retain
+that directory while checking its recovery path. The cleanup receipt must list every considered
 SHA/version/eligibility result plus the successful historical receipt references,
 so the oldest eligible choice and rollback-version predicate are independently
 reviewable. This uses off-host evidence, not a new privileged remote query.
 
 1. Read back the live current release and its actual previous successful release
    used for rollback; verify both are retained and usable. Never select either,
-   a release named as rollback in an active packet, or another explicitly retained
-   recovery release. Preserve additional recovery releases
-   `359d7cda1fba310a4e2e890fbfc48fef89a3f357` and
-   `299481ec1518729bcec199e8aaa2fdfe5c74c1e3` until separately authorized otherwise.
+   the next most recent accepted release during post-release retention, or a
+   release named as rollback in an active packet. If a superseded packet named
+   an older rollback, record the replacement before cleanup.
 2. An accepted release has successfully switched and its independent technical
    readback passes. Cleanup must not evade a failed release/product gate. If an
    older packet still names the candidate as rollback, explicitly supersede that
@@ -214,7 +225,7 @@ reviewable. This uses off-host evidence, not a new privileged remote query.
    `https://api.kml.kz/health`. Status must show current/marker equal the expected
    current SHA and `kamilya_web_running:true`; public web must return that SHA,
    and API identity must match the pre-cleanup readback. Inventory must contain
-   current, rollback and both explicitly preserved extra releases, omit the exact
+   every retained release, omit the exact
    selected release and its staging pair (when pruning), and show increased free
    space. Preserve a sanitized receipt with `obsolete_sha`, `current_sha`,
    `rollback_sha`, `preserved_release_shas`, `removed_staging_names`, both recovery
@@ -222,12 +233,11 @@ reviewable. This uses off-host evidence, not a new privileged remote query.
    identity results and the authorizing packet ID/digest. A helper success alone
    does not satisfy these separate readback gates. Briefly report recoverability.
 
-For future actions, apply this rule only until the exact packet's required capacity
-is restored; never delete another release after that condition passes. If one
-cleanup is insufficient, repeat the entire selection/recovery/plan/readback sequence
-for the next eligible oldest release under the same packet. Stop and request a new decision
-on any identity/hash/plan/readback mismatch, unavailable recovery, unknown rollback,
-unexpected partial failure, or need to affect a protected release. No Proxmox,
+Stop preflight cleanup at the required capacity. After acceptance, repeat the
+selection, recovery and readback checks one release at a time until the three
+versions remain or no verified candidate is available. A mismatch or missing
+backup blocks removal of the affected release. If current or rollback identity
+is uncertain or removal reports a partial failure, stop the whole sequence. No Proxmox,
 bootstrap/helper replacement, privilege expansion, API images/containers, volumes,
 database, tenants, landing, DNS, credentials, provider tiers or billing are included.
 

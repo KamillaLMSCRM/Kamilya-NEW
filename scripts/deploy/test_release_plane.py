@@ -162,6 +162,17 @@ def test_operation_status_stream_keeps_0198_without_migration(version):
     assert manifest.migration.mode == "no-migration"
 
 
+def test_luna_primary_route_releases_the_exact_constraint_migration():
+    data = epoch_manifest("0.11.221", migration=True)
+    data["migration"].update(from_revision="0198", to_revision="0220")
+    manifest = release_plane.ReleaseManifest.parse(data)
+    assert manifest.correction_revisions == ("0198", "0220")
+    assert manifest.migration.rollback_compatible
+    data["migration"]["to_revision"] = "0199"
+    with pytest.raises(release_plane.ReleasePlaneError, match="v3_migration_revision_invalid"):
+        release_plane.ReleaseManifest.parse(data)
+
+
 @pytest.mark.parametrize('flags', [True, False])
 def test_version71_epoch_is_exact_even_with_features_disabled(flags):
     data = epoch_manifest('0.11.71', migration=True, flags=flags)
