@@ -28,23 +28,37 @@ def _review_group(plan: dict[str, Any]) -> re.Match[str] | None:
     return GROUP.fullmatch(group_id) if plan.get("stage") == "review" and isinstance(group_id, str) else None
 
 
-def premise_source_bindings(plan: dict[str, Any], messages: list[dict[str, str]],
-                            source_aliases: Mapping[str, str] | None) -> dict[str, list[str]] | None:
-    """Read the server-supplied lesson references of the exact bank premise request."""
+def _bank_review_payload(plan: dict[str, Any], messages: list[dict[str, str]]) -> dict[str, Any] | None:
     group = _review_group(plan)
-    if source_aliases is None or group is None or len(messages) != 2 or messages[1].get("role") != "user":
+    if group is None or len(messages) != 2 or messages[1].get("role") != "user":
         return None
     try:
         payload = json.loads(messages[1]["content"])
     except (KeyError, TypeError, ValueError, RecursionError):
         return None
-    if not isinstance(payload, dict) or payload.get("assessment_scope") != "card-premises":
+    if not isinstance(payload, dict):
         return None
     source, base_sha, _ = group.groups()
     course = payload.get("course_fingerprint")
     if (payload.get("source_fingerprint") != source or not isinstance(course, str)
             or not re.fullmatch(HASH, course)
             or _digest(f"practical:simple:review-bank:v10:{source}:unit={course}") != base_sha):
+        return None
+    return payload
+
+
+def is_operational_bank_review(plan: dict[str, Any], messages: list[dict[str, str]]) -> bool:
+    payload = _bank_review_payload(plan, messages)
+    return bool(payload is not None and "assessment_scope" not in payload
+                and isinstance(payload.get("lesson_bodies"), list)
+                and isinstance(payload.get("assessment_cards"), list))
+
+
+def premise_source_bindings(plan: dict[str, Any], messages: list[dict[str, str]],
+                            source_aliases: Mapping[str, str] | None) -> dict[str, list[str]] | None:
+    """Read the server-supplied lesson references of the exact bank premise request."""
+    payload = _bank_review_payload(plan, messages)
+    if source_aliases is None or payload is None or payload.get("assessment_scope") != "card-premises":
         return None
     sources = payload.get("lesson_sources")
     if not isinstance(sources, dict) or not sources or any(
@@ -124,7 +138,7 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
     base = reply["base_group"]
     bank = re.fullmatch(rf"practical:simple:review-bank:v10:{source}:unit=({HASH})", base)
     if bank is not None:
-        if (bank[1] != result["course_fingerprint"] or result.get("source_fingerprint") != source
+        if (bank[1] != result["course_fingerprint"]
                 or not isinstance(result["summary"], str) or not result["summary"].strip()
                 or result["source_notes"] != [] or not isinstance(result["narrative_sources"], dict)
                 or not isinstance(result["findings"], list) or any(
@@ -140,14 +154,19 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
 
 
 def normalize_retained_review(plan: dict[str, Any], raw: str, *,
-                              premise_sources: dict[str, list[str]] | None = None) -> dict[str, Any]:
+                              premise_sources: dict[str, list[str]] | None = None,
+                              operational_bank: bool = False) -> dict[str, Any]:
     """Normalize only fields already determined by the exact server request."""
     reply, bank = inspect_retained_review(plan, raw)
     result = reply["results"][0]
     if bank:
-        if premise_sources is None or premise_sources.keys() != result["narrative_sources"].keys():
-            raise ValueError("native_review_premise_bindings_unverified")
-        result["narrative_sources"] = premise_sources
+        if premise_sources is None:
+            if not operational_bank or "source_fingerprint" in result:
+                raise ValueError("native_review_premise_bindings_unverified")
+        else:
+            if premise_sources.keys() != result["narrative_sources"].keys():
+                raise ValueError("native_review_premise_bindings_unverified")
+            result["narrative_sources"] = premise_sources
     source = reply["source_fingerprint"]
     result.setdefault("source_fingerprint", source)
     return reply
@@ -180,7 +199,8 @@ def is_native_review_receipt(job: Any, plan: dict[str, Any], receipt: dict[str, 
 
 def normalize_completed_review(job: Any, job_id: str, plan: dict[str, Any],
                                rejection: ModelArtifactRejectedError, *,
-                               premise_sources: dict[str, list[str]] | None = None) -> dict[str, Any]:
+                               premise_sources: dict[str, list[str]] | None = None,
+                               operational_bank: bool = False) -> dict[str, Any]:
     """Use only the completed response returned to this worker's active claim."""
     route, request = plan.get("route_fingerprint"), plan.get("request_sha256")
     if (plan.get("stage") != "review" or rejection.completion_confirmed is not True
@@ -190,7 +210,7 @@ def normalize_completed_review(job: Any, job_id: str, plan: dict[str, Any],
     if not is_native_review_receipt(job, plan, {**receipt, "route_fingerprint": route}):
         raise ValueError("native_review_completion_unverified")
     raw = base64.b64decode(receipt["raw_base64"], validate=True).decode()
-    return normalize_retained_review(plan, raw, premise_sources=premise_sources)
+    return normalize_retained_review(plan, raw, premise_sources=premise_sources, operational_bank=operational_bank)
 
 
 async def recover_review(
@@ -200,6 +220,7 @@ async def recover_review(
     verify_source: Callable[[Any, Any, dict[str, Any]], Awaitable[bool]],
     premise_sources: dict[str, list[str]] | None = None,
     legacy_final_branch: bool = False,
+    operational_bank: bool = False,
 ) -> dict[str, Any]:
     """Reuse ready results while the exact pending native review is being restored."""
     from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError
@@ -221,7 +242,9 @@ async def recover_review(
         raise ExtractionOutcomeUnknownError("v3_native_review_replay_unverified")
     try:
         raw = base64.b64decode(receipt["raw_base64"], validate=True).decode()
-        response = validate_response(normalize_retained_review(plan, raw, premise_sources=premise_sources))
+        response = validate_response(normalize_retained_review(
+            plan, raw, premise_sources=premise_sources, operational_bank=operational_bank,
+        ))
         digest = _digest(plan)
         value = {"identity": digest, "response": response, "response_sha256": _digest(response),
                  **ordered_response_fields(response)}

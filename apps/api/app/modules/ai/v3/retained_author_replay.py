@@ -234,7 +234,10 @@ async def owned_candidate(db: Any, job: Any) -> dict[str, Any] | None:
             return None
         if native:
             reply, bank_review = inspect_retained_review(plan, raw.decode("utf-8"))
-            if bank_review and not await _has_saved_bank_review(db, journal, job, plan, reply):
+            # A missing redundant binding can also come from the first bank review.
+            # The worker must still validate the exact reconstructed request and response.
+            if (bank_review and "source_fingerprint" in reply["results"][0]
+                    and not await _has_saved_bank_review(db, journal, job, plan, reply)):
                 return None
         if is_literal_joint_stage(plan):
             import json

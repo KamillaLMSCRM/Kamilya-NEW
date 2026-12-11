@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app.modules.ai.v3.native_review_recovery import normalize_retained_review
+from app.modules.ai.v3.native_review_recovery import is_operational_bank_review, normalize_retained_review
 from app.modules.ai.v3.stage_checkpoint import _digest
 
 SOURCE = "a" * 64
@@ -120,3 +120,35 @@ def test_content_review_can_restore_completed_fields_from_the_outer_envelope():
                                                                             "course_fingerprint": "invalid"}]}))
     with pytest.raises(ValueError):
         normalize_retained_review(PLAN, json.dumps({**reply, "base_group": BASE}))
+
+def test_bank_premise_review_recovers_an_omitted_inner_source_fingerprint():
+    course = "e" * 64
+    base = f"practical:simple:review-bank:v10:{SOURCE}:unit={course}"
+    plan = {**PLAN, "group_id": PLAN["group_id"].replace(_digest(BASE), _digest(base))}
+    reply = {**REPLY, "base_group": base}
+    bindings = {"lesson-1": ["owned-ref"]}
+
+    restored = normalize_retained_review(plan, json.dumps(reply), premise_sources=bindings)
+    assert restored == {**reply, "results": [{**INNER, "source_fingerprint": SOURCE, "narrative_sources": bindings}]}
+
+    request = {"source_fingerprint": SOURCE, "course_fingerprint": course,
+               "lesson_bodies": [{"id": "lesson-1"}], "assessment_cards": [{"id": "question-1"}]}
+    messages = [{"role": "system", "content": ""}, {"role": "user", "content": json.dumps(request)}]
+    assert is_operational_bank_review(plan, messages)
+    assert normalize_retained_review(plan, json.dumps(reply), operational_bank=True) == {
+        **reply, "results": [{**INNER, "source_fingerprint": SOURCE}],
+    }
+    messages[1]["content"] = json.dumps({**request, "assessment_scope": "card-premises"})
+    assert not is_operational_bank_review(plan, messages)
+
+    for conflict in (None, "f" * 64):
+        wrong_source = {**reply, "results": [{**INNER, "source_fingerprint": conflict}]}
+        with pytest.raises(ValueError, match="native_review_recovery_binding_invalid"):
+            normalize_retained_review(plan, json.dumps(wrong_source), premise_sources=bindings)
+    with pytest.raises(ValueError, match="native_review_premise_bindings_unverified"):
+        normalize_retained_review(plan, json.dumps(reply))
+    with pytest.raises(ValueError, match="native_review_premise_bindings_unverified"):
+        normalize_retained_review(plan, json.dumps(reply), premise_sources={"other-lesson": ["owned-ref"]})
+    with pytest.raises(ValueError, match="native_review_premise_scope_invalid"):
+        normalize_retained_review(plan, json.dumps({**reply, "results": [{**INNER, "course_fingerprint": "f" * 64}]}),
+                                  premise_sources=bindings)
