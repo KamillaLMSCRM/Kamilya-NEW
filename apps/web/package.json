@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "0.11.214",
+  "version": "0.11.215",
   "private": true,
   "packageManager": "pnpm@10.26.1",
   "scripts": {

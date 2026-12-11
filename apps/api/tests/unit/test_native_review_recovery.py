@@ -152,3 +152,26 @@ def test_bank_premise_review_recovers_an_omitted_inner_source_fingerprint():
     with pytest.raises(ValueError, match="native_review_premise_scope_invalid"):
         normalize_retained_review(plan, json.dumps({**reply, "results": [{**INNER, "course_fingerprint": "f" * 64}]}),
                                   premise_sources=bindings)
+
+def test_bank_premise_review_ignores_only_a_vacuous_course_target():
+    course = "e" * 64
+    base = f"practical:simple:review-bank:v10:{SOURCE}:unit={course}"
+    plan = {**PLAN, "group_id": PLAN["group_id"].replace(_digest(BASE), _digest(base))}
+    placeholder = {"kind": "course", "id": "course"}
+    result = {**INNER, "target": placeholder}
+    reply = {**REPLY, "base_group": base, "results": [result]}
+    bindings = {"lesson-1": ["owned-ref"]}
+    restored = normalize_retained_review(plan, json.dumps(reply), premise_sources=bindings)
+    assert restored == {**reply, "results": [{**INNER, "source_fingerprint": SOURCE, "narrative_sources": bindings}]}
+
+    with pytest.raises(ValueError):
+        normalize_retained_review(plan, json.dumps(reply), operational_bank=True)
+    for update in (
+        {"target": {"kind": "question", "id": "q1"}},
+        {"target": {"kind": "course", "id": "course", "body": "new"}},
+        {"findings": [{"domain": "assessment", "target": {"kind": "question", "id": "q1"}}]},
+        {"source_notes": [{"question": "Outstanding source question"}]},
+    ):
+        changed = {**reply, "results": [{**result, **update}]}
+        with pytest.raises(ValueError):
+            normalize_retained_review(plan, json.dumps(changed), premise_sources=bindings)

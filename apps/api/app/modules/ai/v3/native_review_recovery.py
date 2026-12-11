@@ -132,11 +132,14 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
                 or not result["question_edits"]):
             raise ValueError("native_final_branch_scope_invalid")
         return reply, False
-    if (set(result) - {"source_fingerprint"} != REVIEW_FIELDS
-            or result.get("source_fingerprint", source) != source):
-        raise ValueError("native_review_recovery_binding_invalid")
     base = reply["base_group"]
     bank = re.fullmatch(rf"practical:simple:review-bank:v10:{source}:unit=({HASH})", base)
+    optional = {"source_fingerprint"}
+    if (bank is not None and result.get("target") == {"kind": "course", "id": "course"}
+            and result.get("findings") == [] and result.get("source_notes") == []):
+        optional.add("target")
+    if (set(result) - optional != REVIEW_FIELDS or result.get("source_fingerprint", source) != source):
+        raise ValueError("native_review_recovery_binding_invalid")
     if bank is not None:
         if (bank[1] != result["course_fingerprint"]
                 or not isinstance(result["summary"], str) or not result["summary"].strip()
@@ -161,11 +164,13 @@ def normalize_retained_review(plan: dict[str, Any], raw: str, *,
     result = reply["results"][0]
     if bank:
         if premise_sources is None:
-            if not operational_bank or "source_fingerprint" in result:
+            if not operational_bank or "source_fingerprint" in result or "target" in result:
                 raise ValueError("native_review_premise_bindings_unverified")
         else:
             if premise_sources.keys() != result["narrative_sources"].keys():
                 raise ValueError("native_review_premise_bindings_unverified")
+            # The course placeholder carries no finding in a premise-only response.
+            result.pop("target", None)
             result["narrative_sources"] = premise_sources
     source = reply["source_fingerprint"]
     result.setdefault("source_fingerprint", source)
