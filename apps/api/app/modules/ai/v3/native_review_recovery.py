@@ -5,7 +5,7 @@ import base64
 import json
 import re
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Any
+from typing import Any, cast
 
 from app.modules.ai.v3.rejected_artifact import ModelArtifactRejectedError
 from app.modules.ai.v3.stage_checkpoint import _digest, ordered_response_fields
@@ -114,7 +114,7 @@ def joint_editor_recovery_format(plan: dict[str, Any], fmt: Any) -> dict[str, An
     inner = inner_format(fmt)
     if not is_simple_block_editor_format(inner) or "finding_dispositions" not in inner["json_schema"]["schema"]["properties"]:
         return None
-    return fmt
+    return cast(dict[str, Any], fmt)
 
 
 def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, Any], bool]:
@@ -234,7 +234,8 @@ def normalize_retained_review(plan: dict[str, Any], raw: str, *,
         fmt = joint_editor_recovery_format(plan, joint_editor_format)
         if fmt is None:
             raise ValueError("native_joint_editor_format_unverified")
-        return normalize_practical_author(json.dumps(reply, ensure_ascii=False), fmt).normalized_value
+        artifact = normalize_practical_author(json.dumps(reply, ensure_ascii=False), fmt)
+        return artifact.normalized_value
     if reply["base_group"] == f"practical:simple:plan:v11:{reply['source_fingerprint']}":
         if semantic_blank_scope is None or result["slices_fingerprint"] != semantic_blank_scope[0]:
             raise ValueError("native_semantic_plan_catalog_unverified")
