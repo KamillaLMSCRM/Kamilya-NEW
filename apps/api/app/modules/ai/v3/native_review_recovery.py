@@ -15,6 +15,8 @@ GROUP = re.compile(
     rf"practical:simple:lookup:v12:({HASH}):base=({HASH}):context=({HASH}):round=[0-3]:output=[1-9][0-9]*"
 )
 REVIEW_FIELDS = frozenset({"course_fingerprint", "summary", "findings", "source_notes", "narrative_sources"})
+ENVELOPE_FIELDS = frozenset({"source_fingerprint", "context_fingerprint", "base_group", "lookup_ids", "results"})
+CONTENT_REVIEW_OUTER_FIELDS = frozenset({"summary", "source_notes"})
 
 
 class ObjectPairs(list[tuple[str, Any]]):
@@ -80,7 +82,7 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
     # Reject NaN, infinity and values that overflow a finite JSON number.
     json.dumps(reply, allow_nan=False)
     if (not isinstance(reply, dict)
-            or set(reply) != {"source_fingerprint", "context_fingerprint", "base_group", "lookup_ids", "results"}
+            or not ENVELOPE_FIELDS <= reply.keys()
             or reply["source_fingerprint"] != source or reply["context_fingerprint"] != context
             or not isinstance(reply["base_group"], str)
             or _digest(reply["base_group"]) != base_sha
@@ -89,6 +91,21 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
             or not isinstance(reply["results"][0], dict)):
         raise ValueError("native_review_recovery_envelope_invalid")
     result = reply["results"][0]
+    extra_fields = reply.keys() - ENVELOPE_FIELDS
+    if extra_fields:
+        # A completed whole-course review may place its notes beside the results
+        # array. Move only unambiguous fields and let the original validator
+        # check their content against this exact source and course.
+        content = re.fullmatch(rf"practical:simple:review-content:v9:{source}:unit={HASH}", reply["base_group"])
+        if (stage != "review" or content is None or extra_fields != CONTENT_REVIEW_OUTER_FIELDS
+                or not isinstance(result.get("course_fingerprint"), str)
+                or not re.fullmatch(HASH, result["course_fingerprint"])
+                or extra_fields & result.keys()
+                or not isinstance(reply["summary"], str) or not reply["summary"].strip()
+                or not isinstance(reply["source_notes"], list)):
+            raise ValueError("native_review_recovery_envelope_invalid")
+        result["summary"] = reply.pop("summary")
+        result["source_notes"] = reply.pop("source_notes")
     if stage == "repair":
         branch = re.fullmatch(rf"practical:simple:branch-review:v12:{source}:unit=({HASH})", reply["base_group"])
         if (branch is None or result.get("source_fingerprint") != source

@@ -97,3 +97,26 @@ def test_final_branch_recovers_empty_lesson_sources_without_relaxing_other_edito
     result["draft_fingerprint"] = "f" * 64
     with pytest.raises(ValueError, match="native_final_branch_scope_invalid"):
         normalize_retained_review(plan, json.dumps(reply))
+
+
+def test_content_review_can_restore_completed_fields_from_the_outer_envelope():
+    base = f"practical:simple:review-content:v9:{SOURCE}:unit={'d' * 64}"
+    plan = {**PLAN, "group_id": PLAN["group_id"].replace(_digest(BASE), _digest(base))}
+    note = {"question": "Check explicitly stated scope.", "source_refs": ["SRC1"]}
+    reply = {**REPLY, "base_group": base, "summary": INNER["summary"], "source_notes": [note],
+             "results": [{k: v for k, v in INNER.items() if k not in {"summary", "source_notes"}}]}
+    expected = {**REPLY, "base_group": base,
+                "results": [{**INNER, "source_fingerprint": SOURCE, "source_notes": [note]}]}
+    assert normalize_retained_review(plan, json.dumps(reply)) == expected
+
+    with pytest.raises(ValueError):
+        normalize_retained_review(plan, json.dumps({**reply, "other_field": []}))
+    with pytest.raises(ValueError):
+        normalize_retained_review(plan, json.dumps({**reply, "results": [INNER]}))
+    with pytest.raises(ValueError):
+        normalize_retained_review(plan, json.dumps({**reply, "summary": []}))
+    with pytest.raises(ValueError):
+        normalize_retained_review(plan, json.dumps({**reply, "results": [{**reply["results"][0],
+                                                                            "course_fingerprint": "invalid"}]}))
+    with pytest.raises(ValueError):
+        normalize_retained_review(PLAN, json.dumps({**reply, "base_group": BASE}))
