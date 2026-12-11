@@ -151,6 +151,32 @@ def _normalize(value: Any, schema: dict[str, Any], path: str, removed: list[str]
     return value
 
 
+def _restore_joint_editor_fingerprints(value: dict[str, Any], fmt: dict[str, Any]) -> None:
+    """Use the server schema for redundant bindings in a literal joint editor reply."""
+    from app.modules.ai.v3.simple_course_block_editor import is_simple_block_editor_format
+    from app.modules.ai.v3.source_access_contract import inner_format
+
+    envelope = fmt["json_schema"]["schema"]["properties"]
+    source = envelope["source_fingerprint"]["enum"][0]
+    base = envelope["base_group"]["enum"][0]
+    if (not re.fullmatch(rf"practical:simple:editor-joint:v9:{source}:unit=[a-f0-9]{{64}}", base)
+            or value.get("source_fingerprint") != source
+            or value.get("context_fingerprint") != envelope["context_fingerprint"]["enum"][0]
+            or value.get("base_group") != base or value.get("lookup_ids") != []):
+        return
+    results = value.get("results")
+    if not isinstance(results, list) or len(results) != 1 or not isinstance(results[0], dict):
+        return
+    inner = inner_format(fmt)
+    if not is_simple_block_editor_format(inner):
+        return
+    props = inner["json_schema"]["schema"]["properties"]
+    if "finding_dispositions" not in props or props["source_fingerprint"]["enum"] != [source]:
+        return
+    results[0].setdefault("source_fingerprint", source)
+    results[0].setdefault("draft_fingerprint", props["draft_fingerprint"]["enum"][0])
+
+
 def normalize_practical_author(raw_text: str, response_format: Any) -> PracticalAuthorArtifact:
     from app.modules.ai.v3.normalized_editorial_review import (
         is_normalized_editorial_review_format,
@@ -182,6 +208,8 @@ def normalize_practical_author(raw_text: str, response_format: Any) -> Practical
         parsed = json.loads(raw_text, object_pairs_hook=_pairs, parse_constant=_constant, parse_float=_finite_float)
         if type(parsed) is not dict:
             raise ValueError("practical_author_transport_not_object")
+        if source_access:
+            _restore_joint_editor_fingerprints(parsed, response_format)
         removed: list[str] = []
         normalized = _normalize(parsed, response_format["json_schema"]["schema"], "", removed, unions=normalized_review or source_access)
         valid = (matches_access(normalized, response_format) if source_access else

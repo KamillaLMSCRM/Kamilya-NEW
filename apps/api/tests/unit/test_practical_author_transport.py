@@ -314,3 +314,30 @@ async def test_pending_author_json_storage_finalizes_and_cold_replays(fmt, cours
     assert not has_pending(fake.job.result)
     assert await stage_once(**args) == artifact.normalized_value
     assert calls == [1]
+
+def test_joint_editor_restores_only_confirmed_request_fingerprints():
+    from app.modules.ai.v3.simple_course_block_editor import block_editor_format
+    from app.modules.ai.v3.source_access_contract import access_format
+
+    source, draft, context, batch = (key * 64 for key in "abcd")
+    group = f"practical:simple:editor-joint:v9:{source}:unit={batch}"
+    inner = block_editor_format(["SRC1"], source, draft, ["BODY1"], ["F1"], minimum_questions=3)
+    fmt = access_format(inner, source, context, group, ["SRC1"])
+    edits = {"body_edits": [{"block_id": "BODY1", "after": "Check the approval record."}],
+             "title_edits": [], "question_edits": [], "added_lessons": [],
+             "lesson_sources": [{"lesson_id": "L1", "source_refs": ["SRC1"]}],
+             "source_questions": [], "finding_dispositions": []}
+    wire = {"source_fingerprint": source, "context_fingerprint": context, "base_group": group,
+            "lookup_ids": [], "results": [edits]}
+    fixed = normalize_practical_author(json.dumps(wire), fmt).normalized_value
+    assert fixed == {**wire, "results": [{**edits, "source_fingerprint": source, "draft_fingerprint": draft}]}
+    for change in ({"source_fingerprint": "f" * 64}, {"context_fingerprint": "f" * 64},
+                   {"results": [{**edits, "draft_fingerprint": batch}]},
+                   {"results": [{**edits, "draft_fingerprint": None}]},
+                   {"results": [{**edits, "body_edits": [{"block_id": "BODY2", "after": "Wrong address"}]}]}):
+        with pytest.raises(ValueError):
+            normalize_practical_author(json.dumps({**wire, **change}), fmt)
+    different = group.replace("editor-joint:v9", "editor-body:v8")
+    with pytest.raises(ValueError):
+        normalize_practical_author(json.dumps({**wire, "base_group": different}),
+                                   access_format(inner, source, context, different, ["SRC1"]))
