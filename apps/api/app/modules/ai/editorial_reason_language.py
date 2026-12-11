@@ -92,18 +92,19 @@ def localize_review_reasons(
             localized.append(row)
             continue
         message = row.get("message")
-        if not isinstance(message, str):
+        identity = row.get("id")
+        if not isinstance(message, str) or not isinstance(identity, str):
             localized.append(row)
             continue
         problem, separator, reason = message.partition(REASON_SEPARATOR)
-        if not separator and (postedit := postedit_messages.get(row.get("id"))):
+        if not separator and (postedit := postedit_messages.get(identity)):
             if message == "\n".join(postedit):
                 problem, reason = postedit
                 separator = REASON_SEPARATOR
         if not separator or reason_matches_language(reason, language):
             localized.append(row)
             continue
-        entry = translations.get(row["id"]) if isinstance(translations, dict) else None
+        entry = translations.get(identity) if isinstance(translations, dict) else None
         text = entry.get("text") if isinstance(entry, dict) else None
         if (
             isinstance(entry, dict)
