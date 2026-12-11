@@ -49,7 +49,7 @@ GENERATION_MODEL_CATALOG = {
     CHATGPT_RESERVE_ROUTE_ID: GenerationModelCatalogEntry(
         id=CHATGPT_RESERVE_ROUTE_ID,
         provider="chatgpt-reserve",
-        display_name="ChatGPT Luna (manual reserve)",
+        display_name="ChatGPT Luna",
     ),
 }
 
@@ -72,6 +72,7 @@ def validate_generation_model_order(values: list[str] | tuple[str, ...]) -> tupl
     unknown = set(order) - set(GENERATION_MODEL_CATALOG)
     if unknown:
         raise ValueError("generation_model_order_unknown")
-    if order[0] != DEEPSEEK_ROUTE_ID:
+    luna_first = order[:2] == (CHATGPT_RESERVE_ROUTE_ID, DEEPSEEK_ROUTE_ID)
+    if order[0] != DEEPSEEK_ROUTE_ID and not luna_first:
         raise ValueError("generation_model_order_deepseek_first")
     return order

@@ -309,3 +309,40 @@ async def test_readiness_uses_effective_luna6_override_with_legacy_environment(m
     with runtime_settings_scope(policy):
         assert (await reserve.check_runtime_readiness()).ready is True
     assert (await reserve.check_readiness()).reason == "protocol_mismatch"
+
+
+@pytest.mark.parametrize("ready", [True, False])
+async def test_luna_can_be_promoted_only_with_readiness_and_deepseek_fallback(monkeypatch, ready):
+    svc, saved, db = routing_service(monkeypatch, row(["deepseek", "chatgpt_reserve"]),
+                                     settings(DEPLOYMENT_ENVIRONMENT="kz-production"))
+    probe = AsyncMock(return_value=reserve.ChatGPTReserveReadiness(
+        ready=ready, reason="ready" if ready else "unavailable", checked_at=datetime.now(UTC)))
+    monkeypatch.setattr(service, "check_readiness", probe)
+    payload = GenerationModelRoutingUpdate(revision=2, ordered_model_ids=["chatgpt_reserve", "deepseek"])
+    if not ready:
+        with pytest.raises(service.RoutingReserveNotReadyError, match="unavailable"):
+            await svc.update(payload, user_id=uuid4())
+        assert saved.ordered_model_ids == ["deepseek", "chatgpt_reserve"]
+        db.commit.assert_not_awaited()
+    else:
+        updated = await svc.update(payload, user_id=uuid4())
+        assert saved.ordered_model_ids == ["chatgpt_reserve", "deepseek"]
+        assert updated.revision == 3
+        db.commit.assert_awaited_once()
+    probe.assert_awaited_once()
+
+
+@pytest.mark.parametrize("order", [["chatgpt_reserve"], ["glm53_flash", "deepseek"],
+                                   ["chatgpt_reserve", "glm53_flash", "deepseek"]])
+def test_unapproved_primary_routes_stay_invalid(order):
+    with pytest.raises(ValueError, match="generation_model_order_deepseek_first"):
+        GenerationModelRoutingUpdate(revision=2, ordered_model_ids=order)
+
+
+async def test_luna_first_route_constructs_luna_then_deepseek(monkeypatch):
+    monkeypatch.setattr(llm, "get_settings", lambda: settings(DEPLOYMENT_ENVIRONMENT="kz-production"))
+    monkeypatch.setattr(llm, "resolve_runtime_generation_model_order",
+                        AsyncMock(return_value=("chatgpt_reserve", "deepseek")))
+    monkeypatch.setattr(llm, "_resolve_db_key", AsyncMock(return_value="synthetic-primary"))
+    client = await llm.ResilientLLMClient.from_settings_async()
+    assert client.provider_names == ["chatgpt-reserve", "deepseek"]

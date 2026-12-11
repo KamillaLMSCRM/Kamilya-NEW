@@ -231,11 +231,19 @@ export default function AdminProvidersPage() {
     }
   };
 
+  const canMoveRoutingModel = (order: string[], index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= order.length) return false;
+    const first = target === 0 ? order[index] : index === 0 ? order[target] : order[0];
+    const second = target === 1 ? order[index] : index === 1 ? order[target] : order[1];
+    return first === 'deepseek' || (first === 'chatgpt_reserve' && second === 'deepseek');
+  };
+
   const moveRoutingModel = (modelId: string, direction: -1 | 1) => {
     setRoutingOrder((current) => {
       const index = current.indexOf(modelId);
       const target = index + direction;
-      if (index <= 0 || target <= 0 || target >= current.length) return current;
+      if (!canMoveRoutingModel(current, index, direction)) return current;
       const next = [...current];
       [next[index], next[target]] = [next[target], next[index]];
       return next;
@@ -472,7 +480,7 @@ export default function AdminProvidersPage() {
                         variant="secondary"
                         aria-label={t('providers.routingMoveUp', { model: model.display_name })}
                         onClick={() => moveRoutingModel(model.id, -1)}
-                        disabled={index <= 1 || routingSaving}
+                        disabled={!canMoveRoutingModel(routingOrder, index, -1) || routingSaving}
                       >
                         ↑
                       </Button>
@@ -482,7 +490,7 @@ export default function AdminProvidersPage() {
                         variant="secondary"
                         aria-label={t('providers.routingMoveDown', { model: model.display_name })}
                         onClick={() => moveRoutingModel(model.id, 1)}
-                        disabled={index === 0 || index === routingOrder.length - 1 || routingSaving}
+                        disabled={!canMoveRoutingModel(routingOrder, index, 1) || routingSaving}
                       >
                         ↓
                       </Button>

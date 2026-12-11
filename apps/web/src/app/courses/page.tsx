@@ -371,7 +371,7 @@ function CourseCatalog({ canManage }: { canManage: boolean }) {
             </Link>
             <div className="grid min-w-0 [flex:1_1_10rem] grid-cols-[minmax(0,1fr)_44px] items-center gap-2">
               {course.ai_generated && course.status !== 'published' && course.review_status !== 'approved' ? (
-                <Link href={courseHref(course.id, '/edit')} className="flex min-h-11 min-w-0 items-center justify-center rounded-xl bg-primary/10 px-2 py-2 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('courses.reviewCourse')}</Link>
+                <Link href={courseHref(course.id, '/edit') + '#course-release'} className="flex min-h-11 min-w-0 items-center justify-center rounded-xl bg-primary/10 px-2 py-2 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('courses.reviewCourse')}</Link>
               ) : (
                 <button type="button" onClick={() => handlePublish(course.id, course.status)} className={`min-h-11 min-w-0 rounded-xl px-2 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${course.status === 'published' ? 'bg-muted text-foreground hover:bg-muted/80' : 'bg-primary/10 text-primary hover:bg-primary/20'}`}>
                   {course.status === 'published' ? t('courses.unpublish') : t('courses.publish')}

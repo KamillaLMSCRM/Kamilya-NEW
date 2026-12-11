@@ -125,4 +125,31 @@ describe('SourceReviewPanel', () => {
     rerender(<SourceReviewPanel {...props} />);
     expect(screen.queryByRole('region', { name: 'Проверка черновика' })).not.toBeInTheDocument();
   });
+
+
+
+it('opens advisory findings automatically and saves one summary for a general review', async () => {
+  const payload = details();
+  payload.active_defects = [{ defect_id: 'simple-editorial-review', description: 'Проверьте уроки и тесты.' }];
+  payload.draft_review.observations = [
+    { id: 'note-1', kind: 'editorial_review', target_id: '', message: 'Первое замечание.\nРешение ИИ-редактора: Проверено по источнику.', source_refs: [], blocking: false },
+    { id: 'note-2', kind: 'editorial_review', target_id: '', message: 'Второе замечание.\nРешение ИИ-редактора: This reason was generated in English.', source_refs: [], blocking: false },
+  ];
+  fetchMock.mockImplementation(async (_url, init) => init?.method === 'POST' ? response({ id: 'course-1' }) : response(payload));
+  render(<SourceReviewPanel {...props} autoOpen />);
+  expect(await screen.findByText('Первое замечание.')).toBeVisible();
+  expect(screen.getByText('Второе замечание.')).toBeVisible();
+  expect(screen.getByText('Показать пояснение на английском')).toBeVisible();
+  expect(screen.getAllByRole('textbox')).toHaveLength(1);
+  const summary = 'Сверила уроки и тесты, формулировки оставлены.';
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: summary } });
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить решения по этой версии' }));
+  await waitFor(() => expect(done).toHaveBeenCalledOnce());
+  const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+  expect(posts).toHaveLength(1);
+  expect(JSON.parse(posts[0][1].body)).toMatchObject({ reason: summary,
+    defect_resolutions: [{ defect_id: 'simple-editorial-review', action: 'manual_verification_passed', rationale: summary }] });
+});
+
 });

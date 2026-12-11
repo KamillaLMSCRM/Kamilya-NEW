@@ -864,7 +864,8 @@ export default function CourseEditPage() {
           : !approved ? 'approve' : 'publish';
   const quizReviewHref = '/quizzes?' + courseQuery;
   const sourcePanel = course.ai_generated && <SourceReviewPanel key={course.id + ':' + session.generation}
-    courseId={course.id} lang={lang} disabled={readinessUnavailable || workspaceDirty || Boolean(releaseAction)}
+    courseId={course.id} lang={lang} autoOpen={!published && releaseStep === 'sources'}
+    disabled={readinessUnavailable || workspaceDirty || Boolean(releaseAction)}
     onResolved={() => { refreshReleaseChecks(); void fetchData(); }} />;
   const approvalButton = (
     <Button type="button" size="sm" onClick={handleApprove} disabled={releaseAction !== null || workspaceDirty || readinessUnavailable}>

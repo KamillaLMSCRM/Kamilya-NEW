@@ -41,7 +41,7 @@ class RoutingConfigurationMissingError(Exception):
 
 
 class RoutingPrimaryNotConfiguredError(Exception):
-    """The mandatory DeepSeek primary has no active key."""
+    """The required DeepSeek route has no active key."""
 
 
 class RoutingReserveNotReadyError(Exception):
@@ -87,7 +87,9 @@ class GenerationModelRoutingService:
                 "generation_model_routing_deepseek_not_configured"
             )
 
-        if CHATGPT_RESERVE_ROUTE_ID in order and CHATGPT_RESERVE_ROUTE_ID not in row.ordered_model_ids:
+        enabling_luna = CHATGPT_RESERVE_ROUTE_ID in order and CHATGPT_RESERVE_ROUTE_ID not in row.ordered_model_ids
+        promoting_luna = order[0] == CHATGPT_RESERVE_ROUTE_ID and CHATGPT_RESERVE_ROUTE_ID not in row.ordered_model_ids[:1]
+        if enabling_luna or promoting_luna:
             policy = await resolve_runtime_settings(self.db)
             readiness = await check_readiness(model=policy.text("provider.chatgpt.model"))
             if not readiness.ready:
