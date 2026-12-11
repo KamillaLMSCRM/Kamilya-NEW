@@ -923,6 +923,7 @@ async def _run_v3_generation(
                 revision_policy=revision_policy,
                 review_policy=review_policy,
                 source_access_settings=state.source_analysis.get('v3_literal_source_access'),
+                editorial_reason_language=state.source_analysis.get('v3_editorial_reason_language'),
             )
     finally:
         if direct_client is not None:

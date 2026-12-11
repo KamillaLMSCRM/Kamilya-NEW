@@ -713,8 +713,10 @@ async def submit_course_generation(
                 detail="completed_extraction_reuse_not_supported_for_practical_policy")
     if analysis_payload.get('v3_review_policy') == SIMPLE_COURSE_REVIEW_V12_POLICY:
         from app.modules.admin.runtime_configuration.runtime import resolve_runtime_settings
+        from app.modules.ai.editorial_reason_language import JOB_LANGUAGE_KEY
         from app.modules.ai.v3.source_access_config import pin_settings
         analysis_payload[SOURCE_ACCESS_KEY] = pin_settings(await resolve_runtime_settings(db))
+        analysis_payload[JOB_LANGUAGE_KEY] = req.language
     if req.completed_extraction_parent_job_id is not None:
         from app.modules.ai.v3.completed_extraction_reuse import validate_parent_admission
         try:

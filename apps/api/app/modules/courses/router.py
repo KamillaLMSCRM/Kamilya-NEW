@@ -864,6 +864,11 @@ async def get_course_source_uncertainty_details(
     ]
     history: list[dict[str, Any]] = list(sa.get("resolutions_history") or [])
 
+    from app.modules.ai.editorial_reason_language import JOB_LANGUAGE_KEY, localize_review_reasons
+    from app.modules.courses.localizations import POLICY_KEY
+
+    policy = sa.get(POLICY_KEY)
+    language = policy.get("primary") if isinstance(policy, dict) else sa.get(JOB_LANGUAGE_KEY)
     return CourseSourceUncertaintyDetailsResponse(
         course_id=cast(UUID, course.id),
         has_active_hold=has_hold,
@@ -872,7 +877,7 @@ async def get_course_source_uncertainty_details(
         source_documents=docs_info,
         active_defects=active_defects if has_hold or manifest is None else [],
         resolutions_history=history,
-        draft_review=manifest,
+        draft_review=localize_review_reasons(manifest, sa, language),
     )
 
 

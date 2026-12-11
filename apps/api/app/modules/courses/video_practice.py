@@ -213,4 +213,6 @@ def practice_record(clip: VideoClip, record: dict[str, Any], **changes: Any) -> 
 
 def public_course_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
     """Practice proposals and request claims are served only to the author."""
-    return {key: value for key, value in metadata.items() if key != KEY}
+    from app.modules.ai.editorial_reason_language import DISPLAY_TRANSLATIONS_KEY
+
+    return {key: value for key, value in metadata.items() if key not in (KEY, DISPLAY_TRANSLATIONS_KEY)}

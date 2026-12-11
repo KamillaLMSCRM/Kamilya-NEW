@@ -477,7 +477,9 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
     source_sha256: str, journal: Any, route_fingerprint: str, reference_decisions: tuple[SourceReferenceDecision, ...] = (),
     direct_client: Any = None, direct_max_output_tokens: int,
     cancellation_callback: Any = None, progress_callback: Any = None,
-    review_policy: str | None = None, source_access_settings: Any = None) -> GenerationArtifacts:
+    review_policy: str | None = None, source_access_settings: Any = None,
+    editorial_reason_language: str | None = None) -> GenerationArtifacts:
+    from app.modules.ai.editorial_reason_language import with_reason_language
     from app.modules.ai.v3.revision_policy import (
         SIMPLE_COURSE_REVIEW_POLICY,
         SIMPLE_COURSE_REVIEW_V2_POLICY,
@@ -507,6 +509,7 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
 
     async def stage(name: str, group: str, messages: list[dict[str, str]], fmt: dict[str, Any], validator: Any) -> Any:
         nonlocal completed
+        messages = with_reason_language(messages, fmt, editorial_reason_language)
         if cancellation_callback:
             await cancellation_callback()
         if journal is not None:
