@@ -198,6 +198,11 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
         return reply, False
     base = reply["base_group"]
     bank = re.fullmatch(rf"practical:simple:review-bank:v10:{source}:unit=({HASH})", base)
+    unit_review = re.fullmatch(rf"practical:simple:review-unit:v9:{source}:plan={HASH}:unit={HASH}", base)
+    if unit_review is not None and result.get("additionalProperties") is False:
+        # The exact unit-review schema has additionalProperties=false. A copied
+        # schema keyword carries no finding; the active validator checks the result.
+        result.pop("additionalProperties")
     optional = {"source_fingerprint"}
     if (bank is not None and result.get("target") == {"kind": "course", "id": "course"}
             and result.get("findings") == [] and result.get("source_notes") == []):
@@ -214,8 +219,8 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
                     for finding in result["findings"]
                 )):
             raise ValueError("native_review_premise_scope_invalid")
-    elif not re.fullmatch(
-            rf"practical:simple:(?:review-unit:v9:{source}:plan={HASH}|review-content:v9:{source}):unit={HASH}", base):
+    elif unit_review is None and not re.fullmatch(
+            rf"practical:simple:review-content:v9:{source}:unit={HASH}", base):
         raise ValueError("native_review_recovery_stage_invalid")
     return reply, bank is not None
 

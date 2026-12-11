@@ -240,3 +240,25 @@ def test_retained_joint_editor_restores_only_exact_request_bindings(conflict):
     restored = normalize_retained_review(plan, json.dumps(reply), joint_editor_format=fmt)
     assert matches_access(restored, fmt)
     assert restored["results"] == [{**result, "source_fingerprint": SOURCE, "draft_fingerprint": draft}]
+
+
+@pytest.mark.parametrize(("field", "value", "accepted"), [
+    ("additionalProperties", False, True),
+    ("additionalProperties", True, False),
+    ("additionalProperties", 0, False),
+    ("unknown_flag", False, False),
+])
+def test_retained_unit_review_accepts_only_schema_keyword_echo(field, value, accepted):
+    result = {**INNER, "source_fingerprint": SOURCE, field: value}
+    raw = json.dumps({**REPLY, "results": [result]})
+    if accepted:
+        assert normalize_retained_review(PLAN, raw) == {
+            **REPLY, "results": [{**INNER, "source_fingerprint": SOURCE}],
+        }
+    else:
+        with pytest.raises(ValueError, match="native_review_recovery_binding_invalid"):
+            normalize_retained_review(PLAN, raw)
+    unrelated = BASE.replace("review-unit:v9", "review-content:v9").replace(f":plan={'c' * 64}", "")
+    unrelated_plan = {**PLAN, "group_id": PLAN["group_id"].replace(_digest(BASE), _digest(unrelated))}
+    with pytest.raises(ValueError, match="native_review_recovery_binding_invalid"):
+        normalize_retained_review(unrelated_plan, json.dumps({**REPLY, "base_group": unrelated, "results": [result]}))
