@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -584,6 +585,10 @@ async def claim_generation_execution(
     if tenant_id is None or not isinstance(delivery_id, str) or not delivery_id:
         raise ValueError("tenant_id and delivery_id are required for worker generation execution")
     await db.execute(text("SELECT set_current_tenant(:tid)"), {"tid": tenant_id})
+    # An automatically published delivery can arrive while the preceding
+    # transaction is committing the new identity. Wait on the row without
+    # applying pending/delivery filters to its still-uncommitted state.
+    await db.execute(select(AIJob.id).where(AIJob.id == job_id, AIJob.tenant_id == tenant_id).with_for_update())
     # The server-issued marker is created only after private checkpoint checks
     # while holding the job lock. Worker inspection rechecks all custody before
     # replay; this predicate admits only its exact delivery to that inspection.
@@ -730,6 +735,55 @@ async def interrupt_claimed_generation_execution(
     )
     await db.commit()
     return bool(getattr(result, "rowcount", 0))
+
+
+async def continue_generation_after_time_slice(
+    db: AsyncSession,
+    *,
+    job_id: str,
+    tenant_id: str,
+    delivery_id: str,
+    checkpoint: str,
+    task_kwargs: dict[str, Any],
+    dispatcher: AIJobDispatcher | None = None,
+) -> bool:
+    """Enqueue the next slice of the same owned job before any new model request."""
+    if (not re.fullmatch(r"[0-9a-f]{64}", checkpoint)
+            or task_kwargs.get("job_id") != job_id or task_kwargs.get("tenant_id") != tenant_id):
+        return False
+    await db.execute(text("SELECT set_current_tenant(:tid)"), {"tid": tenant_id})
+    await _lock_tenant_row(db, UUID(tenant_id))
+    job = (await db.execute(select(AIJob).where(
+        AIJob.id == job_id, AIJob.tenant_id == tenant_id, AIJob.status == "running",
+        AIJob.course_id.is_(None), _generation_delivery_predicate(job_id, delivery_id),
+        _no_pending_stage(),
+    ).with_for_update())).scalar_one_or_none()
+    if job is None or not job_uses_current_generation_engine(job) or str(job.user_id) != task_kwargs.get("user_id"):
+        return False
+    params = cast("dict[str, Any] | None", job.params) or {}
+    if params.get("generation_reservation_released") is True:
+        return False
+    previous = cast("dict[str, Any] | None", job.result) or {}
+    if previous.get("automatic_continuation_checkpoint") == checkpoint:
+        # Reaching the same untouched stage again means the new slice made no progress.
+        return False
+    new_delivery_id = str(uuid.uuid4())
+    await db.execute(update(AIJob).where(AIJob.id == job_id, AIJob.tenant_id == tenant_id).values(
+        status="pending", stage="queued", message="Продолжение генерации поставлено в очередь",
+        errors=None, started_at=None, completed_at=None, updated_at=datetime.now(UTC),
+        result={**previous, "delivery_task_id": new_delivery_id,
+                "resume_count": int(previous.get("resume_count", 0) or 0) + 1,
+                "automatic_continuation_checkpoint": checkpoint},
+    ))
+    try:
+        # The next worker claims the same row. Its claim waits for this
+        # transaction; if publish fails or commit rolls back it cannot run.
+        (dispatcher or CeleryAIJobDispatcher()).dispatch("generate_course", task_id=new_delivery_id, kwargs=task_kwargs)
+    except (AIJobSubmissionUnavailableError, AIJobDispatchOutcomeUnknownError):
+        await db.rollback()
+        return False
+    await db.commit()
+    return True
 
 
 def generation_resume_parameters(params: Any) -> tuple[list[Any], dict[str, Any]] | None:

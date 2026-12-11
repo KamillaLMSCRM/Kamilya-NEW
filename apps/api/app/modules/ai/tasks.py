@@ -86,6 +86,16 @@ try:
                 logger.warning("Generation claim outcome unknown: pending hold unavailable")
                 return False
 
+        def hold_claimed() -> bool:
+            from app.core.db import async_session_factory
+            from app.modules.ai.job_service import interrupt_claimed_generation_execution
+
+            async def hold() -> bool:
+                async with async_session_factory() as session:
+                    return await interrupt_claimed_generation_execution(session, job_id, tenant_id, delivery_id)
+
+            return _run_async(hold())
+
         claimed_execution = False
         try:
             from app.core.db import async_session_factory
@@ -138,31 +148,58 @@ try:
 
             ownership_token = delivery_ownership.delivery_id.set(delivery_id)
             budget_token = active_budget.set(execution_budget)
+            task_kwargs = dict(
+                job_id=job_id,
+                documents=documents,
+                target_audience=target_audience,
+                num_modules=num_modules,
+                lessons_per_module=lessons_per_module,
+                max_total_lessons=max_total_lessons,
+                language=language,
+                goals=goals,
+                course_hours=course_hours,
+                guidance=guidance,
+                course_id=course_id,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                source_strategy=source_strategy,
+                combination_goal=combination_goal,
+                source_analysis=source_analysis,
+                reuse_reason=reuse_reason,
+            )
             try:
-                result = _run_async(
-                    run_generation_pipeline(
-                        job_id=job_id,
-                        documents=documents,
-                        target_audience=target_audience,
-                        num_modules=num_modules,
-                        lessons_per_module=lessons_per_module,
-                        max_total_lessons=max_total_lessons,
-                        language=language,
-                        goals=goals,
-                        course_hours=course_hours,
-                        guidance=guidance,
-                        course_id=course_id,
-                        tenant_id=UUID(tenant_id) if tenant_id else None,
-                        user_id=UUID(user_id) if user_id else None,
-                        source_strategy=source_strategy,
-                        combination_goal=combination_goal,
-                        source_analysis=source_analysis,
-                        reuse_reason=reuse_reason,
-                    )
-                )
+                pipeline_kwargs = {**task_kwargs, "tenant_id": UUID(tenant_id) if tenant_id else None,
+                                   "user_id": UUID(user_id) if user_id else None}
+                result = _run_async(run_generation_pipeline(**pipeline_kwargs))
             finally:
                 active_budget.reset(budget_token)
                 delivery_ownership.delivery_id.reset(ownership_token)
+
+            checkpoint = getattr(result, "continuation_checkpoint", None)
+            if result.status == "interrupted" and isinstance(checkpoint, str) and tenant_id is not None:
+                from app.modules.ai.job_service import continue_generation_after_time_slice
+
+                async def enqueue_continuation() -> bool:
+                    async with async_session_factory() as session:
+                        return await continue_generation_after_time_slice(
+                            session, job_id=job_id, tenant_id=tenant_id, delivery_id=delivery_id,
+                            checkpoint=checkpoint, task_kwargs=task_kwargs,
+                        )
+
+                try:
+                    queued = _run_async(enqueue_continuation())
+                except Exception as exc:
+                    logger.warning("Generation continuation outcome unknown for job %s: %s", job_id, type(exc).__name__)
+                    queued = False
+                if queued:
+                    logger.info("Generation auto-continuation queued for job %s", job_id)
+                    return {"job_id": job_id, "status": "pending", "progress": result.progress}
+                try:
+                    if not hold_claimed():
+                        return {"job_id": job_id, "status": "claim_outcome_unknown"}
+                except Exception:
+                    logger.warning("Generation continuation hold unavailable for job %s", job_id)
+                    return {"job_id": job_id, "status": "claim_outcome_unknown"}
 
             if result.status == "failed":
                 # ``run_generation_pipeline`` owns durable diagnostics and
@@ -188,22 +225,9 @@ try:
                     return {"job_id": job_id, "status": "interrupted"}
                 logger.warning("Generation claim outcome unknown: preclaim soft timeout")
                 return {"job_id": job_id, "status": "claim_outcome_unknown"}
-            from app.core.db import async_session_factory
-            from app.modules.ai.job_service import (
-                GENERATION_INTERRUPTED_MESSAGE,
-                interrupt_claimed_generation_execution,
-            )
+            from app.modules.ai.job_service import GENERATION_INTERRUPTED_MESSAGE
 
-            async def interrupt_claimed() -> bool:
-                async with async_session_factory() as session:
-                    return await interrupt_claimed_generation_execution(
-                        session,
-                        job_id,
-                        tenant_id,
-                        delivery_id,
-                    )
-
-            if not _run_async(interrupt_claimed()):
+            if not hold_claimed():
                 return {"job_id": job_id, "status": "claim_outcome_unknown"}
             logger.warning("Generation task reached its soft time limit for job %s", job_id)
             return {

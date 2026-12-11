@@ -140,3 +140,63 @@ def test_task_budget_starts_before_claim_and_is_reset(monkeypatch):
     }).get()
     assert result['status'] == 'interrupted'
     assert active_budget.get() is outer
+
+
+@pytest.mark.parametrize("queued", [True, False])
+def test_time_slice_requeues_the_existing_delivery_or_parks_it(monkeypatch, queued):
+    import asyncio
+
+    import app.core.db as core_db
+    from app.modules.ai import job_service, tasks
+
+    tenant, user, job = map(str, (uuid4(), uuid4(), uuid4()))
+    checkpoint = "c" * 64
+    session = object()
+
+    @asynccontextmanager
+    async def sessions():
+        yield session
+
+    enqueue = AsyncMock(return_value=queued)
+    park = AsyncMock(return_value=True)
+    monkeypatch.setattr(core_db, "async_session_factory", sessions)
+    monkeypatch.setattr(job_service, "claim_generation_execution", AsyncMock(return_value=True))
+    monkeypatch.setattr(job_service, "continue_generation_after_time_slice", enqueue)
+    monkeypatch.setattr(job_service, "interrupt_claimed_generation_execution", park)
+    monkeypatch.setattr(tasks, "run_generation_pipeline", AsyncMock(return_value=SimpleNamespace(
+        status="interrupted", message="paused", progress=86, continuation_checkpoint=checkpoint)))
+    monkeypatch.setattr(tasks, "_run_async", asyncio.run)
+    result = tasks.generate_course_task.apply(task_id="original-delivery", throw=True, kwargs={
+        "job_id": job, "documents": ["doc"], "tenant_id": tenant, "user_id": user,
+        "source_analysis": {"generation_engine": "evidence_v3", "analysis_mode": "direct_source"},
+    }).get()
+    args, kwargs = enqueue.await_args
+    assert args == (session,)
+    assert kwargs["job_id"] == job and kwargs["delivery_id"] == "original-delivery"
+    assert kwargs["checkpoint"] == checkpoint and kwargs["task_kwargs"]["documents"] == ["doc"]
+    assert result["status"] == ("pending" if queued else "interrupted")
+    assert park.await_count == (0 if queued else 1)
+
+
+@pytest.mark.asyncio
+async def test_preclaim_budget_exhaustion_leaves_its_active_slot_for_the_worker(monkeypatch):
+    from app.modules.ai import delivery_ownership, job_service, pipeline
+
+    tenant, user, doc = uuid4(), uuid4(), uuid4()
+    checkpoint = "8" * 64
+    monkeypatch.setattr(pipeline, "_check_generation_source_job", AsyncMock())
+    monkeypatch.setattr(pipeline, "_update_job_db", AsyncMock(return_value=False))
+    monkeypatch.setattr(pipeline, "load_direct_source_corpus", AsyncMock(return_value=SimpleNamespace()))
+    monkeypatch.setattr(pipeline, "_run_v3_generation", AsyncMock(side_effect=PreclaimYieldError(
+        "generation_time_budget_exhausted", checkpoint=checkpoint)))
+    park = AsyncMock()
+    monkeypatch.setattr(job_service, "interrupt_claimed_generation_execution", park)
+    token = delivery_ownership.delivery_id.set("owned-delivery")
+    try:
+        result = await pipeline.run_generation_pipeline("job", [str(doc)], tenant_id=tenant, user_id=user,
+            source_analysis={"generation_engine": "evidence_v3", "analysis_mode": "direct_source"})
+    finally:
+        delivery_ownership.delivery_id.reset(token)
+    assert result.continuation_checkpoint == checkpoint
+    assert result.status == "interrupted"
+    park.assert_not_awaited()

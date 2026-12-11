@@ -28,11 +28,13 @@ async def test_claim_generation_execution_is_atomic_and_commits():
 
     assert claimed is True
     db.commit.assert_awaited_once()
-    assert len(db.execute.await_args_list) == 2
+    assert len(db.execute.await_args_list) == 3
     context_statement = db.execute.await_args_list[0].args[0]
     assert "set_current_tenant" in str(context_statement)
     assert db.execute.await_args_list[0].args[1] == {"tid": tenant_id}
-    statement = db.execute.await_args_list[1].args[0]
+    lock_statement = str(db.execute.await_args_list[1].args[0])
+    assert "FOR UPDATE" in lock_statement and "ai_jobs.status" not in lock_statement
+    statement = db.execute.await_args_list[2].args[0]
     compiled = str(statement.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
     assert "ai_jobs.status = 'pending'" in compiled
     assert "generation_engine" in compiled

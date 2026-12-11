@@ -111,6 +111,7 @@ class GenerationState:
     owned_v3_source_context: Any = field(default=None, repr=False)
     owned_v3_route_fingerprint: str | None = field(default=None, repr=False)
     native_practical_final: Any = field(default=None, repr=False)
+    continuation_checkpoint: str | None = None
     reuse_reason: str | None = None
 
 
@@ -1828,21 +1829,24 @@ async def _run_generation_pipeline_inner(
         logger.info("Evidence V2 generation complete for job %s", job_id)
         return state
     except PreclaimYieldError as interruption:
-        # This exception is raised strictly before a new generation claim. The
-        # SQL update additionally fences delivery/status and rejects ANY pending
-        # marker; it preserves params, completed checkpoints and the reservation.
+        # The prospective stage has neither a claim nor a provider request.
         if not initial_identity_checked or tenant_id is None or delivery_id.get() is None:
             raise DeliveryOwnershipLostError("generation_preclaim_interruption_unowned") from None
         from app.modules.ai.job_service import interrupt_claimed_generation_execution
         from app.modules.ai.v3.reference_source_view import SourceReferenceReviewRequiredError
         source_review = isinstance(interruption, SourceReferenceReviewRequiredError)
 
-        async with async_session_factory() as session:
-            interrupted = await interrupt_claimed_generation_execution(
-                session, job_id, str(tenant_id), delivery_id.get(),
-                **({"reason": "source_reference_review_required"} if source_review else {}))
-        if not interrupted:
-            raise DeliveryOwnershipLostError("generation_preclaim_interruption_unverified") from None
+        if str(interruption) == "generation_time_budget_exhausted" and interruption.checkpoint is not None:
+            # Keep the active slot until the worker queues the next delivery
+            # or durably parks this one for ordinary recovery.
+            state.continuation_checkpoint = interruption.checkpoint
+        else:
+            async with async_session_factory() as session:
+                interrupted = await interrupt_claimed_generation_execution(
+                    session, job_id, str(tenant_id), delivery_id.get(),
+                    **({"reason": "source_reference_review_required"} if source_review else {}))
+            if not interrupted:
+                raise DeliveryOwnershipLostError("generation_preclaim_interruption_unverified") from None
         state.status = state.stage = "interrupted"
         state.message = ("Проверьте подтвержденные отсылки источника. Готовые части генерации сохранены."
                          if source_review else "Готовые этапы сохранены. Продолжите генерацию с оставшихся этапов.")

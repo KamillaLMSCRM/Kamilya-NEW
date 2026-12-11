@@ -10,6 +10,10 @@ from dataclasses import dataclass
 class PreclaimYieldError(RuntimeError):
     """A new provider generation has not been claimed or dispatched."""
 
+    def __init__(self, reason: str, *, checkpoint: str | None = None):
+        super().__init__(reason)
+        self.checkpoint = checkpoint
+
 
 @dataclass(frozen=True)
 class CooperativeBudget:
@@ -25,11 +29,13 @@ class CooperativeBudget:
             raise ValueError("cooperative_clock_invalid")
         return cls(deadline=start + 1200.0)
 
-    def before_count(self, now: float | None = None, *, generation_seconds: float | None = None) -> None:
-        self._require(self.count_seconds + self._generation(generation_seconds) + self.safety_seconds, now)
+    def before_count(self, now: float | None = None, *, generation_seconds: float | None = None,
+                     checkpoint: str | None = None) -> None:
+        self._require(self.count_seconds + self._generation(generation_seconds) + self.safety_seconds, now, checkpoint)
 
-    def before_claim(self, now: float | None = None, *, generation_seconds: float | None = None) -> None:
-        self._require(self._generation(generation_seconds) + self.safety_seconds, now)
+    def before_claim(self, now: float | None = None, *, generation_seconds: float | None = None,
+                     checkpoint: str | None = None) -> None:
+        self._require(self._generation(generation_seconds) + self.safety_seconds, now, checkpoint)
 
     def _generation(self, seconds: float | None) -> float:
         value = self.generation_seconds if seconds is None else seconds
@@ -37,12 +43,12 @@ class CooperativeBudget:
             raise PreclaimYieldError("generation_deadline_unverified")
         return value
 
-    def _require(self, needed: float, now: float | None) -> None:
+    def _require(self, needed: float, now: float | None, checkpoint: str | None) -> None:
         current = time.monotonic() if now is None else now
         if not math.isfinite(current) or not math.isfinite(self.deadline):
             raise PreclaimYieldError("generation_time_budget_unverified")
         if self.deadline - current < needed:
-            raise PreclaimYieldError("generation_time_budget_exhausted")
+            raise PreclaimYieldError("generation_time_budget_exhausted", checkpoint=checkpoint)
 
 
 # Installed only by a claimed Celery generation delivery. Completed journal

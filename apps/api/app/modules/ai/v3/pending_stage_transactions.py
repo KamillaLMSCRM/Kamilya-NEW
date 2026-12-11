@@ -248,7 +248,7 @@ async def claim_with_pending(*, journal: Any, user_id: Any, plan: dict[str, Any]
                     raise PreclaimYieldError("generation_deadline_unverified")
                 budget = active_budget.get()
                 if budget is not None:
-                    budget.before_claim(generation_seconds=native_seconds)
+                    budget.before_claim(generation_seconds=native_seconds, checkpoint=digest)
             install_repair_slot(job, plan)
             for key in (result_key, claim_key):
                 await repo.create_plan(session, tenant_id=journal.tenant_id, generation_key=journal._owned_key(key),

@@ -265,7 +265,7 @@ async def run_direct_owned_stage(
 
     budget = active_budget.get()
     if budget is not None:
-        budget.before_count(generation_seconds=client.generation_deadline_seconds)
+        budget.before_count(generation_seconds=client.generation_deadline_seconds, checkpoint=_digest(plan))
     try:
         capability = await client.prepare(
             messages,
@@ -294,7 +294,7 @@ async def run_direct_owned_stage(
 
     try:
         if budget is not None:
-            budget.before_claim(generation_seconds=client.generation_deadline_seconds)
+            budget.before_claim(generation_seconds=client.generation_deadline_seconds, checkpoint=_digest(plan))
 
         async def invoke() -> dict[str, Any] | PracticalAuthorArtifact:
             nonlocal claimed, completed_response
