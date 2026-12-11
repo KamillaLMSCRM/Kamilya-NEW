@@ -175,3 +175,44 @@ def test_bank_premise_review_ignores_only_a_vacuous_course_target():
         changed = {**reply, "results": [{**result, **update}]}
         with pytest.raises(ValueError):
             normalize_retained_review(plan, json.dumps(changed), premise_sources=bindings)
+
+def test_semantic_plan_recovers_only_empty_non_teaching_slices_owned_by_request():
+    from app.modules.ai.v3.native_review_recovery import semantic_plan_blank_scope
+    from app.modules.ai.v3.response_contracts import matches_transport_contract
+    from app.modules.ai.v3.simple_semantic_source_plan import _plan_format
+    from app.modules.ai.v3.source_access_contract import access_format
+
+    catalog = "d" * 64
+    base = f"practical:simple:plan:v11:{SOURCE}"
+    plan = {**PLAN, "group_id": PLAN["group_id"].replace(_digest(BASE), _digest(base))}
+    scope_payload = {"source_fingerprint": SOURCE, "slices_fingerprint": catalog,
+                     "source_slices": [{"id": "S1", "text": "Action"}, {"id": "S2", "text": " \n"},
+                                       {"id": "S3", "text": "Header"}, {"id": "S4", "text": "\n"},
+                                       {"id": "S5", "reference_row_id": "ROW1"}]}
+    messages = [{"role": "system", "content": ""}, {"role": "user", "content": json.dumps(scope_payload)}]
+    scope = semantic_plan_blank_scope(plan, messages)
+    assert scope == (catalog, frozenset({"S2", "S4"}))
+    unit = {"id": "U1", "title": "Action", "primary_slices": ["S1"], "supporting_slices": ["S5"]}
+    sources = [{"slice_ids": ["S2", "S3"], "reason": "Header"}, {"slice_ids": ["S4"], "reason": "Separator"}]
+    result = {"source_fingerprint": SOURCE, "slices_fingerprint": catalog, "title": "Course",
+              "units": [unit], "non_teaching": sources}
+    raw = {**REPLY, "base_group": base, "results": [result]}
+    restored = normalize_retained_review(plan, json.dumps(raw), semantic_blank_scope=scope)
+    assert restored == {**raw, "results": [{**result, "non_teaching": [{"slice_ids": ["S3"], "reason": "Header"}]}]}
+    fmt = access_format(_plan_format(["S1", "S3", "S5"], SOURCE, catalog), SOURCE, CONTEXT, base, [])
+    assert matches_transport_contract(restored, fmt)
+
+    for slice_id in ("S999", "S5"):
+        extra = {**raw, "results": [{**result, "non_teaching": [{"slice_ids": [slice_id], "reason": "Retain"}]}]}
+        normalized = normalize_retained_review(plan, json.dumps(extra), semantic_blank_scope=scope)
+        assert normalized == extra
+        if slice_id == "S999":
+            assert not matches_transport_contract(normalized, fmt)
+    taught_blank = {**raw, "results": [{**result, "units": [{**unit, "primary_slices": ["S2"]}]}]}
+    assert not matches_transport_contract(
+        normalize_retained_review(plan, json.dumps(taught_blank), semantic_blank_scope=scope), fmt,
+    )
+    with pytest.raises(ValueError):
+        normalize_retained_review(plan, json.dumps(raw))
+    with pytest.raises(ValueError):
+        normalize_retained_review(plan, json.dumps(raw), semantic_blank_scope=("e" * 64, frozenset({"S2"})))

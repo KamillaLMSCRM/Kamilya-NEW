@@ -406,12 +406,19 @@ async def stage_once(
                 _owned_claim_guard=_owned_claim_guard,
                 **({"response_format": response_format} if structured or direct_buckets or auxiliary or practical else {}),
             )
-        from app.modules.ai.v3.native_review_recovery import is_operational_bank_review, premise_source_bindings
+        from app.modules.ai.v3.native_review_recovery import (
+            is_operational_bank_review,
+            premise_source_bindings,
+            semantic_plan_blank_scope,
+        )
 
         premise_sources = premise_source_bindings(plan, messages, _premise_source_aliases)
         recovery_kwargs: dict[str, Any] = {"premise_sources": premise_sources} if premise_sources is not None else {}
         if is_operational_bank_review(plan, messages):
             recovery_kwargs["operational_bank"] = True
+        blank_scope = semantic_plan_blank_scope(plan, messages)
+        if blank_scope is not None:
+            recovery_kwargs["semantic_blank_scope"] = blank_scope
         if legacy_final_branch:
             recovery_kwargs["legacy_final_branch"] = True
 

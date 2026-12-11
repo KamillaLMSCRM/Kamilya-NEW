@@ -17,6 +17,8 @@ GROUP = re.compile(
 REVIEW_FIELDS = frozenset({"course_fingerprint", "summary", "findings", "source_notes", "narrative_sources"})
 ENVELOPE_FIELDS = frozenset({"source_fingerprint", "context_fingerprint", "base_group", "lookup_ids", "results"})
 CONTENT_REVIEW_OUTER_FIELDS = frozenset({"summary", "source_notes"})
+SEMANTIC_PLAN_FIELDS = frozenset({"source_fingerprint", "slices_fingerprint", "title", "units", "non_teaching"})
+type SemanticBlankScope = tuple[str, frozenset[str]]
 
 
 class ObjectPairs(list[tuple[str, Any]]):
@@ -26,6 +28,30 @@ class ObjectPairs(list[tuple[str, Any]]):
 def _review_group(plan: dict[str, Any]) -> re.Match[str] | None:
     group_id = plan.get("group_id")
     return GROUP.fullmatch(group_id) if plan.get("stage") == "review" and isinstance(group_id, str) else None
+
+
+def semantic_plan_blank_scope(plan: dict[str, Any], messages: list[dict[str, str]]) -> SemanticBlankScope | None:
+    """Identify whitespace-only slices from this owned planning request."""
+    group = _review_group(plan)
+    if group is None or len(messages) != 2 or messages[1].get("role") != "user":
+        return None
+    source, base_sha, _ = group.groups()
+    if _digest(f"practical:simple:plan:v11:{source}") != base_sha:
+        return None
+    try:
+        payload = json.loads(messages[1]["content"])
+    except (KeyError, TypeError, ValueError, RecursionError):
+        return None
+    if not isinstance(payload, dict) or payload.get("source_fingerprint") != source:
+        return None
+    catalog, rows = payload.get("slices_fingerprint"), payload.get("source_slices")
+    if (not isinstance(catalog, str) or not re.fullmatch(HASH, catalog)
+            or not isinstance(rows, list) or not rows
+            or any(not isinstance(row, dict) or not isinstance(row.get("id"), str) for row in rows)
+            or len({row["id"] for row in rows}) != len(rows)):
+        return None
+    blank = frozenset(row["id"] for row in rows if isinstance(row.get("text"), str) and not row["text"].strip())
+    return (catalog, blank) if blank else None
 
 
 def _bank_review_payload(plan: dict[str, Any], messages: list[dict[str, str]]) -> dict[str, Any] | None:
@@ -120,6 +146,13 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
             raise ValueError("native_review_recovery_envelope_invalid")
         result["summary"] = reply.pop("summary")
         result["source_notes"] = reply.pop("source_notes")
+    if stage == "review" and reply["base_group"] == f"practical:simple:plan:v11:{source}":
+        catalog = result.get("slices_fingerprint")
+        if (set(result) != SEMANTIC_PLAN_FIELDS or result.get("source_fingerprint") != source
+                or not isinstance(catalog, str) or not re.fullmatch(HASH, catalog)
+                or not isinstance(result["units"], list) or not isinstance(result["non_teaching"], list)):
+            raise ValueError("native_semantic_plan_scope_invalid")
+        return reply, False
     if stage == "repair":
         branch = re.fullmatch(rf"practical:simple:branch-review:v12:{source}:unit=({HASH})", reply["base_group"])
         if (branch is None or result.get("source_fingerprint") != source
@@ -158,10 +191,27 @@ def inspect_retained_review(plan: dict[str, Any], raw: str) -> tuple[dict[str, A
 
 def normalize_retained_review(plan: dict[str, Any], raw: str, *,
                               premise_sources: dict[str, list[str]] | None = None,
-                              operational_bank: bool = False) -> dict[str, Any]:
+                              operational_bank: bool = False,
+                              semantic_blank_scope: SemanticBlankScope | None = None) -> dict[str, Any]:
     """Normalize only fields already determined by the exact server request."""
     reply, bank = inspect_retained_review(plan, raw)
     result = reply["results"][0]
+    if reply["base_group"] == f"practical:simple:plan:v11:{reply['source_fingerprint']}":
+        if semantic_blank_scope is None or result["slices_fingerprint"] != semantic_blank_scope[0]:
+            raise ValueError("native_semantic_plan_catalog_unverified")
+        blank = semantic_blank_scope[1]
+        retained = []
+        for item in result["non_teaching"]:
+            if (not isinstance(item, dict) or set(item) != {"slice_ids", "reason"}
+                    or not isinstance(item["slice_ids"], list) or not item["slice_ids"]
+                    or any(not isinstance(ref, str) for ref in item["slice_ids"])
+                    or not isinstance(item["reason"], str) or not item["reason"].strip()):
+                raise ValueError("native_semantic_plan_exclusion_invalid")
+            refs = [ref for ref in item["slice_ids"] if ref not in blank]
+            if refs:
+                retained.append({**item, "slice_ids": refs})
+        result["non_teaching"] = retained
+        return reply
     if bank:
         if premise_sources is None:
             if not operational_bank or "source_fingerprint" in result or "target" in result:
@@ -205,7 +255,8 @@ def is_native_review_receipt(job: Any, plan: dict[str, Any], receipt: dict[str, 
 def normalize_completed_review(job: Any, job_id: str, plan: dict[str, Any],
                                rejection: ModelArtifactRejectedError, *,
                                premise_sources: dict[str, list[str]] | None = None,
-                               operational_bank: bool = False) -> dict[str, Any]:
+                               operational_bank: bool = False,
+                               semantic_blank_scope: SemanticBlankScope | None = None) -> dict[str, Any]:
     """Use only the completed response returned to this worker's active claim."""
     route, request = plan.get("route_fingerprint"), plan.get("request_sha256")
     if (plan.get("stage") != "review" or rejection.completion_confirmed is not True
@@ -215,7 +266,8 @@ def normalize_completed_review(job: Any, job_id: str, plan: dict[str, Any],
     if not is_native_review_receipt(job, plan, {**receipt, "route_fingerprint": route}):
         raise ValueError("native_review_completion_unverified")
     raw = base64.b64decode(receipt["raw_base64"], validate=True).decode()
-    return normalize_retained_review(plan, raw, premise_sources=premise_sources, operational_bank=operational_bank)
+    return normalize_retained_review(plan, raw, premise_sources=premise_sources, operational_bank=operational_bank,
+                                     semantic_blank_scope=semantic_blank_scope)
 
 
 async def recover_review(
@@ -226,6 +278,7 @@ async def recover_review(
     premise_sources: dict[str, list[str]] | None = None,
     legacy_final_branch: bool = False,
     operational_bank: bool = False,
+    semantic_blank_scope: SemanticBlankScope | None = None,
 ) -> dict[str, Any]:
     """Reuse ready results while the exact pending native review is being restored."""
     from app.modules.ai.v3.extraction_checkpoint import ExtractionOutcomeUnknownError
@@ -249,6 +302,7 @@ async def recover_review(
         raw = base64.b64decode(receipt["raw_base64"], validate=True).decode()
         response = validate_response(normalize_retained_review(
             plan, raw, premise_sources=premise_sources, operational_bank=operational_bank,
+            semantic_blank_scope=semantic_blank_scope,
         ))
         digest = _digest(plan)
         value = {"identity": digest, "response": response, "response_sha256": _digest(response),

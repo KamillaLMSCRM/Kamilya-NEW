@@ -14,6 +14,7 @@ from app.modules.ai.v3.extraction_checkpoint import (
     ModelResponseContractError,
     StageDiagnostic,
 )
+from app.modules.ai.v3.native_review_recovery import SemanticBlankScope
 from app.modules.ai.v3.pending_stage_transactions import (
     _locked_job,
     checked_entries,
@@ -54,6 +55,7 @@ class PendingStageJournal(WorkerCycleJournal):
                           premise_sources: dict[str, list[str]] | None = None,
                           legacy_final_branch: bool = False,
                           operational_bank: bool = False,
+                          semantic_blank_scope: SemanticBlankScope | None = None,
                           ) -> dict[str, Any]:
         from app.modules.ai.managed_luna_client import ManagedLunaHttpRejectedError
         verify_source = self.verify_source
@@ -74,7 +76,7 @@ class PendingStageJournal(WorkerCycleJournal):
                 self, plan=plan, result_key=result_key, claim_key=claim_key, validate_value=validate_value,
                 validate_response=validate_response, verify_source=verify_source,
                 premise_sources=premise_sources, legacy_final_branch=legacy_final_branch,
-                operational_bank=operational_bank,
+                operational_bank=operational_bank, semantic_blank_scope=semantic_blank_scope,
             )
         digest = _digest(plan)
         marker = {"identity": digest, "claim_token": uuid4().hex}
@@ -168,7 +170,7 @@ class PendingStageJournal(WorkerCycleJournal):
                 try:
                     response = validate_response(normalize_completed_review(
                         job, self.job_id, plan, rejection, premise_sources=premise_sources,
-                        operational_bank=operational_bank,
+                        operational_bank=operational_bank, semantic_blank_scope=semantic_blank_scope,
                     ))
                 except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
                     raise rejection from None
