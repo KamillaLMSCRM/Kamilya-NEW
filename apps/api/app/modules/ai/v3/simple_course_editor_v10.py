@@ -136,7 +136,8 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
         if additional_stage_callback:
             await additional_stage_callback()
         premise_messages = card_premise_review_request(
-            messages, {row['lesson_id']: view.encode(row['source_refs']) for row in base.lesson_sources},
+            messages, {row['lesson_id']: (view.encode(row) if blind_language else row)['source_refs']
+                       for row in base.lesson_sources},
         )
 
         if blind_language:
@@ -158,7 +159,7 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
         flagged = {row['target']['id'] for row in _question_findings(canonical_review)}
         comparison = blind.compare(premise_review['summary'], list(_cards(before).values()),
                                    canonical_review['findings'], flagged, blind_language)
-        protected = {qid: index for qid, index in comparison['conflicts'].items() if qid not in flagged}
+        protected = dict(comparison['conflicts'])
     application_review = copy.deepcopy(canonical_review)
     application_review['findings'] = _application_findings(canonical_review, operational_review)
     # A question reviewer has no authority to replace unchanged lesson references.
@@ -181,10 +182,14 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
 
         if protected:
             repair_messages[0]['content'] += (
-                ' For independent key conflicts solve again from scratch. Never trust a suggested key. '
+                ' Recheck these possible key conflicts independently from scratch: '
+                + ', '.join(sorted(protected)) + '. Never trust a suggested key. '
+                'A false distractor is not a false premise. '
                 'Only change correct_index and explanation when the new option is an exact full line '
                 'of its own source. Copy that whole option verbatim as explanation, source_quote and final_quote '
-                'targeting question_explanation. Otherwise leave it UNRESOLVED.'
+                'using target.kind="question_explanation", target.id=question ID, choice_index=0. '
+                'Never target question_choice for a key change: the choice text is unchanged. '
+                'Otherwise leave it UNRESOLVED.'
             )
 
         def repair_valid(value: Any) -> dict[str, Any]:

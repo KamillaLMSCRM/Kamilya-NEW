@@ -31,12 +31,15 @@ def test_pinning_and_protocol():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", ["confirmed", "wrong", "changed", "unverified", "dismissed", "other_source",
-                                  "partial", "bad_explanation", "no_quote", "missing", "ambiguous", "agree", "no_edit"])
+                                  "partial", "also_flagged", "competing", "bad_explanation", "no_quote", "missing", "ambiguous", "agree", "no_edit"])
 async def test_independent_key_repair(base_case, case):  # noqa: F811
     corpus, packet, base = base_case
     cards = base.course["lessons"][0]["questions"]
     quote = "First topic instructs action."
     cards[0].update(prompt="What does the first topic teach?", choices=["It covers pricing.", quote, "It is empty."])
+    if case == "competing":
+        cards[0]["choices"][0] = "Second topic instructs action."
+        cards[0]["source_refs"].append(packet.blocks[1].block_id)
     base.review["editor_delta_receipts"]["body"]["joint_delta_receipt"]["result_fingerprint"] = _digest(base.course)
     original = copy.deepcopy(base.course)
     fake, calls = stage_for(packet, base, decision="CORRECTED")
@@ -47,19 +50,28 @@ async def test_independent_key_repair(base_case, case):  # noqa: F811
         payload = json.loads(messages[1]["content"])
         result = await fake(name, group, messages, fmt, validator)
         if payload.get("assessment_scope") == "card-premises":
+            assert payload["lesson_sources"] == {"lesson": ["SRC1"]}
+            assert payload["assessment_cards"][0]["choices"][1] == {"number": 2, "text": quote}
             assert "ANS1 B1=_ B2=_ B3=_" in messages[0]["content"]
             assert "lesson_bodies" not in payload and "review_hints" not in payload
             assert "correct_index" not in messages[1]["content"] and "explanation" not in messages[1]["content"]
             result["summary"] = summary
+            if case == "also_flagged":
+                result["findings"] = [{
+                    "domain": "assessment", "severity": "material",
+                    "target": {"kind": "question", "id": cards[0]["id"]},
+                    "problem": "Сұрақ шартын дереккөзбен салыстырыңыз.",
+                    "basis": "Check context", "correction": "Verify source", "source_refs": ["SRC1"]}]
         elif name == "review":
             assert "review_hints" in payload
+            assert all(h["source"].startswith("SRC") for h in payload["review_hints"]["document_offsets"])
         else:
             card = result["question_edits"][0]
             card.update(prompt=cards[0]["prompt"], correct_index=1, explanation=quote)
             decision = result["finding_dispositions"][0]
             decision.update(source_quote=quote, final_quote=quote)
             decision["target"]["kind"] = "question_explanation"
-            if case == "wrong":
+            if case in {"wrong", "also_flagged"}:
                 card["correct_index"] = 2
             if case == "changed":
                 card["prompt"] = "Other prompt"

@@ -175,6 +175,7 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
             assert "lesson_bodies" not in body and "review_hints" not in body
             assert all(not {"correct_index", "explanation"} & set(card) for card in cards)
             if blind:
+                assert all(ref in {"SRC1", "SRC2"} for refs in body["lesson_sources"].values() for ref in refs)
                 inner["summary"] = "ANS1 " + " ".join(card["solver_id"] + "=1" for card in cards)
                 if fix_key:
                     inner["summary"] = "ANS1 B1=2 B2=1 B3=1"

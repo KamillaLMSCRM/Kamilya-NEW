@@ -16,6 +16,9 @@ _CARD_FIELDS: tuple[str, ...] = (
 _RUBRIC: str = (
     " You are the independent blind solver for this review. Solve EVERY question "
     "yourself; you receive no answer key, no explanations, no teaching prose. "
+    "Only the prompt asserts premises. Options are possible answers, never facts in the prompt. "
+    "A wrong distractor is intentional. Do not report a finding because a distractor is false, "
+    "irrelevant or assigns a task to the wrong actor. A direct who question asserts no actor. "
     "Before solving each card, check every premise and report any missing or false "
     "premise in your findings. Assess each option separately against the cited "
     "approved source only; do not guess or use outside knowledge. The first line of "
@@ -41,12 +44,13 @@ def project(messages: list[dict[str, str]]) -> list[dict[str, str]]:
     for i, card in enumerate(cards, 1):
         out: dict[str, Any] = {k: copy.deepcopy(card[k]) for k in _CARD_FIELDS}
         out["solver_id"] = f"B{i}"
+        out["choices"] = [{"number": j, "text": option} for j, option in enumerate(card["choices"], 1)]
         projected.append(out)
     data["assessment_cards"] = projected
     template = "ANS1 " + " ".join(f"B{i}=_" for i in range(1, len(projected) + 1))
     system["content"] += (
         " Copy this exact template as the FIRST line of summary. Replace each underscore with a "
-        "1-based option number or ?. Keep all B identifiers and equals signs exactly as shown.\n" + template
+        "number from the selected choice on THIS card or ?. Check that selected text matches your reasoning. Keep all B identifiers and equals signs exactly as shown.\n" + template
     )
     user = copy.deepcopy(messages[1])
     user["content"] = json.dumps(data, ensure_ascii=False, sort_keys=True)
@@ -114,7 +118,7 @@ def focus(messages: list[dict[str, str]], packet: Any, corpus: Any, course: Row,
         {s["lesson_id"]: s["source_refs"] for s in lesson_sources}, fingerprint)
     hints = [{"target": c["target"], "field": c["field"], "start": c["start"], "end": c["end"]}
              for c in registry.get("claims", []) if c["status"] == "changed"][:16]
-    gaps = [{"source": view.encode([r["ref"]])[0], "start": r["start"], "end": r["end"]}
+    gaps = [{"source": view.canonical_to_alias[r["ref"]], "start": r["start"], "end": r["end"]}
             for r in registry.get("rules", []) if r["coverage"] == "missing" and r["kind"] != "context"][:8]
     body = json.loads(messages[1]["content"])
     body["review_hints"] = {"claim_offsets": hints, "document_offsets": gaps}
