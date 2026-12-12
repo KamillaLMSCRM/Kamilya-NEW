@@ -276,7 +276,8 @@ def _question_quote(blocks: list[PracticalSourceBlock], corpus: DirectSourceCorp
 def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorpus,
                             packet: PracticalSourcePacket, source_sha256: str, *,
                             review_policy: str | None = None,
-                            compact_final_assessment: bool = False) -> GenerationArtifacts:
+                            compact_final_assessment: bool = False,
+                            observe_rules: bool = False) -> GenerationArtifacts:
     """Pin proposed references to owned source spans, without semantic certification."""
     from app.modules.ai.v3.revision_policy import (
         SIMPLE_COURSE_REVIEW_POLICY,
@@ -482,6 +483,11 @@ def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorp
     from app.modules.courses.draft_review import read_draft_review
 
     read_draft_review({'evidence_v3': diagnostics})
+    if observe_rules and review_policy == SIMPLE_COURSE_REVIEW_V12_POLICY:
+        from app.modules.ai.v3.rule_registry import shadow_registry
+
+        diagnostics['rule_registry'] = shadow_registry(
+            packet, corpus, course, mapping, diagnostics['draft_review']['draft_fingerprint'])
     return GenerationArtifacts(
         CourseStructure(title=title, modules=[StructureModule(title=title, lessons=structures)]),
         CourseContent(title=title, modules=[ModuleContent(title=title, lessons=contents)]),
@@ -653,4 +659,5 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
     else:
         result = await run_simple_course_editor(packet, corpus, intent, stage)
     return simple_course_artifacts(result, corpus, packet, source_sha256, review_policy=review_policy,
-        compact_final_assessment=compact_final_assessment)
+        compact_final_assessment=compact_final_assessment,
+        observe_rules=review_policy == SIMPLE_COURSE_REVIEW_V12_POLICY and pinned.get("trace_branch_scope", False))

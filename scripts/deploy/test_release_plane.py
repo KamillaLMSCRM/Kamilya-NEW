@@ -162,6 +162,13 @@ def test_operation_status_stream_keeps_0198_without_migration(version):
     assert manifest.migration.mode == "no-migration"
 
 
+def test_rule_registry_224_keeps_schema_and_rollback():
+    manifest = versioned_manifest("0.11.224", release_sha=NEW_SHA, image=NEW_IMAGE,
+                                  previous_release_sha=OLD_SHA, previous_image=OLD_IMAGE)
+    assert manifest.correction_revisions == ("0220", "0220")
+    assert manifest.migration.mode == "no-migration"
+
+
 def test_engine_223_keeps_the_luna_constraint_without_a_second_migration():
     manifest = versioned_manifest("0.11.223", release_sha=NEW_SHA, image=NEW_IMAGE,
                                   previous_release_sha=OLD_SHA, previous_image=OLD_IMAGE)

@@ -204,6 +204,12 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
         first = await generate_v3_course_from_corpus(**args)
         previous = copy.deepcopy(calls)
         replay = await generate_v3_course_from_corpus(**{**args, "extraction_journal": cold()})
+        observed = first.diagnostics["rule_registry"]
+        assert observed["status"] == "observed"
+        assert observed == replay.diagnostics["rule_registry"]
+        assert observed["draft_fingerprint"] == first.diagnostics["draft_review"]["draft_fingerprint"]
+        targets = {c["target"] for c in observed["claims"] if c["field"] == "answer"}
+        assert targets == set(first.diagnostics["practical_question_source_refs"])
         assert calls == previous and len(calls) == len(set(calls))
         assert first.content == replay.content and first.assessment == replay.assessment
         access = first.diagnostics["simple_review"]["literal_source_access"]
