@@ -121,3 +121,19 @@ def test_exhaustion_does_not_report_a_clean_course(monkeypatch):
     report = observe("Сотрудник проверяет чек.", "Сотрудник проверяет чек.")
     assert report["status"] == "limit"
     assert "summary" not in report
+
+
+@pytest.mark.parametrize(("source", "changed", "reworded"), [
+    ("Менеджер согласует скидку семьдесят процентов на обучение.",
+     "Менеджер согласует скидку семнадцать процентов на обучение.",
+     "Скидку на обучение в размере семидесяти процентов согласует менеджер."),
+    ("Қызметкер отыз күн ішінде тест тапсырады.",
+     "Қызметкер үш күн ішінде тест тапсырады.",
+     "Отыз күн ішінде қызметкер тест тапсырады."),
+    ("Бөлім басшысы қызметкерге тәлімгерді бірінші аптада тағайындайды.",
+     "Бөлім басшысы қызметкерге тәлімгерді бірінші айда тағайындайды.",
+     "Бірінші аптада қызметкерге тәлімгерді бөлім басшысы тағайындайды."),
+])
+def test_localized_change_and_rewording(source, changed, reworded):
+    assert observe(source, changed)["claims"][0]["status"] == "changed"
+    assert observe(source, reworded)["claims"][0]["status"] in {"uncertain", "unlinked"}

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .rule_signals import anchors, literal, signals
+from .rule_signals import anchors, literal, signals, tokens
 
 _MAX_COMPARISONS = 40000
 
@@ -29,6 +29,20 @@ def _qualifies(a: frozenset[str], b: frozenset[str], shared: frozenset[str]) -> 
     if len(shared) < (smaller + 1) // 2:
         return False
     return any(len(w) >= 4 for w in shared)
+
+
+def _localized_edit(source: str, claim: str) -> bool:
+    """Describe an observed change only when its immediate context is stable."""
+    a, b = tokens(source), tokens(claim)
+    if sorted(a) == sorted(b):
+        return False
+    prefix = suffix = 0
+    limit = min(len(a), len(b))
+    while prefix < limit and a[prefix] == b[prefix]:
+        prefix += 1
+    while prefix + suffix < limit and a[-1 - suffix] == b[-1 - suffix]:
+        suffix += 1
+    return 2 * (prefix + suffix) >= max(len(a), len(b))
 
 
 def link(
@@ -102,7 +116,7 @@ def link(
             continue
 
         idx = tied[0]
-        if rule_sig[idx] != claim_sig:
+        if rule_sig[idx] != claim_sig and _localized_edit(rules[idx].text, text):
             out.append(("changed", idx))
         else:
             out.append(("uncertain", idx))
