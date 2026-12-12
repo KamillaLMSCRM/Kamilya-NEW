@@ -59,6 +59,7 @@ class PendingStageJournal(WorkerCycleJournal):
                           joint_editor_format: dict[str, Any] | None = None,
                           ) -> dict[str, Any]:
         from app.modules.ai.managed_luna_client import ManagedLunaHttpRejectedError
+        from app.modules.ai.v3.revision_policy import SIMPLE_COURSE_REVIEW_V12_POLICY
         verify_source = self.verify_source
         if _owned_claim_guard is not None:
             if not callable(verify_source) or not callable(_owned_claim_guard):
@@ -195,9 +196,11 @@ class PendingStageJournal(WorkerCycleJournal):
                 value["direct_metadata"] = metadata
                 value["direct_metadata_sha256"] = _digest(metadata)
             phase = diagnostic_phase = "stage_finalize"
+            # Older policies require a separate delivery to resume after an unknown commit.
+            readback = self.review_policy_bound and self.expected_review_policy == SIMPLE_COURSE_REVIEW_V12_POLICY
             finalized = await finalize_pending(journal=self, user_id=self.user_id, plan=plan, result_key=result_key,
                                                claim_key=claim_key, marker=marker, value=value, validate=validate_value,
-                                               readback_on_commit_error=True,
+                                               readback_on_commit_error=readback,
                                                verify_source=verify_source)
             if recovered_rejection is not None:
                 logger.info("v3.native_review.binding_restored job_id=%s stage_sha256=%s", self.job_id, digest)

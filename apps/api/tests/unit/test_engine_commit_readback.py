@@ -80,10 +80,14 @@ async def test_only_a_verified_durable_commit_can_continue(fault):
 
 @pytest.mark.asyncio
 async def test_worker_reads_back_durable_result_and_does_not_reinvoke_on_restart():
+    from app.modules.ai.v3.revision_policy import SIMPLE_COURSE_REVIEW_V12_POLICY
     from app.modules.ai.v3.stage_checkpoint import stage_once
     from tests.unit.test_pending_stage_journal import journal, stage_args
 
     active, fake = journal()
+    active.review_policy_bound = True
+    active.expected_review_policy = SIMPLE_COURSE_REVIEW_V12_POLICY
+    fake.job.params["source_analysis"]["v3_review_policy"] = SIMPLE_COURSE_REVIEW_V12_POLICY
     active.verify_source = AsyncMock(return_value=True)
 
     async def reply():
