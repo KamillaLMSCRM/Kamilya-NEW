@@ -93,8 +93,12 @@ def _revalidated_parent(base: SimpleCourseResult, final: dict[str, Any], packet:
 async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: SimpleCourseResult,
                                    stage: Any, *, additional_stage_callback: Any = None,
                                    operational_review: bool = False, audit_card_premises: bool = False,
-                                   repair_card_repeats: bool = False) -> SimpleCourseResult:
+                                   blind_language: str | None = None, repair_card_repeats: bool = False) -> SimpleCourseResult:
+    from app.modules.ai.v3 import simple_blind_answers as blind
+
     before = validate_practical_course(base.course, packet)
+    comparison = None
+    protected: dict[str, int] = {}
     view = PracticalModelView(packet)
     context: Any
     if operational_review:
@@ -111,6 +115,8 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
         compile_editorial_review(canonical, packet, before)
         return cast(dict[str, Any], canonical)
 
+    if blind_language and operational_review and audit_card_premises:
+        blind.focus(messages, packet, corpus, before, base.lesson_sources, before_fp, view)
     bank_group = 'practical:simple:review-bank:v10:' + packet.fingerprint + ':unit=' + before_fp
     wire = await stage('review', bank_group, messages, fmt, review_valid)
     canonical_review = review_valid(wire)
@@ -133,6 +139,9 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
             messages, {row['lesson_id']: view.encode(row['source_refs']) for row in base.lesson_sources},
         )
 
+        if blind_language:
+            premise_messages = blind.project(premise_messages)
+
         def premise_valid(value: Any) -> dict[str, Any]:
             checked = review_valid(value)
             if checked['source_notes'] or _question_findings(checked) != checked['findings']:
@@ -145,6 +154,11 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
         canonical_review['findings'].extend(premise_review['findings'])
     if operational_review:
         _record_equivalent_percentage_findings(canonical_review, before)
+    if blind_language and premise_review is not None:
+        flagged = {row['target']['id'] for row in _question_findings(canonical_review)}
+        comparison = blind.compare(premise_review['summary'], list(_cards(before).values()),
+                                   canonical_review['findings'], flagged, blind_language)
+        protected = {qid: index for qid, index in comparison['conflicts'].items() if qid not in flagged}
     application_review = copy.deepcopy(canonical_review)
     application_review['findings'] = _application_findings(canonical_review, operational_review)
     # A question reviewer has no authority to replace unchanged lesson references.
@@ -164,6 +178,14 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
             await additional_stage_callback()
         repair_messages, repair_fmt, repair_context = prepare_postedit_cards(
             packet, corpus, intent, before, application_review, allow_lesson_bodies=operational_review)
+
+        if protected:
+            repair_messages[0]['content'] += (
+                ' For independent key conflicts solve again from scratch. Never trust a suggested key. '
+                'Only change correct_index and explanation when the new option is an exact full line '
+                'of its own source. Copy that whole option verbatim as explanation, source_quote and final_quote '
+                'targeting question_explanation. Otherwise leave it UNRESOLVED.'
+            )
 
         def repair_valid(value: Any) -> dict[str, Any]:
             if not _matches(value, repair_fmt['json_schema']['schema']):
@@ -191,6 +213,12 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
         source_observations = copy.deepcopy(proposal['source_questions'])
         try:
             envelope, repair_receipt = apply_postedit_cards(proposal, packet, before, repair_context)
+            if protected:
+                filtered = blind.filter_unconfirmed(proposal, _cards(before), _cards(envelope['course']),
+                    repair_receipt['finding_dispositions'], protected, packet)
+                if filtered is not proposal:
+                    decisions = copy.deepcopy(filtered['finding_dispositions'])
+                    envelope, repair_receipt = apply_postedit_cards(filtered, packet, before, repair_context)
             if operational_review and any(_equivalent_percentage_choices(q['choices'])
                     for q in _cards(envelope['course']).values() if q['id'] in allowed):
                 raise ValueError('simple_v10_equivalent_percentage_choices')
@@ -221,6 +249,11 @@ async def complete_card_review_v10(packet: Any, corpus: Any, intent: Any, base: 
             'before_lesson_bodies': {lesson['id']: lesson['content'] for lesson in before['lessons'] if lesson['id'] in bodies}})
     if premise_review is not None:
         review[POST_KEY]['card_premise_review'] = premise_review
+    if comparison is not None:
+        final_cards = _cards(final)
+        comparison['confirmed_key_edits'] = [
+            qid for qid, index in protected.items() if final_cards[qid]['correct_index'] == index]
+        review[POST_KEY]['blind_answers'] = comparison
     if repeat_repair is not None:
         review[POST_KEY]['repeat_repair'] = repeat_repair
     review['method'] = 'unit-body-joint-editor-independent-visible-cards-v10'
@@ -302,6 +335,17 @@ def postedit_review_state(result: SimpleCourseResult, packet: Any) -> tuple[list
     observations: list[dict[str, Any]] = []
     common = {'unverified': True, 'semantic_approval': False, 'source_fingerprint': packet.fingerprint,
               'reviewed_draft_fingerprint': _digest(before), 'result_fingerprint': _digest(result.course)}
+    comparison = post.get('blind_answers', {})
+    if comparison.get('warning'):
+        issues.append({'id': 'simple-blind-incomplete', 'kind': 'editorial_review', 'target_id': '',
+            'message': comparison['warning'], 'source_refs': [next(b.block_id for b in packet.blocks if b.text.strip())],
+            'blocking': True, 'evidence': common})
+    for qid in comparison.get('ambiguous', []):
+        if qid in allowed:
+            continue
+        issues.append({'id': 'simple-blind-' + _digest(qid)[:24], 'kind': 'editorial_review', 'target_id': qid,
+            'message': comparison['ambiguous_message'], 'source_refs': copy.deepcopy(cards[qid]['source_refs']),
+            'blocking': True, 'evidence': common})
     for row in dispositions:
         f = row['finding']
         decision = row.get('decision') or {}
@@ -353,7 +397,7 @@ async def run_simple_course_editor_v10(packet: Any, corpus: Any, intent: Any, st
                                        repair_plan_accounting: bool = False,
                                        operational_review: bool = False,
                                        audit_card_premises: bool = False,
-                                       repair_card_repeats: bool = False,
+                                       blind_language: str | None = None, repair_card_repeats: bool = False,
                                        after_body_callback: Any = None) -> SimpleCourseResult:
     inner_count = 0
     extra_count = 0
@@ -379,4 +423,4 @@ async def run_simple_course_editor_v10(packet: Any, corpus: Any, intent: Any, st
 
     return await complete_card_review_v10(packet, corpus, intent, base, stage, additional_stage_callback=extra,
         operational_review=operational_review, audit_card_premises=audit_card_premises,
-        repair_card_repeats=repair_card_repeats)
+        blind_language=blind_language, repair_card_repeats=repair_card_repeats)

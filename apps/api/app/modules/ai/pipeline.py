@@ -655,11 +655,17 @@ async def _run_v3_generation(
                     ordinary_dispatched=state.source_analysis.get(EDITORIAL_ORDINARY_KEY))):
             raise ExtractionOutcomeUnknownError('v3_editorial_qa_route_unverified')
     from app.modules.ai.v3.revision_policy import SIMPLE_COURSE_REVIEW_V12_POLICY
+    blind_language = None
     if review_policy == SIMPLE_COURSE_REVIEW_V12_POLICY:
+        from app.modules.ai.v3.simple_blind_answers import pinned_language
         from app.modules.ai.v3.source_access_config import KEY as SOURCE_ACCESS_KEY
         from app.modules.ai.v3.source_access_config import checked_settings
 
         assert isinstance(stored_analysis, dict)
+        try:
+            blind_language = pinned_language(stored_analysis, state.source_analysis)
+        except ValueError as exc:
+            raise ExtractionOutcomeUnknownError('blind_review_settings_changed') from exc
         pinned_source_access = checked_settings(stored_analysis.get(SOURCE_ACCESS_KEY))
         if pinned_source_access != checked_settings(state.source_analysis.get(SOURCE_ACCESS_KEY)):
             raise ExtractionOutcomeUnknownError('source_access_settings_changed')
@@ -923,6 +929,7 @@ async def _run_v3_generation(
                 revision_policy=revision_policy,
                 review_policy=review_policy,
                 source_access_settings=state.source_analysis.get('v3_literal_source_access'),
+                blind_language=blind_language,
                 editorial_reason_language=state.source_analysis.get('v3_editorial_reason_language'),
             )
     finally:

@@ -132,6 +132,7 @@ async def run_simple_course_editor_v12(
     compact_source_plan: bool = False,
     compact_support_union: bool = False,
     compact_final_assessment: bool = False,
+    blind_language: str | None = None,
     trace_branch_scope: bool = False,
 ) -> Any:
     if type(lookup_rounds) is not int or not 0 <= lookup_rounds <= 3:
@@ -338,7 +339,7 @@ async def run_simple_course_editor_v12(
 
     result = await run_simple_course_editor_v11(
         packet, corpus, intent, access_stage, reference_decisions=reference_decisions, planned_callback=planned,
-        audit_card_premises=True, repair_card_repeats=True,
+        blind_language=blind_language, audit_card_premises=True, repair_card_repeats=True,
     )
     result = await reconcile_branch_outputs(
         packet, result, list(corrected_clauses.values()), call_stage, count_consistency_stage,

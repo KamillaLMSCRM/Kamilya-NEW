@@ -10,7 +10,7 @@ from app.modules.ai.v3.simple_finding_evidence import apply_evidence, evidence_r
 
 async def run_simple_course_editor_v11(packet: Any, corpus: Any, intent: Any, stage: Any, *,
     reference_decisions: tuple[Any, ...] = (), planned_callback: Any = None, audit_card_premises: bool = False,
-    repair_card_repeats: bool = False) -> Any:
+    blind_language: str | None = None, repair_card_repeats: bool = False) -> Any:
     async def versioned(name: str, group: str, messages: Any, fmt: Any, validator: Any) -> Any:
         if ':plan:v9:' in group:
             group = group.replace(':plan:v9:', ':plan:v11:', 1)
@@ -38,4 +38,4 @@ async def run_simple_course_editor_v11(packet: Any, corpus: Any, intent: Any, st
     return await run_simple_course_editor_v10(packet, corpus, intent, versioned,
         reference_decisions=reference_decisions, planned_callback=planned_callback,
         retain_unit_title_context=True, repair_plan_accounting=True, operational_review=True,
-        audit_card_premises=audit_card_premises, repair_card_repeats=repair_card_repeats, after_body_callback=repair_evidence)
+        audit_card_premises=audit_card_premises, blind_language=blind_language, repair_card_repeats=repair_card_repeats, after_body_callback=repair_evidence)

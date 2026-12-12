@@ -16,6 +16,8 @@
         "apps/api/app/modules/source_editorial_review/**"
       ],
       "required_tests": [
+        "apps/api/tests/unit/test_simple_blind_answers.py::test_independent_key_repair",
+        "apps/api/tests/unit/test_simple_blind_answers.py::test_never_shift_answers",
         "apps/api/tests/unit/test_approved_rule_registry.py::test_mutated_claim_is_never_a_literal_match",
         "apps/api/tests/unit/test_approved_rule_registry.py::test_coverage_is_bidirectional_and_distinguishes_quiz_only_and_unlinked",
         "apps/api/tests/unit/test_v3_source_access_owned_transport.py::test_v12_real_seam_with_lookup_and_no_duplicate_calls",

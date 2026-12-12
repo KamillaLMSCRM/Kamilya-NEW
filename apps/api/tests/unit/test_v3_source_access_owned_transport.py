@@ -33,6 +33,9 @@ from tests.unit.test_v3_simple_owned_transport_v8 import BetweenStagesError, fre
 async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
     monkeypatch, transport, interrupt, added_lesson, duplicate_plan,
 ):
+    blind = interrupt == 3
+    fix_key = blind and duplicate_plan is None and not added_lesson
+    exact_rule = "Consultant chooses a module; check the exact model before ordering."
     fake, journal, _, _, _ = setup()
     journal.review_policy_bound = True
     journal.expected_review_policy = SIMPLE_COURSE_REVIEW_V12_POLICY
@@ -101,6 +104,10 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
                 inner["units"].append(peer)
         elif ":author-unit:" in base:
             inner = unit_course("SRC1", "Consultant checks the exact model. Preserve good body.")
+            if fix_key:
+                inner["lessons"][0]["questions"][0].update(
+                    prompt="Which rule applies before ordering?",
+                    choices=["Skip the check.", exact_rule, "Only check the price."])
             if duplicate_plan == "different-support" and not added_lesson:
                 cards = inner["lessons"][0]["questions"]
                 cards.append({**cards[0], "id": "qa-duplicate"})
@@ -128,6 +135,22 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
                     question['id'] = f'added-question-{i}'
                 inner['added_lessons'] = [added]
                 inner['lesson_sources'].append({'lesson_id': added['id'], 'source_refs': ['SRC2']})
+        elif ":repair-cards:" in base:
+            assert fix_key and len(body["flagged_cards"]) == 1
+            card = copy.deepcopy(body["flagged_cards"][0]["question"])
+            assert card["correct_index"] == 0
+            card.update(correct_index=1, explanation=exact_rule)
+            inner = {
+                "source_fingerprint": packet.fingerprint, "draft_fingerprint": body["draft_fingerprint"],
+                "body_edits": [], "title_edits": [], "added_lessons": [], "question_edits": [card],
+                "lesson_sources": body["lesson_sources"], "source_questions": [],
+                "finding_dispositions": [{
+                    "finding_id": body["material_findings"][0]["id"], "status": "CORRECTED",
+                    "reason": "The source requires a model check.", "source_refs": ["SRC1"],
+                    "source_quote": exact_rule, "final_quote": exact_rule,
+                    "target": {"kind": "question_explanation", "id": card["id"], "choice_index": 0},
+                }],
+            }
         elif ":repair-evidence:" in base:
             p = inner_format(fmt)["json_schema"]["schema"]["properties"]
             inner = {
@@ -147,6 +170,16 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
                     k: [v["items"]["enum"][0]] for k, v in p["narrative_sources"]["properties"].items()
                 },
             }
+        if body.get("assessment_scope") == "card-premises":
+            cards = body["assessment_cards"]
+            assert "lesson_bodies" not in body and "review_hints" not in body
+            assert all(not {"correct_index", "explanation"} & set(card) for card in cards)
+            if blind:
+                inner["summary"] = "ANS1 " + " ".join(card["solver_id"] + "=1" for card in cards)
+                if fix_key:
+                    inner["summary"] = "ANS1 B1=2 B2=1 B3=1"
+            else:
+                assert all("solver_id" not in card for card in cards)
         outer["results"] = [inner]
         outer["extra_null"] = None
         return outer
@@ -175,6 +208,7 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
     args = dict(
         corpus=corpus,
         intent=CourseIntent(),
+        blind_language="ru" if blind else None,
         generation_client=Cloud() if transport == "cloud" else None,
         extraction_journal=journal,
         direct_client=client if transport == "managed" else None,
@@ -204,6 +238,19 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
         first = await generate_v3_course_from_corpus(**args)
         previous = copy.deepcopy(calls)
         replay = await generate_v3_course_from_corpus(**{**args, "extraction_journal": cold()})
+        post = first.diagnostics["simple_review"]["postedit_card_review"]
+        if blind:
+            assert post["blind_answers"]["status"] == "compared"
+            if fix_key:
+                fixed = first.diagnostics["practical_course"]["lessons"][0]["questions"][0]
+                assert fixed["correct_index"] == 1 and fixed["explanation"] == exact_rule
+                assert post["blind_answers"]["confirmed_key_edits"] == [fixed["id"]]
+                assert sum(":repair-cards:" in group for group, _ in calls) == 1
+                assert first.diagnostics["draft_review"]["human_review_required"] is True
+            else:
+                assert not post["blind_answers"]["conflicts"]
+        else:
+            assert "blind_answers" not in post
         observed = first.diagnostics["rule_registry"]
         assert observed["status"] == "observed"
         assert observed == replay.diagnostics["rule_registry"]

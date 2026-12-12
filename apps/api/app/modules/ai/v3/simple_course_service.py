@@ -499,6 +499,7 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
     direct_client: Any = None, direct_max_output_tokens: int,
     cancellation_callback: Any = None, progress_callback: Any = None,
     review_policy: str | None = None, source_access_settings: Any = None,
+    blind_language: str | None = None,
     editorial_reason_language: str | None = None) -> GenerationArtifacts:
     from app.modules.ai.editorial_reason_language import with_reason_language
     from app.modules.ai.v3.revision_policy import (
@@ -583,6 +584,7 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
         joint_editor = pinned.get('joint_editor')
         result = await run_simple_course_editor_v12(packet, corpus, intent, stage,
             reference_decisions=reference_decisions, planned_callback=planned_v12,
+            blind_language=blind_language,
             literal_budget=pinned['literal_chars'], lookup_rounds=pinned['lookup_rounds'],
             bounded_joint=joint_editor in (BOUNDED_JOINT_EDITOR, RELATED_SOURCE_JOINT_EDITOR,
                                           BRANCH_REVIEW_JOINT_EDITOR) or bounded_recovery,

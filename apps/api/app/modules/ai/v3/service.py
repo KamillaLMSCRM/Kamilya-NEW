@@ -1847,6 +1847,7 @@ async def generate_v3_course_from_corpus(
     revision_policy: str | None = None,
     review_policy: str | None = None,
     source_access_settings: Any = None,
+    blind_language: str | None = None,
     editorial_reason_language: str | None = None,
 ) -> GenerationArtifacts:
     """Generate V3 artifacts; the optional authenticated policy is reserved for future use."""
@@ -1974,7 +1975,7 @@ async def generate_v3_course_from_corpus(
             direct_max_output_tokens=await _practical_output_budget(review_policy, direct_client),
             cancellation_callback=cancellation_callback, progress_callback=progress_callback,
             review_policy=review_policy, source_access_settings=source_access_settings,
-            editorial_reason_language=editorial_reason_language)
+            blind_language=blind_language, editorial_reason_language=editorial_reason_language)
 
     if practical:
         from app.modules.ai.v3.practical_service import generate_practical_course

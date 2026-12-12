@@ -716,7 +716,10 @@ async def submit_course_generation(
         from app.modules.ai.editorial_reason_language import JOB_LANGUAGE_KEY
         from app.modules.ai.v3.source_access_config import pin_settings
         analysis_payload[SOURCE_ACCESS_KEY] = pin_settings(await resolve_runtime_settings(db))
+        from app.modules.ai.v3.simple_blind_answers import KEY as BLIND_KEY
+        from app.modules.ai.v3.simple_blind_answers import POLICY as BLIND_POLICY
         analysis_payload[JOB_LANGUAGE_KEY] = req.language
+        analysis_payload[BLIND_KEY] = BLIND_POLICY
     if req.completed_extraction_parent_job_id is not None:
         from app.modules.ai.v3.completed_extraction_reuse import validate_parent_admission
         try:
