@@ -89,6 +89,23 @@ describe('superadmin generation model routing modal', () => {
     });
   });
 
+  it('opens stage queues directly on first visit before the legacy routing modal', async () => {
+    apiMock.get.mockImplementation(async (url: string) => {
+      if (url === '/v1/admin/provider-keys') return { data: { providers: [] } };
+      if (url === '/v1/admin/model-routing/stages') return { data: {
+        revision: 7, models: [{ id: 'deepseek', configured: true }], stages: [
+          { id: 'plan', label: 'План курса', inherited: ['deepseek'], order: ['deepseek'], origin: 'default' },
+        ],
+      } };
+      throw new Error('Unexpected request');
+    });
+    render(<AdminProvidersPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /Модели по этапам/ }));
+    expect(await screen.findByText('План курса')).toBeVisible();
+    expect(apiMock.get).not.toHaveBeenCalledWith('/v1/admin/model-routing');
+    expect(apiMock.put).not.toHaveBeenCalled();
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();

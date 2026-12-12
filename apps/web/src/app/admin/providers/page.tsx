@@ -314,6 +314,8 @@ export default function AdminProvidersPage() {
         </p>
       </div>
 
+      <StageQueues revision={routing?.revision ?? 0} onSaved={() => void loadRouting()} />
+
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>{t('providers.title')}</CardTitle>
@@ -429,7 +431,6 @@ export default function AdminProvidersPage() {
         </CardContent>
       </Card>
 
-      {routing && <StageQueues revision={routing.revision} onSaved={() => void loadRouting()} />}
       {showRuntimeSettings && <RuntimeSettingsControl />}
 
       <Modal
