@@ -34,6 +34,7 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
     monkeypatch, transport, interrupt, added_lesson, duplicate_plan,
 ):
     blind = interrupt == 3
+    revised = blind and duplicate_plan == "same" and not added_lesson
     fix_key = blind and duplicate_plan is None and not added_lesson
     exact_rule = "Consultant chooses a module; check the exact model before ordering."
     fake, journal, _, _, _ = setup()
@@ -128,6 +129,8 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
             }
             if "finding_dispositions" in inner_format(fmt)["json_schema"]["schema"]["properties"]:
                 inner["finding_dispositions"] = []
+            if revised:
+                inner["body_edits"] = [{"block_id": "BODY1", "after": "Order without checking. Preserve good body."}]
             if added_lesson:
                 added = unit_course('SRC2', 'Read the specific reference row, not a guessed product.')['lessons'][0]
                 added['id'] = 'added-reference-use'
@@ -181,6 +184,21 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
                     inner["summary"] = "ANS1 B1=2 B2=1 B3=1"
             else:
                 assert all("solver_id" not in card for card in cards)
+        if body.get("assessment_scope") == "lesson-recheck":
+            assert blind and (added_lesson or revised)
+            assert len(body["lesson_bodies"]) == 1 and "assessment_cards" not in body and "intent" not in body
+            target = body["lesson_bodies"][0]
+            if revised:
+                assert "Order without checking" in target["content"]
+            else:
+                assert target["id"] == "added-reference-use"
+            inner["narrative_sources"] = body["lesson_sources"]
+            inner["summary"] = "CHECK1 L1=UNKNOWN" if transport == "cloud" else "CHECK1 L1=OK"
+            if revised:
+                inner["summary"] = "CHECK1 L1=ERROR"
+                inner["findings"] = [dict(domain="content", severity="material",
+                    target={"kind": "lesson", "id": target["id"]}, problem="Model check missing",
+                    correction="Check the exact model.", basis=exact_rule, source_refs=["SRC1"])]
         outer["results"] = [inner]
         outer["extra_null"] = None
         return outer
@@ -209,6 +227,7 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
     args = dict(
         corpus=corpus,
         intent=CourseIntent(),
+        recheck_lessons=blind,
         blind_language="ru" if blind else None,
         generation_client=Cloud() if transport == "cloud" else None,
         extraction_journal=journal,
@@ -239,6 +258,22 @@ async def test_v12_real_seam_with_lookup_and_no_duplicate_calls(
         first = await generate_v3_course_from_corpus(**args)
         previous = copy.deepcopy(calls)
         replay = await generate_v3_course_from_corpus(**{**args, "extraction_journal": cold()})
+        check = first.diagnostics["simple_review"].get("lesson_recheck")
+        if revised:
+            lesson = first.diagnostics["practical_course"]["lessons"][0]
+            assert check["lessons"][0]["status"] == "ERROR" and check["lessons"][0]["id"] == lesson["id"]
+            assert check == replay.diagnostics["simple_review"]["lesson_recheck"]
+            assert any(i["blocking"] and i["target_id"] == lesson["id"] and "Model check missing" in i["message"]
+                       for i in first.diagnostics["draft_review"]["issues"])
+        elif blind and added_lesson:
+            assert check == replay.diagnostics["simple_review"]["lesson_recheck"]
+            assert check["semantic_approval"] is False
+            issues = first.diagnostics["draft_review"]["issues"]
+            flagged = [row for row in issues if row["id"].startswith("lesson-recheck-")]
+            assert len(flagged) == int(transport == "cloud")
+            assert all(row["blocking"] and row["target_id"] == "added-reference-use" for row in flagged)
+        else:
+            assert check is None
         post = first.diagnostics["simple_review"]["postedit_card_review"]
         if blind:
             assert post["blind_answers"]["status"] == "compared"

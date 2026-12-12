@@ -162,6 +162,13 @@ def test_operation_status_stream_keeps_0198_without_migration(version):
     assert manifest.migration.mode == "no-migration"
 
 
+def test_lesson_recheck_226_keeps_schema_and_rollback():
+    manifest = versioned_manifest("0.11.226", release_sha=NEW_SHA, image=NEW_IMAGE,
+                                  previous_release_sha=OLD_SHA, previous_image=OLD_IMAGE)
+    assert manifest.correction_revisions == ("0220", "0220")
+    assert manifest.migration.mode == "no-migration"
+
+
 def test_semantic_review_225_keeps_schema_and_rollback():
     manifest = versioned_manifest("0.11.225", release_sha=NEW_SHA, image=NEW_IMAGE,
                                   previous_release_sha=OLD_SHA, previous_image=OLD_IMAGE)

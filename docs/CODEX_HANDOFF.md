@@ -7218,3 +7218,7 @@ CHG-L98F LOCAL 2026-11-12T03:23:00.656880+00:00: actualSSHtimeout/exit255 caused
   completed responses. Then inspect actual full source and UI. Product facts
   still require owner confirmation. H monitoring helper stopped intentionally;
   no remote model task stopped/restarted. I private recovery receipts.
+
+## 2026-12-12 · 0.11.226 · Хранение
+
+OPS-012 · VM126 · 2026-12-12. Под двумя блокировками и при отсутствии задач сняты семь локальных образов API без ссылок после подтверждения 48 уникальных слоёв в GHCR. До выпуска защищены 0.11.225, 0.11.224 и 0.11.223. Свободно 4 656 381 952 → 8 636 846 080 байт, занято 92% → 84%. Все 173 контейнера, подключения данных, сети и тома сохранены. SHA-256 отчёта cleanup.log c99b1174feec74fe77fd6923a0585071d34e7672ce30c579b9aae2fb1621d6a8. Остаток проверять по реальным зависимостям. Рабочий DEV использует каталоги более ранних сборок.

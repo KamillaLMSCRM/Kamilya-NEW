@@ -132,6 +132,7 @@ async def run_simple_course_editor_v12(
     compact_source_plan: bool = False,
     compact_support_union: bool = False,
     compact_final_assessment: bool = False,
+    recheck_lessons: bool = False,
     blind_language: str | None = None,
     trace_branch_scope: bool = False,
 ) -> Any:
@@ -223,7 +224,7 @@ async def run_simple_course_editor_v12(
         repeat_audit = False
         if bank_review:
             payload = json.loads(messages[1]['content'])
-            premise_review = payload.get('assessment_scope') == 'card-premises'
+            premise_review = payload.get('assessment_scope') in ('card-premises', 'lesson-recheck')
             if not premise_review:
                 bank = [
                     {key: row[key] for key in ('id', 'lesson_id', 'lesson_title', 'prompt', 'choices')}
@@ -345,6 +346,12 @@ async def run_simple_course_editor_v12(
         packet, result, list(corrected_clauses.values()), call_stage, count_consistency_stage,
         touched=touched if trace_branch_scope else None,
     )
+    if recheck_lessons:
+        from app.modules.ai.v3.lesson_recheck import verify
+
+        report = await verify(packet, corpus, intent, result, call_stage, count_consistency_stage, blind_language or "ru")
+        if report is not None:
+            result = replace(result, review={**result.review, "lesson_recheck": report})
     return replace(
         result,
         review={
