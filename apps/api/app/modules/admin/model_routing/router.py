@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +25,8 @@ from app.modules.admin.model_routing.service import (
     RoutingRevisionConflictError,
 )
 from app.modules.admin.runtime_configuration.runtime import RuntimeSettingsUnavailable
+
+from .stage_admin import StageUpdate, stage_settings
 
 router = APIRouter(prefix="/admin/model-routing", tags=["admin", "model-routing"])
 
@@ -80,3 +82,13 @@ async def update_generation_model_routing(
         ) from exc
     except RoutingConfigurationMissingError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+@router.get("/stages")
+async def get_stage_queues(db: DbSession, user: SuperadminUser) -> dict[str, Any]:
+    return await stage_settings(db, cast(uuid.UUID, user.id))
+
+
+@router.put("/stages")
+async def put_stage_queues(payload: StageUpdate, db: DbSession, user: SuperadminUser) -> dict[str, Any]:
+    return await stage_settings(db, cast(uuid.UUID, user.id), payload)

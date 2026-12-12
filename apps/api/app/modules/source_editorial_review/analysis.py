@@ -976,8 +976,10 @@ async def run_analysis(tenant_id: UUID, document_id: UUID, event_id: UUID) -> st
                 import httpx
 
                 from app.modules.ai.llm_client import LLMClient, ProviderFailedError, _managed_profile_attempt
-
-                for provider in llm._clients:
+                from app.modules.ai.stage_queues import stage_client
+                role = {"preparation": "source_prepare", "editor": "source_editor",
+                        "independent_review": "source_review"}[stage]
+                for provider in stage_client(llm, role)._clients:
                     config = provider.config
                     timeout = float(config.timeout)
                     max_tokens = runtime.integer("source_preparation.max_tokens")
@@ -999,6 +1001,12 @@ async def run_analysis(tenant_id: UUID, document_id: UUID, event_id: UUID) -> st
                                         max_tokens=call_max_tokens, max_retries=0).ainvoke(
                                             current, response_format={"type": "json_object"})
                             except ProviderFailedError as exc:
+                                if call_config.name.startswith("asus_") and (
+                                    isinstance(exc.last_exc, httpx.ConnectError | httpx.ConnectTimeout | httpx.PoolTimeout)
+                                    or isinstance(exc.last_exc, httpx.HTTPStatusError)
+                                    and exc.last_exc.response.status_code in (502, 503, 504)
+                                ):
+                                    raise RequestRejected("source_review_provider_rejected") from None
                                 if (isinstance(exc.last_exc, httpx.HTTPStatusError)
                                         and exc.last_exc.response.status_code in (400, 401, 403, 404, 413, 422, 429)):
                                     raise RequestRejected("source_review_provider_rejected") from None

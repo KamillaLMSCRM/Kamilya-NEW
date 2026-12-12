@@ -249,7 +249,7 @@ def test_router_is_superadmin_only():
     from app.modules.admin.model_routing.router import router
 
     assert {route.path for route in router.routes} == {
-        "/admin/model-routing", "/admin/model-routing/chatgpt-readiness",
+        "/admin/model-routing", "/admin/model-routing/chatgpt-readiness", "/admin/model-routing/stages",
     }
     for route in router.routes:
         dependency_names = {

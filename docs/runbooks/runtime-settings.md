@@ -61,3 +61,13 @@ neutrality. It does not migrate public DEV or prove full public row equivalence.
 Run the explicit canonical public-schema gate only after isolated/CI acceptance,
 then deploy exact approved SHA to existing DEV targets and perform live readback.
 No new resource, plan, spend-limit or production changes are authorized here.
+
+## Очереди генерации с версии 0.11.227
+
+Суперадминистратор открывает «Провайдеры» → «Модели по этапам». Изменения глобальные. Кнопка «Применить ко всем» заменяет все очереди одной моделью без резервов. Изменения вступают в силу после сохранения. Сброс возвращает наследование. При конфликте ревизий заново загрузите актуальные данные. GET и PUT /api/v1/admin/model-routing/stages используют общую ревизию с маршрутом провайдеров. PUT заменяет все ручные переопределения.
+
+Приоритет от высшего к низшему — выбор в кабинете, KAMILYA_QUEUE_<ЭТАП>, KAMILYA_QUEUE_ALL, прежний общий маршрут. Для перевода по умолчанию используется Luna. Пример для плана — KAMILYA_QUEUE_PLAN=asus_qwen,chatgpt_reserve,deepseek. Этапы SOURCE_PREPARE, SOURCE_EDITOR, SOURCE_REVIEW, PLAN, AUTHOR, UNIT_REVIEW, CONTENT_REVIEW, EDITOR, QUIZ_REVIEW, REPAIR, RECHECK, TRANSLATION. Урок и его вопросы создаются одним вызовом. Визуальное чтение, эмбеддинги, личные ключи и выделенные тестовые маршруты обслуживаются отдельно.
+
+Для ASUS задайте на API и всех воркерах одинаковый KAMILYA_ASUS_BASE_URL с внутренним IP и путём /v1. Идентификаторы меняются через KAMILYA_MODEL_ASUS_DEEPSEEK, KAMILYA_MODEL_ASUS_QWEN, KAMILYA_MODEL_ASUS_QWEN_GX10. Соответствующие псевдонимы asus_deepseek, asus_qwen, asus_qwen_gx10. Проверьте доступность /health и /v1/models с каждого исполнителя. Признак подключения в кабинете отражает конфигурацию, сетевую доступность проверяет исполнитель при вызове. Без адреса ASUS пропускается. Luna требует активации общего резерва. DeepSeek оплачивается по токенам. Не добавляйте его в очередь без разрешения на расход.
+
+Новые обычные задания V12 фиксируют очереди при первом связывании профиля. Смена ручного порядка не меняет уже привязанный список. При смене ключей, адреса или модели проверка отпечатка может приостановить старое задание. При неопределённом исходе платного запроса сохранена защита от повторной оплаты. Откат приложения оставляет колонку stage_queues на месте. Перед откатом при активных переопределениях дождитесь завершения связанных заданий.

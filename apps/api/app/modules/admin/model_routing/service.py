@@ -95,6 +95,11 @@ class GenerationModelRoutingService:
             if not readiness.ready:
                 raise RoutingReserveNotReadyError(readiness.reason)
 
+        if CHATGPT_RESERVE_ROUTE_ID not in order and CHATGPT_RESERVE_ROUTE_ID in row.ordered_model_ids:
+            from .queues import environment
+            queues = {**environment(), **(getattr(row, "stage_queues", None) or {})}
+            if any(CHATGPT_RESERVE_ROUTE_ID in ids for ids in queues.values()):
+                raise RoutingModelNotAllowedError("luna_in_stage_queue")
         row.ordered_model_ids = list(order)
         row.revision += 1
         row.updated_by = user_id

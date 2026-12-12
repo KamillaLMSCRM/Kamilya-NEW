@@ -97,6 +97,7 @@ class V3ProfiledClient:
             raise ValueError("v3_provider_autonomous_output_invalid")
         if cooperative_deadline and type(policy.values.get("provider.deepseek.timeout_seconds")) not in (int, float):
             raise ValueError("v3_provider_cooperative_deadline_invalid")
+        self._stage_clients: dict[str, ResilientLLMClient] = {}
         self._client = client
         self._policy = policy
         self._job_id = job_id
@@ -133,6 +134,20 @@ class V3ProfiledClient:
             **({"whole_invocation_seconds": self.generation_deadline_seconds} if cooperative_deadline else {}),
         }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
+    def bind_stages(self, previous: Any, *, existing: bool) -> dict[str, list[str]]:
+        from app.modules.admin.model_routing.queues import normalize
+        from app.modules.ai.stage_queues import GENERATION, stage_client
+
+        if self._client.stage_orders is None:
+            return {}
+        overrides = normalize(previous if existing else self._client.stage_orders)
+        orders = {k: value for k, value in overrides.items() if k in GENERATION}
+        if orders:
+            self._stage_clients = {k: stage_client(self._client, k, orders) for k in orders}
+            self._fingerprint = _digest([self._fingerprint, orders,
+                                         {k: c.cache_fingerprint() for k, c in self._stage_clients.items()}])
+        return orders
+
     def cache_fingerprint(self) -> str:
         return self._fingerprint
 
@@ -159,14 +174,21 @@ class V3ProfiledClient:
         response_format: dict[str, Any] | None = None,
     ) -> Any:
         self._assert_identity()
+        client = self._client
+        if self._stage_clients:
+            from app.modules.ai.stage_queues import stage_role
+
+            role = stage_role(response_format, messages)
+            client = self._stage_clients.get(role, client)
+            logger.info("generation.stage_route role=%s providers=%s", role, client.provider_names)
         try:
             with runtime_settings_scope(self._policy):
                 if self.generation_deadline_seconds is None:
-                    response = await self._client.ainvoke(messages, config=config, response_format=response_format,
+                    response = await client.ainvoke(messages, config=config, response_format=response_format,
                                                           request_profile=self._request_profile)
                 else:
                     async with asyncio.timeout(self.generation_deadline_seconds):
-                        response = await self._client.ainvoke(messages, config=config, response_format=response_format,
+                        response = await client.ainvoke(messages, config=config, response_format=response_format,
                                                               request_profile=self._request_profile)
             try:
                 if (getattr(response, "finish_reason", None) in {"length", "content_filter"}

@@ -17,6 +17,7 @@ import {
   buildChatGPTReserveOrder,
 } from '@/lib/adminModelRouting';
 import { ChatGPTReserveControl } from '@/components/admin/ChatGPTReserveControl';
+import { StageQueues } from '@/components/admin/StageQueues';
 import { RuntimeSettingsControl } from '@/components/admin/RuntimeSettingsControl';
 
 interface ProviderKey {
@@ -428,6 +429,7 @@ export default function AdminProvidersPage() {
         </CardContent>
       </Card>
 
+      {routing && <StageQueues revision={routing.revision} onSaved={() => void loadRouting()} />}
       {showRuntimeSettings && <RuntimeSettingsControl />}
 
       <Modal

@@ -1174,3 +1174,14 @@ def test_existing_lock_blocks_before_runtime_mutation_and_is_preserved(
     assert cfg.state_file.read_bytes() == old_state
     assert cfg.proxy_upstream_file.read_text(encoding="utf-8") == "old-proxy\n"
     assert cfg.lock_file.read_text(encoding="utf-8") == contents
+
+
+def test_stage_queues_exact_migration():
+    data = epoch_manifest("0.11.227", migration=True)
+    data["migration"].update(from_revision="0220", to_revision="0221")
+    manifest = release_plane.ReleaseManifest.parse(data)
+    assert manifest.correction_revisions == ("0220", "0221")
+    assert manifest.migration.rollback_compatible
+    data["migration"]["to_revision"] = "0199"
+    with pytest.raises(release_plane.ReleasePlaneError, match="v3_migration_revision_invalid"):
+        release_plane.ReleaseManifest.parse(data)

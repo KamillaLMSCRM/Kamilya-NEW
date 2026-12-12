@@ -921,6 +921,8 @@ class LLMClient(_BaseProviderClient):
                 payload.setdefault(k, v)
         if wire_format:
             payload["response_format"] = wire_format
+        if contract is not None and self.name.startswith("asus_"):
+            payload["response_format"] = response_format
         if structured_reserve:
             payload["structured_output_policy"] = "typed-json-object-v1"
 
@@ -1077,6 +1079,7 @@ class ResilientLLMClient:
     ):
         self.temperature = temperature
         self.max_tokens = max_tokens
+        self.stage_orders: dict[str, list[str]] | None = None
         self._clients: list[LLMClient] = [
             LLMClient(
                 cfg,
@@ -1243,12 +1246,10 @@ class ResilientLLMClient:
             timeout=policy.number(f"provider.{policy_names[cfg.name]}.timeout_seconds"))
             if cfg.name in policy_names else cfg for cfg in providers]
 
-        return cls(
-            providers,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            max_retries_per_provider=max_retries_per_provider,
-        )
+        resolved = cls(providers, temperature=temperature, max_tokens=max_tokens,
+                       max_retries_per_provider=max_retries_per_provider)
+        resolved.stage_orders = getattr(route_ids, "overrides", {})
+        return resolved
 
     @property
     def provider_names(self) -> list[str]:
@@ -1312,6 +1313,9 @@ class ResilientLLMClient:
                     attempt_deadline = profile_deadline
                     if request_profile in _COURSE_REQUEST_PROFILES and client.name in deadline_overrides:
                         attempt_deadline = min(attempt_deadline, deadline_overrides[client.name])
+                if client.name.startswith("asus_") and request_profile in _COURSE_REQUEST_PROFILES:
+                    attempt_max_tokens = max(self.max_tokens, COURSE_GENERATION_MAX_TOKENS)
+                    attempt_deadline = min(client.config.timeout, attempt_deadline or client.config.timeout)
                 if request_profile == "course_generation_autonomous" and client.name == "chatgpt-reserve":
                     assert profile_policy is not None
                     attempt_max_tokens = profile_policy.integer("generation.editorial_luna_max_tokens")
@@ -1335,7 +1339,9 @@ class ResilientLLMClient:
                 except TimeoutError as exc:
                     raise ProviderFailedError(client.name, exc) from exc
             except ProviderFailedError as e:
-                if request_profile == "course_generation_autonomous" and not _autonomous_failover_is_safe(e.last_exc):
+                if (request_profile == "course_generation_autonomous" and not _autonomous_failover_is_safe(e.last_exc)
+                        and not (client.name.startswith("asus_") and isinstance(e.last_exc, httpx.HTTPStatusError)
+                                 and e.last_exc.response.status_code in (502, 503, 504))):
                     raise ProviderOutcomeUnknownError(e.provider_name, e.last_exc) from None
                 logger.warning(
                     f"[LLM_FAILOVER] {e.provider_name} failed "

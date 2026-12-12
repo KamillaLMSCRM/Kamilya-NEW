@@ -57,7 +57,7 @@ PRODUCTION_GENERATION_MODEL_IDS = frozenset({DEEPSEEK_ROUTE_ID, CHATGPT_RESERVE_
 
 
 def allowed_generation_model_ids(deployment_environment: str) -> frozenset[str]:
-    if deployment_environment == "kz-production":
+    if deployment_environment in {"kz-production", "kz-production-worker"}:
         return PRODUCTION_GENERATION_MODEL_IDS
     return frozenset(GENERATION_MODEL_CATALOG)
 

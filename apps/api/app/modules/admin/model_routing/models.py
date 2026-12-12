@@ -20,6 +20,7 @@ class GenerationModelRouting(Base):
     )
 
     id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
+    stage_queues: Mapped[dict[str, list[str]]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
     ordered_model_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     updated_by: Mapped[uuid.UUID | None] = mapped_column(

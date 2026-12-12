@@ -350,8 +350,11 @@ async def finish_edition_generation(
 
 async def translate_fields(source: dict[str, str], language: Language, tenant_id: UUID) -> dict[str, str]:
     from app.modules.ai.llm_client import ResilientLLMClient
+    from app.modules.ai.stage_queues import stage_client
 
-    client = (await ResilientLLMClient.from_settings_async(tenant_id=tenant_id)).for_provider("chatgpt-reserve")
+    route = await ResilientLLMClient.from_settings_async(tenant_id=tenant_id)
+    client = (stage_client(route, "translation") if type(route) is ResilientLLMClient
+              and "translation" in (route.stage_orders or {}) else route.for_provider("chatgpt-reserve"))
     model_response = await client.ainvoke([
         {"role": "system", "content": (
             f"Translate the JSON object's values into natural {LANGUAGES[language]}. Return one JSON object "

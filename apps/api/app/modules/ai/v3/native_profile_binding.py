@@ -15,7 +15,7 @@ POLICY_ID = "v3-native-profile-binding-v1"
 async def bind_native_profile(*, journal: Any, user_id: Any, client: V3ProfiledClient) -> None:
     if type(client) is not V3ProfiledClient or journal.expected_revision_policy != POLICY:
         raise ValueError("v3_native_profile_scope_invalid")
-    expected = {"policy": POLICY_ID, "fingerprint": client.cache_fingerprint()}
+    from app.modules.ai.stage_queues import BINDING
     try:
         from app.modules.ai.delivery_ownership import delivery_id
         from app.modules.ai.v3.pending_stage_transactions import has_pending
@@ -26,6 +26,13 @@ async def bind_native_profile(*, journal: Any, user_id: Any, client: V3ProfiledC
             if read_policy(job.params.get("source_analysis")) != POLICY:
                 raise ValueError("v3_native_profile_policy_changed")
             previous = (job.result or {}).get(KEY)
+            if getattr(journal, "expected_review_policy", None):
+                from .revision_policy import SIMPLE_COURSE_REVIEW_V12_POLICY
+                if journal.expected_review_policy == SIMPLE_COURSE_REVIEW_V12_POLICY:
+                    orders = client.bind_stages((job.result or {}).get(BINDING, {}), existing=previous is not None)
+                    if previous is None and orders:
+                        job.result = {**(job.result or {}), BINDING: orders}
+            expected = {"policy": POLICY_ID, "fingerprint": client.cache_fingerprint()}
             if KEY in (job.result or {}) and previous != expected:
                 raise ValueError("v3_native_profile_route_changed")
             if previous is None:
