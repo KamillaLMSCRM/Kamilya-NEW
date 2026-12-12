@@ -348,7 +348,13 @@ def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorp
     if compact_final_assessment and len(course['lessons']) == 1 and len(result.plan.get('units', [])) == 1:
         from app.modules.ai.v3.simple_final_assessment import compact_final_questions
 
-        removed_questions = compact_final_questions(course)
+        # An open decision must still point to a visible question.
+        protected = {row['target_id'] for row in post_issues}
+        protected.update(row['finding']['target']['id'] for row in receipt.get('unapplied_review_findings', [])
+                         if row['finding']['target']['kind'] == 'question')
+        protected.update(row['question_id'] for row in
+                         result.review.get('independent_option_review', {}).get('unverified_observations', []))
+        removed_questions = compact_final_questions(course, protected=protected)
     structures, contents, assessments = [], [], []
     for lesson in course['lessons']:
         references = _pinned_spans([by_id[ref] for ref in mapping[lesson['id']]], corpus, verified_source_hashes)
@@ -370,6 +376,15 @@ def simple_course_artifacts(result: SimpleCourseResult, corpus: DirectSourceCorp
     issues.append({'id': 'simple-editorial-review', 'kind': 'editorial_review', 'target_id': '',
         'message': 'Проверьте уроки и тесты перед согласованием курса.', 'source_refs': [], 'blocking': True})
     issues.extend(post_issues)
+    scope = result.review.get("branch_scope")
+    if scope:
+        if scope["input_fingerprint"] != _digest(reviewed.course):
+            raise ValueError("simple_branch_scope_stale")
+        if scope["omitted_paragraphs"] or scope["omitted_questions"] or scope["unmatched_edits"]:
+            issues.append({"id": "simple-branch-coverage", "kind": "editorial_review", "target_id": "",
+                           "message": "После правки часть материала не вошла в повторную проверку. "
+                                      "Сверьте условия и исключения в уроках и тестах с источником.",
+                           "source_refs": [], "blocking": True})
     for row in receipt.get('unverified_source_questions', []):
         issues.append({'id': row['id'], 'kind': 'editorial_review', 'target_id': '',
             'message': row['question'], 'source_refs': row['source_refs'], 'blocking': True,
@@ -567,6 +582,7 @@ async def generate_simple_course(corpus: DirectSourceCorpus, *, intent: Any, inv
                                           BRANCH_REVIEW_JOINT_EDITOR) or bounded_recovery,
             related_evidence=joint_editor in (RELATED_SOURCE_JOINT_EDITOR, BRANCH_REVIEW_JOINT_EDITOR),
             branch_review=branch_review_enabled(joint_editor, retry_ledger),
+            trace_branch_scope=pinned.get("trace_branch_scope", False),
             compact_source_plan=pinned.get("compact_source_plan", False),
             compact_support_union=pinned.get("compact_support_union", False),
             compact_final_assessment=compact_final_assessment)

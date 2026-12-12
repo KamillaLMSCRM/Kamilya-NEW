@@ -41,33 +41,58 @@ def _words(text: str) -> set[str]:
     return {word[:5] for word in _WORDS.findall(text.casefold()) if len(word) >= 4 or word.isdecimal()}
 
 
-def _nearest(rows: list[dict[str, Any]], clauses: list[dict[str, str]], limit: int) -> list[dict[str, Any]]:
+def _nearest(rows: list[dict[str, Any]], clauses: list[dict[str, str]], limit: int, *,
+             exact_short: bool = True) -> list[dict[str, Any]]:
     terms = [_words(clause['quote']) for clause in clauses]
+    literals = set()
+    if exact_short:
+        for clause in clauses:
+            for part in _SENTENCE.split(clause['quote']):
+                tokens = tuple(_WORDS.findall(part.casefold()))
+                if len(tokens) >= 3 and sum(token.isalpha() for token in tokens) >= 2:
+                    literals.add(tokens)
     ranked = []
     for row in rows:
         segments = [_words(sentence) for sentence in _SENTENCE.split(row['text'])]
         best = max((len(part & source) / max(len(source), 1) for part in segments for source in terms
                     if len(part & source) >= 5), default=0.0)
+        if literals and any(tuple(_WORDS.findall(part.casefold())) in literals
+                            for part in _SENTENCE.split(row['text'])):
+            best = 1.0
         if best >= 0.20:
             ranked.append((best, row))
     ranked.sort(key=lambda pair: (-pair[0], pair[1]['id']))
     return [row for _, row in ranked[:limit]]
 
 
+def _prioritize(direct: list[dict[str, Any]], nearby: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    ids = {row['id'] for row in direct}
+    return (direct + [row for row in nearby if row['id'] not in ids])[:limit]
+
+
 async def reconcile_branch_outputs(packet: Any, result: Any, clauses: list[dict[str, str]], stage: Any,
-                                   count_stage: Any) -> Any:
+                                   count_stage: Any, *, touched: set[tuple[str, str]] | None = None) -> Any:
     if not clauses:
         return result
     original = result.course
     view = PracticalModelView(packet)
     blocks = body_blocks(original)
-    chosen = _nearest([row for row in blocks if len(row['text']) <= 3500], clauses, 8)
-    if not chosen:
-        return result
+    bounded = [row for row in blocks if len(row['text']) <= 3500]
+    chosen = _nearest(bounded, clauses, 8, exact_short=touched is not None)
     questions = [{'id': q['id'], 'text': q['prompt'] + ' ' + q['choices'][q['correct_index']],
                   'lesson_id': lesson['id'], 'question': q}
                  for lesson in original['lessons'] for q in lesson['questions']]
-    cards = _nearest(questions, clauses, 6)
+    cards = _nearest(questions, clauses, 6, exact_short=touched is not None)
+    if touched is not None:
+        # Re-resolve the accepted edit in its own lesson. BODY indices can shift
+        # when an earlier edit adds a paragraph. Never address by stale index.
+        affected = [row for row in blocks if (row['lesson_id'], row['text'].strip()) in touched]
+        chosen = _prioritize([row for row in affected if len(row['text']) <= 3500], chosen, 8)
+        refs = {view.alias_to_canonical[clause['source_ref']] for clause in clauses}
+        related = [row for row in questions if refs.intersection(row['question']['source_refs'])]
+        cards = _prioritize(related, cards, 6)
+    if not chosen and touched is None:
+        return result
     chosen_ids = {row['id'] for row in cards}
     nearby_lessons = {row['lesson_id'] for row in chosen}
     duplicates = []
@@ -84,6 +109,18 @@ async def reconcile_branch_outputs(packet: Any, result: Any, clauses: list[dict[
             if card['id'] not in chosen_ids:
                 cards.append(card)
                 chosen_ids.add(card['id'])
+    if touched is not None:
+        scope = {
+            'paragraphs': [row['id'] for row in chosen],
+            'questions': [row['id'] for row in cards] if chosen else [],
+            'omitted_paragraphs': [row['id'] for row in affected if row not in chosen],
+            'omitted_questions': [row['id'] for row in related if not chosen or row['id'] not in chosen_ids],
+            'unmatched_edits': len(touched - {(row['lesson_id'], row['text'].strip()) for row in affected}),
+            'input_fingerprint': _digest(original),
+        }
+        result = replace(result, review={**result.review, 'branch_scope': scope})
+    if not chosen:
+        return result
     addresses = {f'BODY{index}': row['id'] for index, row in enumerate(chosen, 1)}
     evidence = list(dict.fromkeys(clause['source_ref'] for clause in clauses))
     card_ids = {row['id'] for row in cards}

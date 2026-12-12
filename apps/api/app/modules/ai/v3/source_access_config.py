@@ -10,7 +10,7 @@ BOUNDED_JOINT_EDITOR = "bounded-joint-editor-v1"
 RELATED_SOURCE_JOINT_EDITOR = "bounded-joint-related-source-v2"
 BRANCH_REVIEW_JOINT_EDITOR = "bounded-joint-branch-review-v3"
 _PINNED_SETTINGS = {"policy", "runtime_revision", "literal_chars", "lookup_rounds"}
-_COMPACTION_SETTINGS = {"compact_source_plan", "compact_support_union", "compact_final_assessment"}
+_COMPACTION_SETTINGS = {"compact_source_plan", "compact_support_union", "compact_final_assessment", "trace_branch_scope"}
 _OPTIONAL_SETTINGS = {"joint_editor"} | _COMPACTION_SETTINGS
 
 
@@ -33,6 +33,7 @@ def pin_settings(snapshot: Any) -> dict[str, Any]:
         "compact_source_plan": True,
         "compact_support_union": True,
         "compact_final_assessment": True,
+        "trace_branch_scope": True,
     }
     checked_settings(value)
     return value

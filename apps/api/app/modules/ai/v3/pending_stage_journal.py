@@ -197,6 +197,7 @@ class PendingStageJournal(WorkerCycleJournal):
             phase = diagnostic_phase = "stage_finalize"
             finalized = await finalize_pending(journal=self, user_id=self.user_id, plan=plan, result_key=result_key,
                                                claim_key=claim_key, marker=marker, value=value, validate=validate_value,
+                                               readback_on_commit_error=True,
                                                verify_source=verify_source)
             if recovered_rejection is not None:
                 logger.info("v3.native_review.binding_restored job_id=%s stage_sha256=%s", self.job_id, digest)

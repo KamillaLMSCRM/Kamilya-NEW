@@ -132,6 +132,7 @@ async def run_simple_course_editor_v12(
     compact_source_plan: bool = False,
     compact_support_union: bool = False,
     compact_final_assessment: bool = False,
+    trace_branch_scope: bool = False,
 ) -> Any:
     if type(lookup_rounds) is not int or not 0 <= lookup_rounds <= 3:
         raise ValueError("source_access_lookup_budget_invalid")
@@ -142,6 +143,7 @@ async def run_simple_course_editor_v12(
     plan_compaction: dict[str, Any] | None = None
     bank: list[dict[str, Any]] = []
     teaching: list[dict[str, Any]] = []
+    touched: set[tuple[str, str]] = set()
     corrected_clauses: dict[tuple[str, str], dict[str, str]] = {}
 
     async def planned(count: int) -> None:
@@ -170,7 +172,7 @@ async def run_simple_course_editor_v12(
                     proposals.append(owned)
                     if branch_review:
                         scope_payload = json.loads(scoped[1]['content'])
-                        branch_candidates.extend(companion_branch_targets(scope_payload, owned))
+                        branch_candidates.extend(companion_branch_targets(scope_payload, owned, exact_short=trace_branch_scope))
                 combined = combine_joint_proposals(proposals)
                 targets = select_branch_targets(branch_candidates)
                 if not targets:
@@ -204,6 +206,8 @@ async def run_simple_course_editor_v12(
                         continue
                     for clause in row['companion_clauses']:
                         if clause['source_ref'] in refs_by_lesson[row['lesson_id']]:
+                            if trace_branch_scope:
+                                touched.add((row["lesson_id"], edits[alias].strip()))
                             corrected_clauses[(clause['source_ref'], clause['quote'])] = clause
                 return revised
         return await call_stage(name, group, messages, fmt, validator)
@@ -338,6 +342,7 @@ async def run_simple_course_editor_v12(
     )
     result = await reconcile_branch_outputs(
         packet, result, list(corrected_clauses.values()), call_stage, count_consistency_stage,
+        touched=touched if trace_branch_scope else None,
     )
     return replace(
         result,

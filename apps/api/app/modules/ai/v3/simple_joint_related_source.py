@@ -93,11 +93,13 @@ def _keywords(text: str) -> set[str]:
     return {word[:5] for word in _WORDS.findall(text.casefold()) if len(word) >= 4 or word.isdecimal()}
 
 
-def companion_branch_targets(payload: dict[str, Any], proposal: dict[str, Any]) -> list[tuple[float, dict[str, Any]]]:
+def companion_branch_targets(payload: dict[str, Any], proposal: dict[str, Any], *,
+                             exact_short: bool = False) -> list[tuple[float, dict[str, Any]]]:
     """Find likely omitted scope details without judging the course or source."""
     related = set(payload.get('companion_source_refs', ()))
     if not related:
         return []
+    short: list[tuple[str, str, list[str], set[str]]] = []
     passages = []
     for block in payload['source_blocks']:
         if block['id'] not in related:
@@ -110,6 +112,10 @@ def companion_branch_targets(payload: dict[str, Any], proposal: dict[str, Any]) 
                 if branch is None or line.lstrip().startswith('|') or len(line) > 1000:
                     continue
                 prefix, suffix = _keywords(line[:branch.start()]), _keywords(line[branch.end():])
+                if exact_short and len(prefix) < 5 and len(suffix) >= 2:
+                    lead = _WORDS.findall(line[:branch.start()].casefold())
+                    if sum(word.isalpha() for word in lead) >= 2 and len(lead) >= 3:
+                        short.append((block['id'], line.strip(), lead, suffix))
                 if len(prefix) >= 5 and len(suffix) >= 3:
                     passages.append((block['id'], line.strip(), prefix, suffix))
     edits = {row['block_id']: row['after'] for row in proposal['body_edits']}
@@ -122,6 +128,11 @@ def companion_branch_targets(payload: dict[str, Any], proposal: dict[str, Any]) 
             whole = _keywords(text)
             sentence_words = [_keywords(sentence) for sentence in _SENTENCE_END.split(text)]
             matches = []
+            for ref, quote, lead, suffix in short:
+                if len(suffix - whole) >= 2 and any(
+                    _WORDS.findall(part.casefold()) == lead for part in _SENTENCE_END.split(text)
+                ):
+                    matches.append((1.0, ref, quote))
             for ref, quote, prefix, suffix in passages:
                 unheard = suffix - whole
                 if len(unheard) < 3:

@@ -162,6 +162,13 @@ def test_operation_status_stream_keeps_0198_without_migration(version):
     assert manifest.migration.mode == "no-migration"
 
 
+def test_engine_223_keeps_the_luna_constraint_without_a_second_migration():
+    manifest = versioned_manifest("0.11.223", release_sha=NEW_SHA, image=NEW_IMAGE,
+                                  previous_release_sha=OLD_SHA, previous_image=OLD_IMAGE)
+    assert manifest.correction_revisions == ("0220", "0220")
+    assert manifest.migration.mode == "no-migration"
+
+
 def test_luna_primary_route_releases_the_exact_constraint_migration():
     data = epoch_manifest("0.11.221", migration=True)
     data["migration"].update(from_revision="0198", to_revision="0220")

@@ -1,4 +1,4 @@
-"""Unwired V3 pending-stage transactions. No endpoint or worker uses this module."""
+"""Owned V3 stage claims, completion and commit readback."""
 from __future__ import annotations
 
 import logging
@@ -273,16 +273,47 @@ async def claim_with_pending(*, journal: Any, user_id: Any, plan: dict[str, Any]
         raise
 
 
+async def read_back_lost_commit(
+    *,
+    journal: Any,
+    user_id: Any,
+    plan: dict[str, Any],
+    result_key: str,
+    claim_key: str,
+    marker: dict[str, str],
+    value: dict[str, Any],
+    validate: Callable[[dict[str, Any]], dict[str, Any]],
+    verify_source: Callable[[Any, Any, dict[str, Any]], Awaitable[bool]] | None = None,
+) -> dict[str, Any]:
+    """One fresh transaction, no writes, no provider retry or new claim."""
+    _owner(plan, journal)
+    async with journal.sessions() as session:
+        job = await _locked_job(session, journal, user_id)
+        if has_pending(job.result) or verify_source is None:
+            raise ExtractionOutcomeUnknownError("v3_pending_readback_unconfirmed")
+        verify_repair_slot(job, plan, required=True)
+        await verify_source_safely(verify_source, session, job, plan)
+        stored_claim = await journal.read_owned_value_in_session(session, claim_key, plan)
+        if stored_claim != marker:
+            raise ExtractionOutcomeUnknownError("v3_pending_readback_claim")
+        saved = await journal.read_owned_value_in_session(session, result_key, plan)
+        if saved is None or _digest(saved) != _digest(value):
+            raise ExtractionOutcomeUnknownError("v3_pending_readback_result")
+        return validate(saved)
+
+
 async def finalize_pending(*, journal: Any, user_id: Any, plan: dict[str, Any], result_key: str,
                            claim_key: str, marker: dict[str, str], value: dict[str, Any],
                            validate: Callable[[dict[str, Any]], dict[str, Any]],
                            verify_source: Callable[[Any, Any, dict[str, Any]], Awaitable[bool]] | None = None,
+                           readback_on_commit_error: bool = False,
                            replay_audit: dict[str, str] | None = None) -> dict[str, Any]:
     from app.modules.ai.delivery_ownership import delivery_id
     from app.modules.ai.source_assessment_plan import PLAN_POLICY
 
     _owner(plan, journal)
     digest = _digest(plan)
+    awaiting_commit = False
     phase = "ownership_check"
     try:
         async with journal.sessions() as session:
@@ -384,11 +415,28 @@ async def finalize_pending(*, journal: Any, user_id: Any, plan: dict[str, Any], 
             if delivery is not None and budget is not None:
                 updated[SLICE_PROGRESS_KEY] = {"delivery_id": delivery, "checkpoint": digest}
             job.result = updated
+            awaiting_commit = True
             await session.commit()
+            awaiting_commit = False
             if budget is not None:
                 budget.record_saved_stage()
             return restored
     except BaseException as exc:
+        if (awaiting_commit and readback_on_commit_error and replay_audit is None
+                and callable(verify_source) and isinstance(exc, Exception)):
+            try:
+                confirmed = await read_back_lost_commit(
+                    journal=journal, user_id=user_id, plan=plan, result_key=result_key, claim_key=claim_key,
+                    marker=marker, value=value, validate=validate, verify_source=verify_source,
+                )
+            except Exception:
+                # The original failure remains authoritative until a matching commit is proven.
+                pass
+            else:
+                if budget is not None:
+                    budget.record_saved_stage()
+                logging.getLogger(__name__).info("v3_finalize stage=%s outcome=confirmed_by_readback", digest)
+                return confirmed
         try:
             try:
                 job = str(UUID(journal.job_id))
